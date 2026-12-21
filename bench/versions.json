@@ -1,0 +1,64 @@
+{
+  "_comment": "Looked up 2026-12-21. latest = newest stable release on the registry. vulnerable = last release before the fix of the named advisory. Only advisories reachable through a compact HS256 JWS, an explicit algorithm allow list and a key passed directly are used for vulnerable pins (no JWE, JWKS client, DoS or OAuth flow advisories).",
+  "libraries": [
+    {
+      "library": "pyjwt",
+      "adapter": "pyjwt",
+      "package": "PyJWT",
+      "ecosystem": "pip",
+      "versions": [
+        {"version": "2.15.1", "role": "latest", "source": "https://pypi.org/pypi/pyjwt/json (info.version)"},
+        {"version": "2.11.0", "role": "vulnerable", "advisory": "GHSA-752w-5fwx-jx9f / CVE-2026-32597", "summary": "accepts unknown crit header extensions", "affected": "<= 2.11.0", "fixed_in": "2.12.0", "source": "gh api '/advisories?ecosystem=pip&affects=pyjwt'"}
+      ]
+    },
+    {
+      "library": "python-jose",
+      "adapter": "python-jose",
+      "package": "python-jose",
+      "ecosystem": "pip",
+      "versions": [
+        {"version": "3.5.0", "role": "latest", "source": "https://pypi.org/pypi/python-jose/json (info.version)", "note": "still inside GHSA-3qf3-8w2g-rqmx / CVE-2026-85394 (DER public key bypasses the algorithm confusion guard, affected <= 3.5.0, no patched release): latest is not a patched version"},
+        {"version": "3.3.0", "role": "vulnerable", "advisory": "GHSA-6c5p-j8vq-pqhj / CVE-2024-33663", "summary": "algorithm confusion with OpenSSH ECDSA keys", "affected": "< 3.4.0", "fixed_in": "3.4.0", "source": "gh api '/advisories?ecosystem=pip&affects=python-jose'"}
+      ]
+    },
+    {
+      "library": "authlib",
+      "adapter": "authlib",
+      "package": "Authlib",
+      "ecosystem": "pip",
+      "versions": [
+        {"version": "1.9.12", "role": "latest", "source": "https://pypi.org/pypi/authlib/json (info.version)"},
+        {"version": "1.8.0", "role": "vulnerable", "advisory": "GHSA-7vr2-2fgp-9w7p / CVE-2026-114615", "summary": "incomplete algorithm-confusion fix permits HMAC forgery with prefixed public keys", "affected": ">= 1.3.1, <= 1.8.0", "fixed_in": "1.9.0", "also_affected_by": ["GHSA-8m4g-j4wp-wgcg / CVE-2026-114616 (empty HMAC key accepted, < 1.9.1)"], "source": "gh api '/advisories?ecosystem=pip&affects=authlib'"}
+      ]
+    },
+    {
+      "library": "jsonwebtoken-node",
+      "adapter": "node-jsonwebtoken",
+      "package": "jsonwebtoken",
+      "ecosystem": "npm",
+      "versions": [
+        {"version": "9.0.3", "role": "latest", "source": "npm view jsonwebtoken version"},
+        {"version": "8.5.1", "role": "vulnerable", "advisory": "GHSA-qwph-4952-7xr6 / CVE-2022-23540", "summary": "insecure default algorithm in jwt.verify()", "affected": "< 9.0.0", "fixed_in": "9.0.0", "also_affected_by": ["GHSA-hjrf-2m68-5959 / CVE-2022-23541", "GHSA-8cf7-32gw-wr33 / CVE-2022-23539"], "source": "gh api '/advisories?ecosystem=npm&affects=jsonwebtoken'"}
+      ]
+    },
+    {
+      "library": "jose-node",
+      "adapter": "node-jose",
+      "package": "jose",
+      "ecosystem": "npm",
+      "versions": [
+        {"version": "6.3.1", "role": "latest", "source": "npm view jose version", "note": "no vulnerable pin: every jose advisory (GHSA-hhhv-q57g-882q, GHSA-jv3g-j58f-9mq9, GHSA-58f5-hfqc-jgch) is about JWE, which an HS256 JWS verifier never reaches"}
+      ]
+    },
+    {
+      "library": "jsonwebtoken-rust",
+      "adapter": "rust-jsonwebtoken",
+      "package": "jsonwebtoken",
+      "ecosystem": "crates.io",
+      "versions": [
+        {"version": "12.0.0", "role": "latest", "source": "https://crates.io/api/v1/crates/jsonwebtoken (crate.max_stable_version)"},
+        {"version": "10.2.0", "role": "vulnerable", "advisory": "GHSA-h395-gr6q-cpjc / CVE-2026-25537", "summary": "exp/nbf of the wrong JSON type is treated as absent", "affected": "< 10.3.0", "fixed_in": "10.3.0", "source": "gh api '/advisories?ecosystem=rust&affects=jsonwebtoken'"}
+      ]
+    }
+  ]
+}

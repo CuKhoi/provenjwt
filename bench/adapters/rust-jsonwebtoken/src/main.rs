@@ -1,0 +1,180 @@
+//! jsonwebtoken (crate) adapter: decode() with Validation built as the crate docs show.
+//! Same stdin/stdout contract as bench/adapters/_common/pycommon.py.
+//!
+//! The crate reads the clock itself (get_current_timestamp), so config.now cannot
+//! be injected. A case whose numeric exp/nbf verdict differs between config.now and
+//! the wall clock is reported as "error" / "clock not injectable".
+
+use std::io::{self, BufRead, Write};
+use std::panic::{self, AssertUnwindSafe};
+use std::path::Path;
+use std::str::FromStr;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use jsonwebtoken::{decode, Algorithm, DecodingKey, Validation};
+use serde_json::{json, Value};
+
+const DETAIL_MAX: usize = 300;
+
+/// from_secret returns DecodingKey in 10.x and Result<DecodingKey> in 12.x.
+trait IntoKey {
+    fn into_key(self) -> Result<DecodingKey, String>;
+}
+impl IntoKey for DecodingKey {
+    fn into_key(self) -> Result<DecodingKey, String> {
+        Ok(self)
+    }
+}
+impl<E: std::fmt::Display> IntoKey for Result<DecodingKey, E> {
+    fn into_key(self) -> Result<DecodingKey, String> {
+        self.map_err(|e| e.to_string())
+    }
+}
+
+enum Outcome {
+    Accepted,
+    Rejected(String),
+    Error(String),
+}
+
+fn emit(id: &Value, o: Outcome) {
+    let (outcome, detail) = match o {
+        Outcome::Accepted => ("accepted", String::new()),
+        Outcome::Rejected(d) => ("rejected", d),
+        Outcome::Error(d) => ("error", d),
+    };
+    let detail: String = detail.chars().take(DETAIL_MAX).collect();
+    let line = json!({"id": id, "outcome": outcome, "detail": detail});
+    let mut out = io::stdout().lock();
+    let _ = writeln!(out, "{line}");
+    let _ = out.flush();
+}
+
+fn hex_decode(s: &str) -> Result<Vec<u8>, String> {
+    if s.len() % 2 != 0 || !s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+        return Err("key_hex is not lowercase hex".into());
+    }
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).map_err(|e| e.to_string()))
+        .collect()
+}
+
+fn load_token(case: &Value) -> Result<String, String> {
+    if let Some(t) = case.get("token") {
+        return t.as_str().map(str::to_owned).ok_or("token is not a string".into());
+    }
+    let rel = case["token_file"].as_str().ok_or("no token or token_file")?;
+    // Large tokens live in LARGE_DIR; run.py mounts --large-dir there and checks token_sha256.
+    let root = std::env::var("LARGE_DIR").unwrap_or_else(|_| "/large".into());
+    let root = Path::new(&root).canonicalize().map_err(|e| e.to_string())?;
+    let p = root.join(rel).canonicalize().map_err(|e| e.to_string())?;
+    if !p.starts_with(&root) {
+        return Err("token_file outside the large-token directory".into());
+    }
+    std::fs::read_to_string(p).map_err(|e| e.to_string())
+}
+
+/// True if a numeric exp/nbf gives a different verdict at config.now than at the wall clock.
+fn clock_sensitive(token: &str, now: f64, leeway: f64) -> bool {
+    let Ok(data) = jsonwebtoken::dangerous::insecure_decode::<Value>(token) else {
+        return false;
+    };
+    let wall = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0);
+    let exp_bad = |v: f64, t: f64| v <= t - leeway;
+    let nbf_bad = |v: f64, t: f64| v > t + leeway;
+    let differs = |name: &str, bad: &dyn Fn(f64, f64) -> bool| match data.claims.get(name) {
+        Some(Value::Number(n)) => n.as_f64().is_some_and(|v| bad(v, now) != bad(v, wall)),
+        _ => false,
+    };
+    differs("exp", &exp_bad) || differs("nbf", &nbf_bad)
+}
+
+/// Outer Err: adapter problem. Inner Err: the library refused the key (a rejection).
+fn import_key(cfg: &Value) -> Result<Result<DecodingKey, String>, String> {
+    // Confusion cases: the public JWK text or PEM is handed over, loaded the crate's way.
+    if let Some(text) = cfg["public_key_jwk"].as_str().filter(|s| !s.is_empty()) {
+        return Ok(serde_json::from_str::<jsonwebtoken::jwk::Jwk>(text)
+            .map_err(|e| format!("key import: {e}"))
+            .and_then(|jwk| DecodingKey::from_jwk(&jwk).map_err(|e| format!("key import: {e}"))));
+    }
+    if let Some(pem) = cfg["public_key_pem"].as_str().filter(|s| !s.is_empty()) {
+        let b = pem.as_bytes();
+        return Ok(DecodingKey::from_rsa_pem(b)
+            .or_else(|_| DecodingKey::from_ec_pem(b))
+            .or_else(|_| DecodingKey::from_ed_pem(b))
+            .map_err(|e| format!("key import: {e}")));
+    }
+    let secret = hex_decode(cfg["key_hex"].as_str().ok_or("key_hex missing")?)?;
+    Ok(DecodingKey::from_secret(&secret).into_key())
+}
+
+fn run_case(case: &Value) -> Outcome {
+    let cfg = &case["config"];
+    let prepared = (|| -> Result<_, String> {
+        let token = load_token(case)?;
+        let algs = cfg["allowed_algs"]
+            .as_array()
+            .ok_or("allowed_algs missing")?
+            .iter()
+            .map(|a| {
+                a.as_str()
+                    .and_then(|s| Algorithm::from_str(s).ok())
+                    .ok_or(format!("unsupported alg in allowed_algs: {a}"))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let leeway = cfg["leeway"].as_u64().unwrap_or(0);
+        let now = cfg["now"].as_f64().ok_or("now missing")?;
+        let key = import_key(cfg)?;
+        Ok((token, algs, leeway, now, key))
+    })();
+    let (token, algs, leeway, now, key) = match prepared {
+        Ok(p) => p,
+        Err(e) => return Outcome::Error(format!("adapter: {e}")),
+    };
+    if clock_sensitive(&token, now, leeway as f64) {
+        return Outcome::Error("clock not injectable".into());
+    }
+    let key = match key {
+        Ok(k) => k,
+        Err(e) => return Outcome::Rejected(e),
+    };
+    let mut v = Validation::new(Algorithm::HS256);
+    v.algorithms = algs;
+    v.leeway = leeway;
+    if let Some(iss) = cfg["expected_iss"].as_str() {
+        v.set_issuer(&[iss]);
+    }
+    match cfg["expected_aud"].as_str() {
+        Some(aud) => v.set_audience(&[aud]),
+        None => v.validate_aud = false, // null = not checked (SCHEMA.md)
+    }
+    match decode::<Value>(&token, &key, &v) {
+        // Value also deserializes arrays and scalars; a JWT Claims Set must be an object.
+        Ok(data) if !data.claims.is_object() => Outcome::Rejected("payload not a JSON object".into()),
+        Ok(_) => Outcome::Accepted,
+        Err(e) => Outcome::Rejected(format!("{:?}", e.kind())),
+    }
+}
+
+fn main() {
+    panic::set_hook(Box::new(|_| {}));
+    for line in io::stdin().lock().lines() {
+        let Ok(line) = line else { break };
+        if line.trim().is_empty() {
+            continue;
+        }
+        let case: Value = match serde_json::from_str(&line) {
+            Ok(c) => c,
+            Err(e) => {
+                emit(&Value::Null, Outcome::Error(format!("adapter: {e}")));
+                continue;
+            }
+        };
+        let id = case.get("id").cloned().unwrap_or(Value::Null);
+        // A panic inside the library still means the token was not accepted.
+        let o = panic::catch_unwind(AssertUnwindSafe(|| run_case(&case)))
+            .unwrap_or_else(|_| Outcome::Rejected("panic".into()));
+        emit(&id, o);
+    }
+}

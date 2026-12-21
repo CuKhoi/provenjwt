@@ -1,0 +1,8 @@
+{
+  "name": "pj-bench-node-jose",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "jose": "@VERSION@"
+  }
+}

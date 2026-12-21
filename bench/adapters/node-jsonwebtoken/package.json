@@ -1,0 +1,8 @@
+{
+  "name": "pj-bench-node-jsonwebtoken",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "jsonwebtoken": "@VERSION@"
+  }
+}

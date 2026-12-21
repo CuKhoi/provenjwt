@@ -1,0 +1,17 @@
+[package]
+name = "pj-bench-rust-jsonwebtoken"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.88"
+publish = false
+resolver = "3"
+
+[[bin]]
+name = "adapter"
+path = "src/main.rs"
+
+[dependencies]
+# @VERSION@ is replaced by the Dockerfile build arg. rust_crypto: one crypto
+# backend must be chosen from 10.0 on, or decoding panics.
+jsonwebtoken = { version = "=@VERSION@", default-features = false, features = ["use_pem", "rust_crypto"] }
+serde_json = "=1.0.157"
