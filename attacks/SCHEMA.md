@@ -1,0 +1,38 @@
+# Attack corpus format (v1)
+
+UNSTABLE until v0.1 release.
+
+`attacks/tokens.jsonl`: one JSON object per line, UTF-8, sorted by `id`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | string | Stable id, `NNN-short-name`, e.g. `001-alg-none-lower` |
+| `title` | string | One line |
+| `category` | string | `alg`, `signature`, `key`, `encoding`, `structure`, `json`, `claims`, `size`, `benign` |
+| `cve` | list of strings | CVE ids this reproduces; empty when it is a generic variant |
+| `references` | list of strings | URLs (GHSA advisory, RFC section) |
+| `idea` | string | What the attacker tries |
+| `token` | string | The compact JWS exactly as sent (may be malformed on purpose) |
+| `config` | object | Verifier configuration, see below |
+| `expected` | `"reject"` or `"accept"` | What a correct verifier must do |
+| `reason` | string | Which rule decides `expected` |
+
+`config`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `allowed_algs` | list of strings | Server-side allow list, e.g. `["HS256"]` |
+| `key_hex` | string | HMAC key bytes, lowercase hex (may be empty for the empty-key case) |
+| `public_key_pem` | string or null | Only for confusion cases: the public key a confused library might be handed as "the key" |
+| `public_key_jwk` | string or null | Only for confusion cases: the exact public JWK JSON text a confused library might be handed as "the key" (CVE-2026-48526) |
+| `expected_iss` | string or null | Required issuer, null = not checked |
+| `expected_aud` | string or null | Required audience, null = not checked |
+| `leeway` | integer | Seconds of clock skew allowed |
+| `now` | integer | Unix time to verify at |
+
+Large tokens (`size` category) are not stored in the repo. Such a case has no `token` and instead carries:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `token_file` | string | File name inside the directory written by `python3 -I attacks/generate.py --large DIR` |
+| `token_sha256` | string | Lowercase hex SHA-256 of that file's bytes, to confirm a local copy |
