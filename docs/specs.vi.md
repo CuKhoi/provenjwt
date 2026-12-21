@@ -1,6 +1,6 @@
 # Đặc tả provenjwt, giai đoạn 1 (tiếng Việt)
 
-> **CHƯA KIỂM TRA (UNCHECKED).** Chưa file nào trong `specs/` được chạy qua AnTT. Trình biên dịch Rattle vẫn đang được dựng trên server. Mọi chỗ dưới đây là bản nháp tốt nhất có thể, dựa trên tài liệu và ví dụ của Rattle. Phần "Chỗ dễ không biên dịch" ở cuối liệt kê những chỗ tôi ít chắc nhất.
+> **ĐÃ KIỂM KIỂU (TYPE-CHECKED), 2026-12-22.** AnTT chấp nhận cả 8 file trong `specs/` (Rattle 3237c149). Nghĩa là đặc tả viết đúng cú pháp và đúng kiểu; chưa có code hay chứng minh nào dùng tới nó, nên chưa nói được gì về việc code đúng.
 
 ## 0. Đọc nhanh
 

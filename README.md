@@ -8,7 +8,7 @@ HS256 · compact JWS · written in [Rattle](https://github.com/anthropics/rattle
 
 ![status](https://img.shields.io/badge/status-research%20preview-orange)
 ![proofs](https://img.shields.io/badge/proofs-not%20yet%20checked-lightgrey)
-![corpus](https://img.shields.io/badge/attack%20corpus-153%20cases-success)
+![corpus](https://img.shields.io/badge/attack%20corpus-158%20cases-success)
 ![license](https://img.shields.io/badge/license-Apache--2.0-blue)
 ![platform](https://img.shields.io/badge/platform-x86--64%20Linux-informational)
 
@@ -45,7 +45,7 @@ flowchart LR
     L -- no --> R(["Err"])
     L -- yes --> S{"exactly 3 parts,<br/>strict base64url?"}
     S -- no --> R
-    S -- yes --> K{"key non-empty?"}
+    S -- yes --> K{"key ≥ 32 bytes?"}
     K -- no --> R
     K -- yes --> M{"HMAC-SHA256(config.key,<br/>header.payload) = signature?"}
     M -- no --> R
@@ -66,7 +66,7 @@ The MAC is **always** HMAC-SHA256 with `config.key`. The header's `alg` is check
 |---|---|
 | 1 | **The server picks the algorithm.** `Ok` ⇒ the header's `alg` is byte-for-byte in `config.allowed_algs`, and the header never changes the algorithm actually used. |
 | 2 | **`none` is never accepted.** No case variant of `none` is accepted, and neither is any token with an empty signature. |
-| 3 | **The key is never empty.** `Ok` ⇒ the HMAC key has length > 0 and is exactly `config.key`. |
+| 3 | **The key is long enough.** `Ok` ⇒ the HMAC key is at least 32 bytes (RFC 7518 §3.2) and is exactly `config.key`. |
 | 4 | **The signature is correct.** `Ok` ⇒ signature = HMAC-SHA256(`config.key`, `header_b64 "." payload_b64`), over the token's own bytes. |
 | 5 | **Claims fail closed.** If `exp`/`nbf` is present but is not a JSON integer ⇒ `Err`, never "skip". `Ok` ⇒ `now < exp + leeway` and `nbf ≤ now + leeway`. |
 | 6 | **Exactly the spec.** `Ok` ⇔ every rule above holds. This is an equality with a short, readable specification, not a list of one-way checks. |
@@ -82,7 +82,7 @@ A proof is only as good as what it rests on. We trust:
 - **Rattle's front end**, which lowers source code to MIR. Proofs are about MIR.
 - **The model of x86-64 and Linux** that the proofs end at. Its match with real hardware is tested, not proved.
 - **The `rattle` executable and its bootstrap**, plus Bazel and the build rules.
-- **Third-party crates `sha256` and `hmac`** from [apenugon/rattle-seeds](https://github.com/apenugon/rattle-seeds) (Apache-2.0, pinned to commit `93962b78`). We use their proofs and do not rewrite them. Our [audit of their specifications](docs/seeds-audit.md) ran a Python transliteration against `hashlib`/`hmac` and RFC 4231: 318 of 318 checks passed. Their proofs have not been rebuilt yet.
+- **Third-party crates `sha256` and `hmac`** from [apenugon/rattle-seeds](https://github.com/apenugon/rattle-seeds) (Apache-2.0, pinned to commit `93962b78`). We use their proofs and do not rewrite them. Our [audit of their specifications](docs/seeds-audit.md) ran a Python transliteration against `hashlib`/`hmac` and RFC 4231: 318 of 318 checks passed. Their proofs build on our machine with no axioms reported, RFC 4231 test cases 1-7 pass, and a one-byte change to the HMAC pad makes the proof fail.
 - **Constant-time comparison.** Rattle cannot prove timing properties. The comparison is written to run in constant time, but only tests support that claim.
 
 No axioms are used to fill proof gaps. If one is ever needed, it will be listed here with the reason. No module will be built with `--unproved` and reported as proved.
@@ -91,10 +91,10 @@ No axioms are used to fill proof gaps. If one is ever needed, it will be listed 
 
 | Phase | What | State |
 |---|---|---|
-| 0 | Environment: build Rattle from source, survey reusable primitives | 🟡 Rattle bootstrapping; primitives surveyed and audited |
-| 1 | Specification in AnTT and its plain-language review | 🟡 Draft under review, not yet type-checked |
+| 0 | Environment: build Rattle from source, survey reusable primitives | 🟢 Rattle built (stages 4 and 5 byte-identical); `sha256` and `hmac` build with proofs |
+| 1 | Specification in AnTT and its plain-language review | 🟢 Approved; type-checks under AnTT |
 | 2 | Implementation and proofs | ⚪ Not started |
-| 3 | Attack corpus, and an optional bench against popular libraries | 🟢 Corpus: 153 cases · 🟡 bench in progress |
+| 3 | Attack corpus, and an optional bench against popular libraries | 🟢 Corpus: 158 cases · 🟢 bench: [results](bench/results/RESULTS.md) |
 | 4 | Documentation | 🟡 This page |
 
 Each module's real proof state will be listed here once it is built.
@@ -113,9 +113,9 @@ The format is described in [`attacks/SCHEMA.md`](attacks/SCHEMA.md).
 |---|---:|---|
 | claims | 44 | `exp` as a string, a float, negative, ≥ 2⁶⁴; time window edges; `iss`/`aud` |
 | alg | 24 | `none`, `nOnE`, `hs256`, `HS256 `, a missing `alg`, a non-string `alg`, `HS384` outside the list |
-| json | 21 | duplicate keys, trailing garbage, invalid UTF-8, depth 32 / 33 |
+| json | 24 | duplicate keys, trailing garbage, invalid UTF-8, `\u0000`, depth 32 / 33 |
 | structure | 15 | 1, 2, 4 or 5 parts, empty parts, whitespace, `crit` |
-| key | 14 | an empty key, a public JWK or PEM used as the HMAC secret |
+| key | 16 | an empty key, a 31-byte key, a public JWK or PEM used as the HMAC secret |
 | encoding | 13 | padding, the `+`/`/` alphabet, non-canonical trailing bits |
 | signature | 11 | an empty signature, 31 or 33 bytes, a wrong MAC |
 | benign | 7 | valid tokens that **must** be accepted |

@@ -33,7 +33,7 @@ Mỗi lỗi trên được vá bằng một bản sửa kèm một test. provenj
 
 1. **Máy chủ quyết định thuật toán.** Nếu trả `Ok`, `alg` trong header phải nằm trong `config.allowed_algs` (so từng byte). Header không bao giờ đổi được thuật toán thật sự dùng.
 2. **Không bao giờ nhận `none`**, dù viết hoa thường kiểu gì. Token có chữ ký rỗng luôn bị từ chối.
-3. **Khóa không rỗng**, và khóa dùng để kiểm tra đúng là `config.key`.
+3. **Khóa dài ít nhất 32 byte** (RFC 7518 §3.2), và khóa dùng để kiểm tra đúng là `config.key`.
 4. **Chữ ký đúng**: bằng HMAC-SHA256 của đúng các byte `header.payload` trong token.
 5. **Claims không bao giờ bị "bỏ qua"**: `exp`/`nbf` có mặt mà không phải số nguyên JSON thì từ chối. Nếu trả `Ok` thì `now < exp + leeway` và `nbf ≤ now + leeway`.
 6. **Đúng bằng đặc tả**: `Ok` khi và chỉ khi mọi điều kiện trên đều đúng.
@@ -44,7 +44,7 @@ Mỗi lỗi trên được vá bằng một bản sửa kèm một test. provenj
 - AnTT (bộ kiểm tra chứng minh) và phần frontend của Rattle (dịch mã nguồn sang MIR).
 - Mô hình x86-64 và Linux. Mô hình này khớp với máy thật nhờ kiểm thử, không phải nhờ chứng minh.
 - File `rattle` và quá trình bootstrap của nó, cùng Bazel.
-- Hai crate `sha256` và `hmac` của bên thứ ba, từ [rattle-seeds](https://github.com/apenugon/rattle-seeds) (ghim commit `93962b78`). Đặc tả của chúng đã được [đối chiếu](docs/seeds-audit.md) với `hashlib` và RFC 4231 (318/318 đạt), nhưng chứng minh của chúng chưa được build lại.
+- Hai crate `sha256` và `hmac` của bên thứ ba, từ [rattle-seeds](https://github.com/apenugon/rattle-seeds) (ghim commit `93962b78`). Đặc tả của chúng đã được [đối chiếu](docs/seeds-audit.md) với `hashlib` và RFC 4231 (318/318 đạt), và chứng minh của chúng đã build lại được trên máy mình: không báo axiom nào, đạt 7 test case của RFC 4231, và sửa 1 byte trong HMAC thì chứng minh thất bại.
 - So sánh thời gian hằng (constant time): Rattle không chứng minh được tính chất về thời gian.
 
 Không dùng axiom để lấp chứng minh. Không build `--unproved` rồi nói là đã chứng minh.
@@ -53,10 +53,10 @@ Không dùng axiom để lấp chứng minh. Không build `--unproved` rồi nó
 
 | Giai đoạn | Nội dung | Trạng thái |
 |---|---|---|
-| 0 | Môi trường, build Rattle từ mã nguồn | 🟡 Đang build |
-| 1 | Đặc tả bằng AnTT | 🟡 Bản nháp đang duyệt |
+| 0 | Môi trường, build Rattle từ mã nguồn | 🟢 Đã build (stage 4 và 5 giống nhau từng byte) |
+| 1 | Đặc tả bằng AnTT | 🟢 Đã duyệt, AnTT kiểm kiểu đạt |
 | 2 | Cài đặt và chứng minh | ⚪ Chưa bắt đầu |
-| 3 | Bộ token tấn công | 🟢 153 case |
+| 3 | Bộ token tấn công | 🟢 158 case, [kết quả bench](bench/results/RESULTS.md) |
 | 4 | Tài liệu | 🟡 Trang này |
 
 ## Bộ token tấn công

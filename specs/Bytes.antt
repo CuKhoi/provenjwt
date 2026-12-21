@@ -1,4 +1,4 @@
--- UNCHECKED: this file has not been run through AnTT yet (the Rattle compiler is still being built).
+-- TYPE-CHECKED: AnTT accepts this file (Rattle 3237c1496bb7, 2026-12-22). No contract or proof uses it yet.
 -- SPDX-License-Identifier: Apache-2.0
 
 -- Small helpers on bytes and on `Option`, shared by the other spec files.
