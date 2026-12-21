@@ -1,0 +1,143 @@
+<div align="center">
+
+# provenjwt
+
+**A JWT verifier whose security rules are theorems, not tests.**
+
+HS256 · compact JWS · written in [Rattle](https://github.com/anthropics/rattle), proved down to x86-64 machine code
+
+![status](https://img.shields.io/badge/status-research%20preview-orange)
+![proofs](https://img.shields.io/badge/proofs-not%20yet%20checked-lightgrey)
+![corpus](https://img.shields.io/badge/attack%20corpus-153%20cases-success)
+![license](https://img.shields.io/badge/license-Apache--2.0-blue)
+![platform](https://img.shields.io/badge/platform-x86--64%20Linux-informational)
+
+[Why](#why) · [What will be proved](#what-will-be-proved) · [Trusted base](#what-is-not-proved-trusted-base) · [Status](#status) · [Attack corpus](#attack-corpus) · [Tiếng Việt](README.vi.md)
+
+</div>
+
+> [!WARNING]
+> **Research preview. Do not use in production.** No proof in this repository has been machine-checked yet. Rattle itself is a research preview with [known holes](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md).
+
+---
+
+## Why
+
+In 2026, many JWT CVEs shared one root cause: the library let the **attacker-controlled header** decide how the signature is checked.
+
+| CVE | Library | What went wrong | Advisory |
+|---|---|---|---|
+| CVE-2026-22817 | Hono | Algorithm confusion through an unsafe default | [GHSA-f67f-6cw9-8mq4](https://github.com/advisories/GHSA-f67f-6cw9-8mq4) |
+| CVE-2026-44699 | libjwt | RSA JWK without `alg` → HMAC with a 0-byte key → forged tokens | [GHSA-q843-6q5f-w55g](https://github.com/benmcollins/libjwt/security/advisories/GHSA-q843-6q5f-w55g) |
+| CVE-2026-48526 | PyJWT | A public JWK accepted as the HMAC secret | [GHSA-xgmm-8j9v-c9wx](https://github.com/advisories/GHSA-xgmm-8j9v-c9wx) |
+| CVE-2026-25537 | jsonwebtoken (Rust) | `exp`/`nbf` with the wrong JSON type → the check is skipped | [GHSA-h395-gr6q-cpjc](https://github.com/advisories/GHSA-h395-gr6q-cpjc) |
+| CVE-2026-5430 | WSO2 | An algorithm outside the configured list is accepted | [GHSA-j7vh-5w8q-4m4x](https://github.com/advisories/GHSA-j7vh-5w8q-4m4x) |
+
+There are also the classic `"alg": "nOnE"` / `"NONE"` variants, which slip past case-sensitive filters.
+
+Each of these was fixed by a patch and a regression test. provenjwt takes another route. The rules are stated once as a small specification, and the compiler **proves** that the code obeys them for **every** possible input string.
+
+## How a token is checked
+
+```mermaid
+flowchart LR
+    T["token bytes"] --> L{"≤ 64 KiB?"}
+    L -- no --> R(["Err"])
+    L -- yes --> S{"exactly 3 parts,<br/>strict base64url?"}
+    S -- no --> R
+    S -- yes --> K{"key non-empty?"}
+    K -- no --> R
+    K -- yes --> M{"HMAC-SHA256(config.key,<br/>header.payload) = signature?"}
+    M -- no --> R
+    M -- yes --> H{"header: valid JSON, no duplicate keys,<br/>alg = HS256 and allowed, no crit?"}
+    H -- no --> R
+    H -- yes --> C{"claims: exp/nbf are integers,<br/>time window, iss, aud?"}
+    C -- no --> R
+    C -- yes --> OK(["Ok(claims)"])
+```
+
+The MAC is **always** HMAC-SHA256 with `config.key`. The header's `alg` is checked against the server's allow list, but it never chooses the algorithm.
+
+## What will be proved
+
+`verify(token, config, now) -> Result<Claims, Error>` will carry a contract that the compiler checks. In plain words:
+
+| # | Theorem |
+|---|---|
+| 1 | **The server picks the algorithm.** `Ok` ⇒ the header's `alg` is byte-for-byte in `config.allowed_algs`, and the header never changes the algorithm actually used. |
+| 2 | **`none` is never accepted.** No case variant of `none` is accepted, and neither is any token with an empty signature. |
+| 3 | **The key is never empty.** `Ok` ⇒ the HMAC key has length > 0 and is exactly `config.key`. |
+| 4 | **The signature is correct.** `Ok` ⇒ signature = HMAC-SHA256(`config.key`, `header_b64 "." payload_b64`), over the token's own bytes. |
+| 5 | **Claims fail closed.** If `exp`/`nbf` is present but is not a JSON integer ⇒ `Err`, never "skip". `Ok` ⇒ `now < exp + leeway` and `nbf ≤ now + leeway`. |
+| 6 | **Exactly the spec.** `Ok` ⇔ every rule above holds. This is an equality with a short, readable specification, not a list of one-way checks. |
+| 7 | **Total.** `verify` is `#[total]`: it never panics and always terminates, for **every** byte string, with no `requires`. Tokens over 64 KiB and JSON nested deeper than 32 levels are rejected. |
+
+v0.1 scope: verification only, compact JWS, HS256, and the claims `exp`, `nbf`, `iss`, `aud`. EdDSA comes later. RSA and JWE are out of scope.
+
+## What is NOT proved (trusted base)
+
+A proof is only as good as what it rests on. We trust:
+
+- **AnTT**, the proof checker (its kernel, elaborator and cache).
+- **Rattle's front end**, which lowers source code to MIR. Proofs are about MIR.
+- **The model of x86-64 and Linux** that the proofs end at. Its match with real hardware is tested, not proved.
+- **The `rattle` executable and its bootstrap**, plus Bazel and the build rules.
+- **Third-party crates `sha256` and `hmac`** from [apenugon/rattle-seeds](https://github.com/apenugon/rattle-seeds) (Apache-2.0, pinned to commit `93962b78`). We use their proofs and do not rewrite them. Our [audit of their specifications](docs/seeds-audit.md) ran a Python transliteration against `hashlib`/`hmac` and RFC 4231: 318 of 318 checks passed. Their proofs have not been rebuilt yet.
+- **Constant-time comparison.** Rattle cannot prove timing properties. The comparison is written to run in constant time, but only tests support that claim.
+
+No axioms are used to fill proof gaps. If one is ever needed, it will be listed here with the reason. No module will be built with `--unproved` and reported as proved.
+
+## Status
+
+| Phase | What | State |
+|---|---|---|
+| 0 | Environment: build Rattle from source, survey reusable primitives | 🟡 Rattle bootstrapping; primitives surveyed and audited |
+| 1 | Specification in AnTT and its plain-language review | 🟡 Draft under review, not yet type-checked |
+| 2 | Implementation and proofs | ⚪ Not started |
+| 3 | Attack corpus, and an optional bench against popular libraries | 🟢 Corpus: 153 cases · 🟡 bench in progress |
+| 4 | Documentation | 🟡 This page |
+
+Each module's real proof state will be listed here once it is built.
+
+## Attack corpus
+
+[`attacks/`](attacks/) is a language-independent set of tokens, as JSON Lines, so anyone can test **their own** JWT library. Each line holds:
+- a token;
+- the verifier configuration;
+- the expected result, `accept` or `reject`;
+- the CVE or RFC rule behind it.
+
+The format is described in [`attacks/SCHEMA.md`](attacks/SCHEMA.md).
+
+| Category | Cases | Examples |
+|---|---:|---|
+| claims | 44 | `exp` as a string, a float, negative, ≥ 2⁶⁴; time window edges; `iss`/`aud` |
+| alg | 24 | `none`, `nOnE`, `hs256`, `HS256 `, a missing `alg`, a non-string `alg`, `HS384` outside the list |
+| json | 21 | duplicate keys, trailing garbage, invalid UTF-8, depth 32 / 33 |
+| structure | 15 | 1, 2, 4 or 5 parts, empty parts, whitespace, `crit` |
+| key | 14 | an empty key, a public JWK or PEM used as the HMAC secret |
+| encoding | 13 | padding, the `+`/`/` alphabet, non-canonical trailing bits |
+| signature | 11 | an empty signature, 31 or 33 bytes, a wrong MAC |
+| benign | 7 | valid tokens that **must** be accepted |
+| size | 4 | 64 KiB edge, 1 MiB, 16 MiB (large ones generated on demand) |
+
+```sh
+python3 -I attacks/generate.py --check        # regenerate and compare byte for byte
+python3 -I attacks/generate.py --large /tmp/t # write the 1 MiB / 16 MiB tokens
+```
+
+Some verdicts are provenjwt's own choices and are stricter than some RFC-compliant libraries. For example, `exp: 1.7e9` is rejected. [`attacks/README.md`](attacks/README.md) flags each of these choices.
+
+## Building
+
+Rattle only runs on x86-64 Linux with AVX2. It needs 16 GiB of memory (32 GiB to bootstrap the compiler). There is no official prebuilt Rattle binary: build it from [anthropics/rattle](https://github.com/anthropics/rattle) only, and avoid look-alike repositories. [`tools/rattle-build/`](tools/rattle-build/) is a container recipe that bootstraps the toolchain at a pinned commit, without root and without network access to the host.
+
+## Contributing and security
+
+Issues and ideas are welcome. Please don't open a public issue for a security problem: use GitHub's private vulnerability reporting.
+
+If the corpus reveals a **new** bypass in someone else's JWT library, do not publish it. Report it privately to that library's maintainers first.
+
+## License and affiliation
+
+[Apache-2.0](LICENSE). This is an independent community project. It is **not** affiliated with, endorsed by or sponsored by Anthropic. "Rattle" refers to Anthropic's open-source research language, which this project uses.

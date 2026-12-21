@@ -1,0 +1,10 @@
+# Bazel
+/bazel-*
+/MODULE.bazel.lock
+/user.bazelrc
+
+# Python
+__pycache__/
+
+# macOS
+.DS_Store
