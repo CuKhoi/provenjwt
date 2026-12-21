@@ -1,0 +1,74 @@
+-- UNCHECKED: this file has not been run through AnTT yet (the Rattle compiler is still being built).
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The registered claims that the verifier reads (RFC 7519 §4.1), and what it returns.
+-- Each of `exp`, `nbf`, `iss` and `aud` may be missing. If present, it must have the right type,
+-- or the token is refused, whether or not the server checks that claim.
+
+-- The import block of skills/rattle/SKILL.md, pasted whole.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.provenjwt.specs.Bytes use bind
+-- Every constructor of `View` is listed, or a pattern below would bind a variable that matches anything.
+from Rattle.provenjwt.specs.Json use View, json_nat, json_other, json_string, json_strings, lookup
+
+abbrev pub exp_name : List ℕ
+exp_name = [ 101, 120, 112 ] -- "exp"
+
+abbrev pub nbf_name : List ℕ
+nbf_name = [ 110, 98, 102 ] -- "nbf"
+
+abbrev pub iss_name : List ℕ
+iss_name = [ 105, 115, 115 ] -- "iss"
+
+abbrev pub aud_name : List ℕ
+aud_name = [ 97, 117, 100 ] -- "aud"
+
+-- What `verify` returns: the decoded payload, and the claims that it read from it.
+pub record Claims : Type 0 where
+  -- the payload's JSON text, decoded from base64url, for the caller's own claims
+  pub payload : List ℕ
+  pub exp : Option ℕ
+  pub nbf : Option ℕ
+  pub iss : Option (List ℕ)
+  -- one string is a list of one
+  pub aud : Option (List (List ℕ))
+
+-- A time: a JSON integer, not negative, below 2^64 (the code keeps it in a u64).
+abbrev pub as_time : View → Option ℕ
+as_time (json_nat n) = cond (ltb n (2 ^ 64)) (Some n) None
+as_time _ = None
+
+abbrev pub as_text : View → Option (List ℕ)
+as_text (json_string t) = Some t
+as_text _ = None
+
+abbrev pub as_audience : View → Option (List (List ℕ))
+as_audience (json_string t) = Some [ t ]
+as_audience (json_strings ts) = Some ts
+as_audience _ = None
+
+-- A missing claim is `Some None`. A claim of the wrong type is `None`, which refuses the token.
+abbrev pub optional : {A : Type 0} → (View → Option A) → Option View → Option (Option A)
+optional read None = Some None
+optional read (Some v) = bind (read v) λ x. Some (Some x)
+
+-- The claims of a payload, from its decoded text and its members.
+abbrev pub claims_of : List ℕ → List (List ℕ × View) → Option Claims
+claims_of text members =
+  bind (optional as_time (lookup exp_name members)) λ exp.
+  bind (optional as_time (lookup nbf_name members)) λ nbf.
+  bind (optional as_text (lookup iss_name members)) λ iss.
+  bind (optional as_audience (lookup aud_name members)) λ aud.
+  Some (record { payload = text; exp = exp; nbf = nbf; iss = iss; aud = aud })

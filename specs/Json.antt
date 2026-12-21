@@ -1,0 +1,360 @@
+-- UNCHECKED: this file has not been run through AnTT yet (the Rattle compiler is still being built).
+-- SPDX-License-Identifier: Apache-2.0
+
+-- One JSON object (RFC 8259), read strictly.
+--
+-- * The whole text is valid UTF-8 (RFC 3629): no overlong forms, no surrogates, nothing past U+10FFFF.
+--   Outside strings JSON is ASCII, so this is a check of the strings' raw bytes. A BOM is refused.
+-- * Whitespace (space, tab, LF, CR) may stand around any token, and before and after the object.
+-- * Every value is checked, also those that no claim reads: numbers with fraction and exponent,
+--   `true`, `false`, `null`, arrays and objects, nested up to `MAX_JSON_DEPTH`.
+-- * Strings: bytes below 0x20 are refused; escapes are decoded, `\uXXXX` with surrogate pairs,
+--   and a lone surrogate is refused. `\u0000` is refused too, so no decoded string holds a byte 0.
+--   Keys and values are compared as decoded bytes.
+-- * A key that appears twice in one object, at any depth, makes the text wrong.
+--   Keys are compared decoded, so `{"alg":"HS256","al\u0067":"none"}` is refused.
+-- * Only the top object is kept: a list of (decoded key, `View`), in text order.
+
+-- The import block of skills/rattle/SKILL.md, pasted whole.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.provenjwt.specs.Bytes use
+    and_then, bind, check, in_range, is_digit, is_empty, or_else, prepend, same
+
+-- ---- What a value of the top object is, as far as a claim needs to know
+-- (A `data` declaration as in rattle/examples/zlib/blocks/specs/Tokens.antt.)
+
+pub data View : Type 0 where
+  -- a string, decoded
+  json_string : List ℕ → View
+  -- an array whose items are all strings (also the empty array)
+  json_strings : List (List ℕ) → View
+  -- a number written `0` or a digit 1-9 and more digits: no sign, no fraction, no exponent
+  json_nat : ℕ → View
+  -- anything else: `-1`, `-0`, `1.0`, `1e3`, `true`, `false`, `null`, an object, any other array
+  json_other : View
+
+-- The first value of `key` in an object's members. Keys are unique, so it is the only one.
+abbrev pub lookup : List ℕ → List (List ℕ × View) → Option View
+lookup key [] = None
+lookup key (m ∷ rest) = cond (same m.0 key) (Some m.1) (lookup key rest)
+
+abbrev pub has_key : List ℕ → List (List ℕ × View) → Bool
+has_key key [] = false
+has_key key (m ∷ rest) = same m.0 key || has_key key rest
+
+-- ---- UTF-8 (RFC 3629 §4)
+
+-- For a lead byte: how many continuation bytes follow, and the range of the first of them.
+abbrev pub utf8_lead : ℕ → Option (ℕ × ℕ × ℕ)
+utf8_lead b =
+  cond (in_range 0xC2 0xDF b) (Some (1, 0x80, 0xBF))
+  (cond (eqb b 0xE0) (Some (2, 0xA0, 0xBF))
+  (cond (in_range 0xE1 0xEC b) (Some (2, 0x80, 0xBF))
+  (cond (eqb b 0xED) (Some (2, 0x80, 0x9F))
+  (cond (in_range 0xEE 0xEF b) (Some (2, 0x80, 0xBF))
+  (cond (eqb b 0xF0) (Some (3, 0x90, 0xBF))
+  (cond (in_range 0xF1 0xF3 b) (Some (3, 0x80, 0xBF))
+  (cond (eqb b 0xF4) (Some (3, 0x80, 0x8F)) None)))))))
+
+-- `owed` continuation bytes are still due, the next one in lo..hi.
+-- (Multi-line `elim` with a leading `|`, as in rattle/examples/exprc/logic/src/Proofs/Step.antt.)
+abbrev pub utf8_from : ℕ → ℕ → ℕ → List ℕ → Bool
+utf8_from zero lo hi [] = true
+utf8_from (suc owed) lo hi [] = false
+utf8_from zero lo hi (b ∷ rest) =
+  cond (ltb b 0x80) (utf8_from zero 0 0 rest)
+    (elim (utf8_lead b) [
+      | None ↦ false
+      | Some t ↦ utf8_from t.0 t.1 t.2 rest
+    ])
+utf8_from (suc owed) lo hi (b ∷ rest) = in_range lo hi b && utf8_from owed 0x80 0xBF rest
+
+abbrev pub utf8_valid : List ℕ → Bool
+utf8_valid text = utf8_from zero 0 0 text
+
+-- ---- Whitespace and punctuation
+
+abbrev pub is_space : ℕ → Bool
+is_space c = eqb c 32 || eqb c 9 || eqb c 10 || eqb c 13
+
+abbrev pub skip_ws : List ℕ → List ℕ
+skip_ws [] = []
+skip_ws (c ∷ rest) = cond (is_space c) (skip_ws rest) (c ∷ rest)
+
+-- After whitespace, the byte `want`; gives what follows it.
+abbrev pub after_byte : ℕ → List ℕ → Option (List ℕ)
+after_byte want s = elim (skip_ws s) [
+    | [] ↦ None
+    | c ∷ rest ↦ cond (eqb c want) (Some rest) None
+  ]
+
+-- After whitespace, ',' (true: more to come) or the closing byte `close` (false: done).
+abbrev pub comma_or_close : ℕ → List ℕ → Option (Bool × List ℕ)
+comma_or_close close s = elim (skip_ws s) [
+    | [] ↦ None
+    | c ∷ rest ↦ cond (eqb c 44) (Some (true, rest)) (cond (eqb c close) (Some (false, rest)) None)
+  ]
+
+-- ---- Strings
+
+abbrev pub hex : ℕ → Option ℕ
+hex c =
+  cond (in_range 48 57 c) (Some (c - 48))
+  (cond (in_range 97 102 c) (Some (c - 87))
+  (cond (in_range 65 70 c) (Some (c - 55)) None))
+
+-- Four hex digits.
+abbrev pub hex4 : List ℕ → Option (ℕ × List ℕ)
+hex4 (a ∷ b ∷ c ∷ d ∷ rest) =
+  bind (hex a) λ w. bind (hex b) λ x. bind (hex c) λ y. bind (hex d) λ z.
+  Some (w * 4096 + x * 256 + y * 16 + z, rest)
+hex4 _ = None
+
+-- A code point (below 0x110000, not a surrogate) as UTF-8.
+abbrev pub utf8_encode : ℕ → List ℕ
+utf8_encode u =
+  cond (ltb u 0x80) [ u ]
+  (cond (ltb u 0x800) [ 0xC0 + u / 64, 0x80 + u % 64 ]
+  (cond (ltb u 0x10000) [ 0xE0 + u / 4096, 0x80 + (u / 64) % 64, 0x80 + u % 64 ]
+  [ 0xF0 + u / 262144, 0x80 + (u / 4096) % 64, 0x80 + (u / 64) % 64, 0x80 + u % 64 ]))
+
+-- `\"` `\\` `\/` `\b` `\f` `\n` `\r` `\t`: the letter after the backslash, and the byte it stands for.
+abbrev pub simple_escape : ℕ → Option ℕ
+simple_escape c =
+  cond (eqb c 34) (Some 34)
+  (cond (eqb c 92) (Some 92)
+  (cond (eqb c 47) (Some 47)
+  (cond (eqb c 98) (Some 8)
+  (cond (eqb c 102) (Some 12)
+  (cond (eqb c 110) (Some 10)
+  (cond (eqb c 114) (Some 13)
+  (cond (eqb c 116) (Some 9) None)))))))
+
+-- After a high surrogate: `\u` and a low surrogate, else refused.
+abbrev pub low_surrogate : ℕ → List ℕ → Option (List ℕ × List ℕ)
+low_surrogate high (a ∷ b ∷ rest) =
+  cond (eqb a 92 && eqb b 117)
+    (and_then (hex4 rest) λ low after.
+      cond (in_range 0xDC00 0xDFFF low)
+        (Some (utf8_encode (0x10000 + (high - 0xD800) * 0x400 + (low - 0xDC00)), after))
+        None)
+    None
+low_surrogate _ _ = None
+
+-- After `\u`.
+abbrev pub unicode_escape : List ℕ → Option (List ℕ × List ℕ)
+unicode_escape s =
+  and_then (hex4 s) λ u after.
+  cond (in_range 0xD800 0xDBFF u) (low_surrogate u after)
+  (cond (in_range 0xDC00 0xDFFF u) None
+  -- `\u0000` is refused. A raw byte 0 is a control byte, refused in `string_body`,
+  -- so no decoded string, key or value, ever holds a byte 0.
+  (cond (eqb u 0) None
+  (Some (utf8_encode u, after))))
+
+-- After a backslash: the bytes that the escape stands for, and the rest.
+abbrev pub escape : List ℕ → Option (List ℕ × List ℕ)
+escape [] = None
+escape (c ∷ rest) =
+  cond (eqb c 117) (unicode_escape rest) (bind (simple_escape c) λ b. Some ([ b ], rest))
+
+-- After the opening quote: the decoded bytes, and the input after the closing quote.
+-- Fuel: each call reads at least one byte, so `suc (length s)` is never used up.
+-- (Fuel as in `at_most` and `loop` of rattle/examples/zlib/format/specs/Parser.antt.)
+abbrev pub string_body : ℕ → List ℕ → Option (List ℕ × List ℕ)
+string_body zero _ = None
+string_body (suc fuel) [] = None
+string_body (suc fuel) (c ∷ rest) =
+  cond (eqb c 34) (Some ([], rest))
+  (cond (eqb c 92) (and_then (escape rest) λ out after. prepend out (string_body fuel after))
+  (cond (ltb c 32) None
+  (prepend [ c ] (string_body fuel rest))))
+
+abbrev pub text_at : List ℕ → Option (List ℕ × List ℕ)
+text_at s = string_body (suc (length s)) s
+
+-- ---- Numbers: -? (0 | [1-9][0-9]*) (. [0-9]+)? ([eE] [+-]? [0-9]+)?
+
+-- The longest run of digits at the front, and what follows.
+abbrev pub digits : List ℕ → List ℕ × List ℕ
+digits [] = ([], [])
+digits (c ∷ rest) = cond (is_digit c) (let r = digits rest in (c ∷ r.0, r.1)) ([], c ∷ rest)
+
+-- At least one digit.
+abbrev pub some_digits : List ℕ → Option (List ℕ × List ℕ)
+some_digits s = let r = digits s in cond (is_empty r.0) None (Some r)
+
+-- `0`, or a digit 1-9 and more digits. After a `0` a digit is left over and the text is wrong.
+abbrev pub int_part : List ℕ → Option (List ℕ × List ℕ)
+int_part [] = None
+int_part (c ∷ rest) =
+  cond (eqb c 48) (Some ([ c ], rest)) (cond (is_digit c) (prepend [ c ] (Some (digits rest))) None)
+
+-- Nothing, or '.' and at least one digit.
+abbrev pub fraction : List ℕ → Option (List ℕ × List ℕ)
+fraction [] = Some ([], [])
+fraction (c ∷ rest) = cond (eqb c 46) (prepend [ c ] (some_digits rest)) (Some ([], c ∷ rest))
+
+-- After 'e' or 'E': an optional sign and at least one digit.
+abbrev pub exponent_digits : List ℕ → Option (List ℕ × List ℕ)
+exponent_digits [] = None
+exponent_digits (c ∷ rest) =
+  cond (eqb c 43 || eqb c 45) (prepend [ c ] (some_digits rest)) (some_digits (c ∷ rest))
+
+-- Nothing, or 'e' / 'E' and the exponent's digits.
+abbrev pub exponent : List ℕ → Option (List ℕ × List ℕ)
+exponent [] = Some ([], [])
+exponent (c ∷ rest) =
+  cond (eqb c 101 || eqb c 69) (prepend [ c ] (exponent_digits rest)) (Some ([], c ∷ rest))
+
+abbrev pub unsigned_number : List ℕ → Option (List ℕ × List ℕ)
+unsigned_number s =
+  and_then (int_part s) λ i s1.
+  and_then (fraction s1) λ f s2.
+  and_then (exponent s2) λ e s3.
+  Some (i ++ f ++ e, s3)
+
+-- A number's text, as it stands in the input.
+abbrev pub number_text : List ℕ → Option (List ℕ × List ℕ)
+number_text [] = None
+number_text (c ∷ rest) =
+  cond (eqb c 45) (prepend [ c ] (unsigned_number rest)) (unsigned_number (c ∷ rest))
+
+abbrev pub all_digits : List ℕ → Bool
+all_digits [] = true
+all_digits (c ∷ rest) = is_digit c && all_digits rest
+
+-- The value of decimal digits, after `acc`.
+abbrev pub decimal : ℕ → List ℕ → ℕ
+decimal acc [] = acc
+decimal acc (d ∷ rest) = decimal (acc * 10 + (d - 48)) rest
+
+-- A number's text that is only digits is a natural number. It has no leading zero, since
+-- `number_text` took it. Any sign, fraction or exponent makes it `json_other`.
+abbrev pub number_view : List ℕ → View
+number_view text = cond (all_digits text) (json_nat (decimal 0 text)) json_other
+
+-- ---- true, false, null
+
+-- `s` without the word at its front.
+abbrev pub after_word : List ℕ → List ℕ → Option (List ℕ)
+after_word [] s = Some s
+after_word (w ∷ word) [] = None
+after_word (w ∷ word) (c ∷ rest) = cond (eqb w c) (after_word word rest) None
+
+-- "true", "false", "null"
+abbrev pub literal : List ℕ → Option (List ℕ)
+literal s =
+  or_else (after_word [ 116, 114, 117, 101 ] s)
+    (or_else (after_word [ 102, 97, 108, 115, 101 ] s)
+      (after_word [ 110, 117, 108, 108 ] s))
+
+-- ---- Arrays
+
+abbrev pub strings_of : List View → Option (List (List ℕ))
+strings_of [] = Some []
+strings_of (json_string t ∷ rest) = bind (strings_of rest) λ ts. Some (t ∷ ts)
+strings_of (_ ∷ _) = None
+
+abbrev pub array_view : List View → View
+array_view items = elim (strings_of items) [
+    | None ↦ json_other
+    | Some ts ↦ json_strings ts
+  ]
+
+-- ---- Values, members, items
+
+-- How many arrays and objects may nest; the top object is depth 1 (RFC 8259 §9 allows such a limit).
+-- Deeper ⇒ refused, in header and payload. It bounds the code's recursion, so `verify` stays total
+-- with no `requires`.
+abbrev pub MAX_JSON_DEPTH : ℕ
+MAX_JSON_DEPTH = 32
+
+-- Each takes fuel first, then the depth of the array or object that it is in.
+-- `first` is true right after the opening bracket, where the closing one may follow at once.
+-- (`abbrev mutual` with `pub` inside, as in rattle/library/core/specs/Lemmas/Objects/TypeCodes.antt;
+-- recursion on fuel across a `mutual` block, as for `even` and `odd` in antt/docs/primer-language.md.)
+abbrev mutual
+  pub json_value : ℕ → ℕ → List ℕ → Option (View × List ℕ)
+  json_value zero _ _ = None
+  json_value (suc fuel) depth s = elim (skip_ws s) [
+      | [] ↦ None
+      | c ∷ rest ↦
+          cond (eqb c 123)
+            (cond (ltb depth MAX_JSON_DEPTH)
+              (and_then (json_members fuel (suc depth) true [] rest) λ _ after. Some (json_other, after))
+              None)
+          (cond (eqb c 91)
+            (cond (ltb depth MAX_JSON_DEPTH)
+              (and_then (json_items fuel (suc depth) true [] rest) λ items after.
+                Some (array_view items, after))
+              None)
+          (cond (eqb c 34)
+            (and_then (text_at rest) λ t after. Some (json_string t, after))
+          (cond (eqb c 45 || is_digit c)
+            (and_then (number_text (c ∷ rest)) λ text after. Some (number_view text, after))
+            (bind (literal (c ∷ rest)) λ after. Some (json_other, after)))))
+    ]
+
+  -- An object's members after '{' or ',', up to and with its '}'. `seen` are the members so far.
+  pub json_members :
+      ℕ → ℕ → Bool → List (List ℕ × View) → List ℕ → Option (List (List ℕ × View) × List ℕ)
+  json_members zero _ _ _ _ = None
+  json_members (suc fuel) depth first seen s = elim (skip_ws s) [
+      | [] ↦ None
+      | c ∷ rest ↦
+          cond (first && eqb c 125) (Some (seen, rest))
+          (cond (eqb c 34)
+            (and_then (text_at rest) λ key s1.
+              cond (has_key key seen) None
+              (bind (after_byte 58 s1) λ s2.
+                and_then (json_value fuel depth s2) λ v s3.
+                and_then (comma_or_close 125 s3) λ more s4.
+                cond more
+                  (json_members fuel depth false (seen ++ [ (key, v) ]) s4)
+                  (Some (seen ++ [ (key, v) ], s4))))
+            None)
+    ]
+
+  -- An array's items after '[' or ',', up to and with its ']'.
+  pub json_items : ℕ → ℕ → Bool → List View → List ℕ → Option (List View × List ℕ)
+  json_items zero _ _ _ _ = None
+  json_items (suc fuel) depth first items s = elim (skip_ws s) [
+      | [] ↦ None
+      | c ∷ rest ↦
+          cond (first && eqb c 93) (Some (items, rest))
+          (and_then (json_value fuel depth (c ∷ rest)) λ v s1.
+            and_then (comma_or_close 93 s1) λ more s2.
+            cond more
+              (json_items fuel depth false (items ++ [ v ]) s2)
+              (Some (items ++ [ v ], s2)))
+    ]
+
+-- Every call reads at least one byte, but for `json_items` right before its item's `json_value`.
+-- So two calls for each byte, and one more, never use the fuel up.
+abbrev pub json_fuel : List ℕ → ℕ
+json_fuel text = suc (2 * length text)
+
+-- Nothing but whitespace may follow.
+abbrev pub finish : {A : Type 0} → Option (A × List ℕ) → Option A
+finish None = None
+finish (Some r) = cond (is_empty (skip_ws r.1)) (Some r.0) None
+
+-- The members of the one object that the whole text is, or `None`.
+abbrev pub json_object : List ℕ → Option (List (List ℕ × View))
+json_object text =
+  bind (check (utf8_valid text)) λ _.
+  bind (after_byte 123 text) λ rest.
+  finish (json_members (json_fuel text) 1 true [] rest)

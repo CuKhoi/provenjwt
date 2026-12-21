@@ -1,0 +1,86 @@
+-- UNCHECKED: this file has not been run through AnTT yet (the Rattle compiler is still being built).
+-- SPDX-License-Identifier: Apache-2.0
+
+-- provenjwt, phase 1: what `verify(token, config, now)` must return.
+-- An HS256 JWS in compact form, checked fail-closed. Every byte string is an input: no `requires`.
+--
+-- Contract of the code, once written:
+--
+--   pub fn verify(token: &[u8], config: &Config, now: u64) -> Result<Claims, Error>
+--       ensures { specs.ok_of result ≡ specs.verify_spec token.now config.now now }
+--
+-- `Config` and `Claims` of the code are seen as `specs.Config` and `specs.Claims` through
+-- `impl Model` (rattle/docs/GUIDE.md, "Invariants and models").
+
+-- Children, then names taken from them, as in rattle/examples/zlib/cli/specs/Lib.antt.
+pub mod Bytes
+pub mod Base64url
+pub mod Json
+pub mod Hmac
+pub mod Jws
+pub mod Payload
+pub mod Policy
+pub from Payload use Claims
+pub from Policy use Config
+from Base64url use b64_decode
+from Bytes use bind, check
+from Json use View, json_nat, json_object, json_other, json_string, json_strings, lookup
+from Jws use Pieces, parts, pieces, signature_ok, signing_input
+from Payload use as_text, claims_of
+from Policy use MAX_TOKEN_LEN, alg_name, claims_ok, header_ok, key_ok
+
+-- The import block of skills/rattle/SKILL.md, pasted whole.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- ---- Named pieces, so that theorems can point at each step
+
+-- The header's members, if its text is base64url of one JSON object.
+abbrev pub header_view : Pieces → Option (List (List ℕ × View))
+header_view t = bind (b64_decode t.header) json_object
+
+-- The header's `alg`, if the token has three parts, the header parses and `alg` is a string.
+abbrev pub alg_of : List ℕ → Option (List ℕ)
+alg_of token = bind (pieces token) λ t. bind (header_view t) λ header. bind (lookup alg_name header) as_text
+
+-- The payload's decoded text and members.
+abbrev pub payload_view : Pieces → Option (List ℕ × List (List ℕ × View))
+payload_view t = bind (b64_decode t.payload) λ text. bind (json_object text) λ members. Some (text, members)
+
+-- ---- The result
+
+-- Every test, one after the other. Their order says nothing of the code's order: only
+-- whether all pass, and then the claims, are specified.
+abbrev pub verify_pieces : Config → ℕ → Pieces → Option Claims
+verify_pieces config now t =
+  bind (check (key_ok config.key)) λ _.
+  bind (b64_decode t.signature) λ mac.
+  bind (check (signature_ok config.key (signing_input t) mac)) λ _.
+  bind (header_view t) λ header.
+  bind (check (header_ok config.allowed_algs header)) λ _.
+  bind (payload_view t) λ payload.
+  bind (claims_of payload.0 payload.1) λ claims.
+  bind (check (claims_ok config now claims)) λ _.
+  Some claims
+
+-- `Some claims` exactly when the token is accepted at time `now` (seconds since 1970, UTC).
+abbrev pub verify_spec : List ℕ → Config → ℕ → Option Claims
+verify_spec token config now =
+  bind (check (leb (length token) MAX_TOKEN_LEN)) λ _.
+  bind (pieces token) (verify_pieces config now)
+
+-- What a `Result` of the code says about acceptance. Error kinds are not specified.
+abbrev pub ok_of : {T E : Type 0} → Result T E → Option T
+ok_of (Ok x) = Some x
+ok_of (Err _) = None

@@ -1,0 +1,73 @@
+-- UNCHECKED: this file has not been run through AnTT yet (the Rattle compiler is still being built).
+-- SPDX-License-Identifier: Apache-2.0
+
+-- Small helpers on bytes and on `Option`, shared by the other spec files.
+
+-- The import block of skills/rattle/SKILL.md, pasted whole.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- Bind of `Option`: stop at the first `None`.
+-- A `λ` as the last argument needs no parentheses (antt/docs/primer.md §4.1; `all_of` in
+-- rattle/examples/zlib/format/specs/Parser.antt), so `bind x λ a. …` reads as a chain of steps.
+-- Clause shape copied from `and_then` in rattle/examples/zlib/format/specs/Parser.antt.
+abbrev pub bind : {A B : Type 0} → Option A → (A → Option B) → Option B
+bind None k = None
+bind (Some a) k = k a
+
+-- Bind of a parser's result: a value and the input that is left.
+-- Copied from `and_then` in rattle/examples/zlib/format/specs/Parser.antt, at level 0.
+abbrev pub and_then : {A X : Type 0} → Option (A × List ℕ) → (A → List ℕ → Option X) → Option X
+and_then None k = None
+and_then (Some found) k = k found.0 found.1
+
+-- The first that is not `None`.
+abbrev pub or_else : {A : Type 0} → Option A → Option A → Option A
+or_else None other = other
+or_else (Some a) other = Some a
+
+-- Go on only if the test holds.
+abbrev pub check : Bool → Option ⊤
+check ok = cond ok (Some tt) None
+
+-- lo ≤ c ≤ hi, as a test
+abbrev pub in_range : ℕ → ℕ → ℕ → Bool
+in_range lo hi c = leb lo c && leb c hi
+
+-- '0' to '9'
+abbrev pub is_digit : ℕ → Bool
+is_digit c = in_range 48 57 c
+
+-- 'A'-'Z' to 'a'-'z', other bytes unchanged. Only theorem 2 uses it, to name every case of "none".
+abbrev pub ascii_lower : ℕ → ℕ
+ascii_lower c = cond (in_range 65 90 c) (c + 32) c
+
+abbrev pub is_empty : List ℕ → Bool
+is_empty xs = eqb (length xs) 0
+
+-- Byte-exact equality of two byte strings.
+abbrev pub same : List ℕ → List ℕ → Bool
+same [] [] = true
+same (x ∷ xs) (y ∷ ys) = eqb x y && same xs ys
+same _ _ = false
+
+-- Some entry of the list is byte-exactly `x`.
+abbrev pub contains : List (List ℕ) → List ℕ → Bool
+contains [] x = false
+contains (y ∷ ys) x = same y x || contains ys x
+
+-- Put bytes in front of what a scanner returned.
+abbrev pub prepend : List ℕ → Option (List ℕ × List ℕ) → Option (List ℕ × List ℕ)
+prepend xs None = None
+prepend xs (Some r) = Some (xs ++ r.0, r.1)

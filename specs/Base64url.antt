@@ -1,0 +1,54 @@
+-- UNCHECKED: this file has not been run through AnTT yet (the Rattle compiler is still being built).
+-- SPDX-License-Identifier: Apache-2.0
+
+-- Strict unpadded base64url (RFC 4648 §5, RFC 7515 §2): no '=', no other byte outside the
+-- alphabet, length mod 4 ≠ 1, and the unused low bits of the last character are zero.
+-- So each byte string has exactly one accepted text.
+
+-- The import block of skills/rattle/SKILL.md, pasted whole.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+-- Sibling spec files are imported through the crate, as in rattle/examples/zlib/format/specs/Bytes.antt.
+from Rattle.provenjwt.specs.Bytes use bind, in_range
+
+-- One character: 'A'-'Z' are 0-25, 'a'-'z' 26-51, '0'-'9' 52-61, '-' 62, '_' 63.
+-- Every other byte, '=' included, is refused.
+abbrev pub sextet : ℕ → Option ℕ
+sextet c =
+  cond (in_range 65 90 c) (Some (c - 65))
+  (cond (in_range 97 122 c) (Some (c - 71))
+  (cond (in_range 48 57 c) (Some (c + 4))
+  (cond (eqb c 45) (Some 62)
+  (cond (eqb c 95) (Some 63) None))))
+
+abbrev pub sextets : List ℕ → Option (List ℕ)
+sextets [] = Some []
+sextets (c ∷ rest) = bind (sextet c) λ s. bind (sextets rest) λ more. Some (s ∷ more)
+
+-- Four sextets give three bytes. A tail of three gives two bytes and of two gives one,
+-- if the bits that no byte uses are zero. A tail of one is refused.
+-- (Deep list patterns are structural: primer.md §4.5.)
+abbrev pub groups : List ℕ → Option (List ℕ)
+groups [] = Some []
+groups (a ∷ []) = None
+groups (a ∷ b ∷ []) = cond (eqb (b % 16) 0) (Some [ a * 4 + b / 16 ]) None
+groups (a ∷ b ∷ c ∷ []) =
+  cond (eqb (c % 4) 0) (Some [ a * 4 + b / 16, (b % 16) * 16 + c / 4 ]) None
+groups (a ∷ b ∷ c ∷ d ∷ rest) =
+  bind (groups rest) λ more.
+  Some ([ a * 4 + b / 16, (b % 16) * 16 + c / 4, (c % 4) * 64 + d ] ++ more)
+
+-- The bytes that a base64url text stands for, or `None` if the text is not strict base64url.
+abbrev pub b64_decode : List ℕ → Option (List ℕ)
+b64_decode text = bind (sextets text) groups

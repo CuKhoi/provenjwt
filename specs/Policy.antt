@@ -1,0 +1,103 @@
+-- UNCHECKED: this file has not been run through AnTT yet (the Rattle compiler is still being built).
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What the server decides: its settings, and the tests that the header and the claims must pass.
+
+-- The import block of skills/rattle/SKILL.md, pasted whole.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.provenjwt.specs.Bytes use contains, same
+from Rattle.provenjwt.specs.Json use View, has_key, json_nat, json_other, json_string, json_strings, lookup
+from Rattle.provenjwt.specs.Payload use Claims
+
+-- The server's settings. The code's `Config` is seen as this through `impl Model`.
+pub record Config : Type 0 where
+  -- names of algorithms that the server accepts, compared byte-exactly with the header's `alg`
+  pub allowed_algs : List (List ℕ)
+  -- the HMAC key
+  pub key : List ℕ
+  -- if `Some`, the token's `iss` must be exactly this
+  pub expected_iss : Option (List ℕ)
+  -- if `Some`, the token's `aud` must be or contain exactly this
+  pub expected_aud : Option (List ℕ)
+  -- seconds of clock skew allowed for `exp` and `nbf`
+  pub leeway : ℕ
+
+-- Longer tokens are refused before any decoding: this bounds the work of one call, so `verify`
+-- stays total with no `requires`.
+abbrev pub MAX_TOKEN_LEN : ℕ
+MAX_TOKEN_LEN = 65536
+
+-- The only algorithm of v0.1. The MAC is always HMAC-SHA256, whatever the header says.
+abbrev pub hs256 : List ℕ
+hs256 = [ 72, 83, 50, 53, 54 ] -- "HS256"
+
+-- Never accepted; named for theorem 2.
+abbrev pub none_name : List ℕ
+none_name = [ 110, 111, 110, 101 ] -- "none"
+
+abbrev pub alg_name : List ℕ
+alg_name = [ 97, 108, 103 ] -- "alg"
+
+abbrev pub crit_name : List ℕ
+crit_name = [ 99, 114, 105, 116 ] -- "crit"
+
+-- `alg` is a string, it is "HS256", and the server allows it.
+-- So "none", "None", "NONE", "hs256" and a missing `alg` all fail, and so does an entry of
+-- `allowed_algs` other than "HS256".
+abbrev pub alg_ok : List (List ℕ) → Option View → Bool
+alg_ok allowed (Some (json_string alg)) = same alg hs256 && contains allowed alg
+alg_ok _ _ = false
+
+-- No `crit` at all: we know no extension (RFC 7515 §4.1.11). Other header fields, `typ` too, are not read.
+abbrev pub header_ok : List (List ℕ) → List (List ℕ × View) → Bool
+header_ok allowed header = not (has_key crit_name header) && alg_ok allowed (lookup alg_name header)
+
+-- An HS256 key has at least 32 bytes (256 bits, RFC 7518 §3.2). A shorter key refuses every token.
+abbrev pub MIN_KEY_LEN : ℕ
+MIN_KEY_LEN = 32
+
+abbrev pub key_ok : List ℕ → Bool
+key_ok key = leb MIN_KEY_LEN (length key)
+
+-- now < exp + leeway (RFC 7519 §4.1.4). Added on the right, since ℕ's `-` stops at 0.
+abbrev pub exp_ok : ℕ → ℕ → Option ℕ → Bool
+exp_ok now leeway None = true
+exp_ok now leeway (Some exp) = ltb now (exp + leeway)
+
+-- nbf ≤ now + leeway (RFC 7519 §4.1.5)
+abbrev pub nbf_ok : ℕ → ℕ → Option ℕ → Bool
+nbf_ok now leeway None = true
+nbf_ok now leeway (Some nbf) = leb nbf (now + leeway)
+
+-- If the server names an issuer, the token has `iss` and it is exactly that.
+abbrev pub iss_ok : Option (List ℕ) → Option (List ℕ) → Bool
+iss_ok None got = true
+iss_ok (Some want) None = false
+iss_ok (Some want) (Some got) = same want got
+
+-- If the server names an audience, the token's `aud` is it or contains it.
+-- If the server names none, the token may not have `aud` (RFC 7519 §4.1.3).
+abbrev pub aud_ok : Option (List ℕ) → Option (List (List ℕ)) → Bool
+aud_ok None None = true
+aud_ok None (Some got) = false
+aud_ok (Some want) None = false
+aud_ok (Some want) (Some got) = contains got want
+
+abbrev pub claims_ok : Config → ℕ → Claims → Bool
+claims_ok config now c =
+  exp_ok now config.leeway c.exp
+    && nbf_ok now config.leeway c.nbf
+    && iss_ok config.expected_iss c.iss
+    && aud_ok config.expected_aud c.aud

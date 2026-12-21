@@ -1,0 +1,54 @@
+-- UNCHECKED: this file has not been run through AnTT yet (the Rattle compiler is still being built).
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The compact form of a JWS (RFC 7515 §7.1): three base64url texts joined by '.'.
+
+-- The import block of skills/rattle/SKILL.md, pasted whole.
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.provenjwt.specs.Bytes use same
+from Rattle.provenjwt.specs.Hmac use hmac_sha256_spec
+
+-- The token cut at every '.' (byte 46). A token with exactly two dots gives three parts.
+abbrev pub onto_first : ℕ → List (List ℕ) → List (List ℕ)
+onto_first c [] = (c ∷ []) ∷ []
+onto_first c (part ∷ others) = (c ∷ part) ∷ others
+
+abbrev pub parts : List ℕ → List (List ℕ)
+parts [] = [] ∷ []
+parts (c ∷ rest) = cond (eqb c 46) ([] ∷ parts rest) (onto_first c (parts rest))
+
+-- The three texts of a token, still in base64url, exactly as they stand in it.
+-- (A record as in rattle/tests/programs/set/tree/specs/Lib.antt.)
+pub record Pieces : Type 0 where
+  pub header : List ℕ
+  pub payload : List ℕ
+  pub signature : List ℕ
+
+abbrev pub three : List (List ℕ) → Option Pieces
+three (h ∷ p ∷ s ∷ []) = Some (record { header = h; payload = p; signature = s })
+three _ = None
+
+abbrev pub pieces : List ℕ → Option Pieces
+pieces token = three (parts token)
+
+-- What the MAC covers: the token's own bytes up to its second dot, never a text encoded again.
+abbrev pub signing_input : Pieces → List ℕ
+signing_input t = t.header ++ [ 46 ] ++ t.payload
+
+-- The decoded signature is 32 bytes and is the HMAC-SHA256 of the signing input under `key`.
+-- Only this byte-exact test is specified. That the code compares in constant time is not
+-- provable in Rattle; it is trusted, and checked only by tests.
+abbrev pub signature_ok : List ℕ → List ℕ → List ℕ → Bool
+signature_ok key input mac = eqb (length mac) 32 && same mac (hmac_sha256_spec key input)
