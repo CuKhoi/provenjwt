@@ -1,0 +1,48 @@
+-- Copyright 2026 maraca contributors
+-- SPDX-License-Identifier: Apache-2.0
+
+from RattleGenerated.Prelude use ThisTarget
+mod invariants {𝓁} ⦃this_target : ThisTarget⦄ where
+from Prim.Native.Nat use ◌+◌, ◌-◌, ◌/◌, ◌≤◌
+from Rattle.hmac.crate.given {𝓁} use
+    push_slice-given, build_pad_block-given, ct_diff_bytes-given, hkdf_expand-given
+from Rattle.hmac.specs use ct_diff_fold, xor_pad_block, hkdf_expand_blocks
+from native.List use drop, length
+from std.List use [], ◌++◌
+from std.Path use ◌≡◌
+
+abbrev pub push_slice : push_slice-given
+push_slice = record {
+  loop-i = λ now.
+      now.dst.old ++ drop now.i now.args.src.now
+      ≡ now.args.dst.old ++ now.args.src.now;
+  loop-i-measure = λ now. length now.args.src - now.i;
+}
+
+abbrev pub build_pad_block : build_pad_block-given
+build_pad_block = record {
+  loop-i = λ now.
+      (now.i ≤ 64)
+      × (now.out ++ xor_pad_block now.args.mask now.args.k.now now.i (64 - now.i)
+         ≡ xor_pad_block now.args.mask now.args.k.now 0 64);
+  loop-i-measure = λ now. 64 - now.i;
+}
+
+abbrev pub ct_diff_bytes : ct_diff_bytes-given
+ct_diff_bytes = record {
+  loop-x = λ now.
+      ct_diff_fold now.acc now.ra.now now.rb.now
+      ≡ ct_diff_fold now.args.acc now.args.ra.now now.args.rb.now;
+  loop-x-measure = λ now. length now.ra;
+}
+
+abbrev pub hkdf_expand : hkdf_expand-given
+hkdf_expand = record {
+  loop-rem = λ now.
+      (now.ctr + now.rem ≡ 1 + (now.args.len + 31) / 32)
+      × (now.ctr ≤ 256)
+      × (length now.prev ≤ 32)
+      × (now.out ++ hkdf_expand_blocks now.args.prk.now now.args.info.now now.prev now.ctr now.rem
+         ≡ hkdf_expand_blocks now.args.prk.now now.args.info.now [] 1 ((now.args.len + 31) / 32));
+  loop-rem-measure = λ now. now.rem;
+}

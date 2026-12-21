@@ -1,0 +1,120 @@
+-- Copyright 2026 maraca contributors
+-- SPDX-License-Identifier: Apache-2.0
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs {𝓁} ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use bit_xor, suc, zero, ℕ, ◌%◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from Rattle.hmac.crate.needs {𝓁} use
+    push_slice-loop-i-preserved-goal, push_slice-returns-goal,
+    build_pad_block-loop-i-preserved-goal, build_pad_block-returns-goal,
+    ct_diff_bytes-loop-x-preserved-goal, ct_diff_bytes-returns-goal,
+    hmac_sha256-returns-goal,
+    hkdf_expand-loop-rem-preserved-goal, hkdf_expand-returns-goal,
+    byte_at-returns-goal
+from Rattle.hmac.specs use
+    ct_diff_fold, xor_pad_block, hmac_sha256_spec, hkdf_expand_blocks, idx
+from native.List use drop, get_elem?, length
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Option use none, some
+from std.Path use ap, refl, ◌≡◌
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+
+drop_cons : {A : Type 0} → (xs : List A) → (i : ℕ) → (v : A)
+  → get_elem? xs i ≡ some v
+  → drop i xs ≡ v ∷ drop (i + 1) xs
+drop_cons [] zero _ h = absurd (grind (default_tactic, h))
+drop_cons [] (suc _) _ h = absurd (grind (default_tactic, h))
+drop_cons (_ ∷ _) zero _ h = grind (default_tactic, h)
+drop_cons (_ ∷ xs) (suc i) v h = grind (default_tactic, drop_cons xs i v h)
+
+drop_all_nil : {A : Type 0} → (xs : List A) → (n : ℕ)
+  → length xs ≤ n
+  → drop n xs ≡ []
+drop_all_nil [] zero _ = refl
+drop_all_nil [] (suc _) _ = refl
+drop_all_nil (_ ∷ _) zero h = absurd (omega h)
+drop_all_nil (_ ∷ xs) (suc n) h = drop_all_nil xs n (omega h)
+
+list_append_nil : {A : Type 0} → (xs : List A) → xs ++ [] ≡ xs
+list_append_nil [] = refl
+list_append_nil (x ∷ xs) = ap (λ ys. x ∷ ys) (list_append_nil xs)
+
+list_append_assoc : {A : Type 0} → (xs ys zs : List A) → (xs ++ ys) ++ zs ≡ xs ++ (ys ++ zs)
+list_append_assoc [] _ _ = refl
+list_append_assoc (x ∷ xs) ys zs = ap (λ rs. x ∷ rs) (list_append_assoc xs ys zs)
+
+get_elem_oob : (xs : List ℕ) → (i : ℕ) → length xs ≤ i → get_elem? xs i ≡ none
+get_elem_oob [] zero _ = refl
+get_elem_oob [] (suc _) _ = refl
+get_elem_oob (_ ∷ _) zero h = absurd (omega h)
+get_elem_oob (_ ∷ xs) (suc i) h = get_elem_oob xs i (omega h)
+
+xor_pad_step : (mask : ℕ) → (k : List ℕ) → (i n : ℕ) → 0 < n
+  → xor_pad_block mask k i n ≡ bit_xor (idx k i) mask ∷ xor_pad_block mask k (i + 1) (n - 1)
+unfolding xor_pad_block
+xor_pad_step _ _ _ zero h = absurd (omega h)
+xor_pad_step _ _ _ (suc _) _ = grind default_tactic
+
+hkdf_step : (prk info prev : List ℕ) → (ctr rem : ℕ) → 0 < rem
+  → hkdf_expand_blocks prk info prev ctr rem
+    ≡ hmac_sha256_spec prk ((prev ++ info) ++ (ctr ∷ []))
+      ++ hkdf_expand_blocks prk info (hmac_sha256_spec prk ((prev ++ info) ++ (ctr ∷ []))) (ctr + 1) (rem - 1)
+unfolding hkdf_expand_blocks
+hkdf_step _ _ _ _ zero h = absurd (omega h)
+hkdf_step _ _ _ _ (suc _) _ = grind default_tactic
+
+pub byte_at-returns : byte_at-returns-goal
+byte_at-returns known =
+  let ho = get_elem_oob known.args.v.now known.args.i in
+  grind (default_tactic, ho)
+
+pub push_slice-loop-i-preserved : push_slice-loop-i-preserved-goal
+push_slice-loop-i-preserved known =
+  let hd = drop_cons known.args.src.now known.loop-i.i known.element-src.value known.element-src.is in
+  let ha = list_append_assoc known.loop-i.dst (known.element-src.value ∷ []) (drop (known.loop-i.i + 1) known.args.src.now) in
+  grind (default_tactic, hd, ha)
+
+pub push_slice-returns : push_slice-returns-goal
+push_slice-returns known =
+  let hd = drop_all_nil known.args.src.now known.loop-i.i (omega) in
+  let hn = list_append_nil known.loop-i.dst in
+  grind (default_tactic, hd, hn)
+
+pub build_pad_block-loop-i-preserved : build_pad_block-loop-i-preserved-goal
+build_pad_block-loop-i-preserved known =
+  let hs = xor_pad_step known.args.mask known.args.k.now known.loop-i.i (64 - known.loop-i.i) (omega) in
+  let ho = get_elem_oob known.args.k.now known.loop-i.i in
+  let ha = list_append_assoc known.loop-i.out (bit_xor (idx known.args.k.now known.loop-i.i) known.args.mask ∷ []) (xor_pad_block known.args.mask known.args.k.now (known.loop-i.i + 1) (64 - (known.loop-i.i + 1))) in
+  grind (default_tactic, hs, ho, ha)
+
+pub build_pad_block-returns : build_pad_block-returns-goal
+unfolding xor_pad_block
+build_pad_block-returns known =
+  let hn = list_append_nil known.loop-i.out in
+  grind (default_tactic, hn)
+
+pub ct_diff_bytes-loop-x-preserved : ct_diff_bytes-loop-x-preserved-goal
+unfolding ct_diff_fold
+ct_diff_bytes-loop-x-preserved known = grind default_tactic
+
+pub ct_diff_bytes-returns : ct_diff_bytes-returns-goal
+unfolding ct_diff_fold
+ct_diff_bytes-returns known = grind default_tactic
+
+pub hmac_sha256-returns : hmac_sha256-returns-goal
+unfolding hmac_sha256_spec
+hmac_sha256-returns known = grind default_tactic
+
+pub hkdf_expand-loop-rem-preserved : hkdf_expand-loop-rem-preserved-goal
+hkdf_expand-loop-rem-preserved known =
+  let hs = hkdf_step known.args.prk.now known.args.info.now known.loop-rem.prev known.loop-rem.ctr known.loop-rem.rem (omega) in
+  let t = hmac_sha256_spec known.args.prk.now ((known.loop-rem.prev ++ known.args.info.now) ++ (known.loop-rem.ctr ∷ [])) in
+  let ha = list_append_assoc known.loop-rem.out t (hkdf_expand_blocks known.args.prk.now known.args.info.now t (known.loop-rem.ctr + 1) (known.loop-rem.rem - 1)) in
+  grind (default_tactic, hs, ha)
+
+pub hkdf_expand-returns : hkdf_expand-returns-goal
+unfolding hkdf_expand_blocks
+hkdf_expand-returns known =
+  let hn = list_append_nil known.loop-rem.out in
+  grind (default_tactic, hn)

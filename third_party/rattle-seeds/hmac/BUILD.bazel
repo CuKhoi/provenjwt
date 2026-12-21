@@ -1,0 +1,11 @@
+# UNBUILT: not yet checked with bazel. The source here is vendored unchanged; see ../README.md.
+
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+rattle_library(
+    name = "hmac",
+    deps = [
+        "//third_party/rattle-seeds/sha256",
+        "@rattle//library/std",
+    ],
+)

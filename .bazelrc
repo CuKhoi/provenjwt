@@ -1,0 +1,9 @@
+# Checked with bazel on Rattle 3237c1496bb7 (2026-12-22).
+
+# Rattle's own options for its folder (its user.bazelrc), as tests/outside takes them.
+# Same path as MODULE.bazel.
+try-import /work/rattle/rattle/user.bazelrc
+
+# Your local options, last so they win. Not committed. To use Rattle from another folder:
+#   common --override_module=rattle=/path/to/rattle/rattle
+try-import %workspace%/user.bazelrc

@@ -1,0 +1,166 @@
+-- Copyright 2026 maraca contributors
+-- SPDX-License-Identifier: Apache-2.0
+
+-- Complete end-to-end mathematical specifications for:
+--   * RFC 2104 HMAC-SHA256 (`hmac_sha256_spec`), composed on `sha256_spec`
+--   * RFC 5869 HKDF-SHA256 (`hkdf_extract_spec`, `hkdf_expand_spec`)
+--   * RFC 8446 Section 7.1 TLS 1.3 `HKDF-Expand-Label` & `Derive-Secret`
+
+from Prim.Native.Nat use bit_and, bit_or, bit_xor, suc, zero, ℕ, ◌%◌, ◌*◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌≤◌
+from Rattle.sha256.specs use sha256_spec
+from native.Bool use eqb, ltb
+from native.List use get_elem?, length, take
+from std.Bool use Bool, cond
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Option use Option, none, some
+from std.Path use ◌≡◌
+
+abbrev pub idx : List ℕ → ℕ → ℕ
+idx xs i = elim (get_elem? xs i) [ | none ↦ 0 | some v ↦ v ]
+
+-- SHA-256 / HMAC-SHA256 / HKDF-Extract output length is always 32 bytes.
+abbrev pub HashLen : ℕ → Type 0
+HashLen n = n ≡ 32
+
+-- TLS 1.3 AEAD IV length is always 12 bytes.
+abbrev pub IvLen : ℕ → Type 0
+IvLen n = n ≡ 12
+
+-- Constant-time pairwise XOR-OR fold over two byte slices.
+unfoldable pub ct_diff_fold : ℕ → List ℕ → List ℕ → ℕ
+ct_diff_fold acc (x ∷ xs) (y ∷ ys) = ct_diff_fold (bit_or acc (bit_xor x y)) xs ys
+ct_diff_fold acc _ _ = acc
+
+abbrev pub ct_eq_spec : List ℕ → List ℕ → Bool
+ct_eq_spec a b = eqb (ct_diff_fold 0 a b) 0
+
+-- HKDF-Expand max output length per RFC 5869 is 255 * 32 = 8160 bytes.
+abbrev pub ValidHkdfLen : ℕ → Type 0
+ValidHkdfLen n = n ≤ 8160
+
+-- --------------------------------------------------------------------------
+-- RFC 2104 HMAC-SHA256
+-- --------------------------------------------------------------------------
+
+abbrev pub IPAD : ℕ
+IPAD = 0x36
+
+abbrev pub OPAD : ℕ
+OPAD = 0x5c
+
+abbrev pub xor_ipad : ℕ → ℕ
+xor_ipad b = bit_xor b 0x36
+
+abbrev pub xor_opad : ℕ → ℕ
+xor_opad b = bit_xor b 0x5c
+
+abbrev pub ct_xor_byte : ℕ → ℕ → ℕ
+ct_xor_byte a b = bit_xor a b
+
+-- Generate `n` padded key bytes starting at index `i`, XORed with `mask`.
+unfoldable pub xor_pad_block : ℕ → List ℕ → ℕ → ℕ → List ℕ
+xor_pad_block _ _ _ zero = []
+xor_pad_block mask k i (suc n) = bit_xor (idx k i) mask ∷ xor_pad_block mask k (i + 1) n
+
+abbrev pub hmac_key_norm : List ℕ → List ℕ
+hmac_key_norm key = cond (ltb 64 (length key)) (sha256_spec key) key
+
+-- RFC 2104 Section 2: HMAC(K, m) = H((K' XOR opad) || H((K' XOR ipad) || m))
+unfoldable pub hmac_sha256_spec : List ℕ → List ℕ → List ℕ
+hmac_sha256_spec key msg =
+  let kn = hmac_key_norm key in
+  let ipad = xor_pad_block IPAD kn 0 64 in
+  let opad = xor_pad_block OPAD kn 0 64 in
+  sha256_spec (opad ++ sha256_spec (ipad ++ msg))
+
+-- --------------------------------------------------------------------------
+-- RFC 5869 HKDF-SHA256
+-- --------------------------------------------------------------------------
+
+abbrev pub zeros_32 : List ℕ
+zeros_32 =
+  0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷
+  0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷
+  0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷
+  0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ []
+
+abbrev pub zeros_12 : List ℕ
+zeros_12 = 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ 0 ∷ []
+
+-- RFC 5869 Section 2.2: HKDF-Extract(salt, IKM)
+abbrev pub hkdf_extract_spec : List ℕ → List ℕ → List ℕ
+hkdf_extract_spec salt ikm =
+  cond (eqb (length salt) 0)
+    (hmac_sha256_spec zeros_32 ikm)
+    (hmac_sha256_spec salt ikm)
+
+-- RFC 5869 Section 2.3: T(i) = HMAC-Hash(PRK, T(i-1) || info || i)
+unfoldable pub hkdf_expand_blocks : List ℕ → List ℕ → List ℕ → ℕ → ℕ → List ℕ
+hkdf_expand_blocks _ _ _ _ zero = []
+hkdf_expand_blocks prk info prev ctr (suc rem) =
+  let t = hmac_sha256_spec prk ((prev ++ info) ++ (ctr ∷ [])) in
+  t ++ hkdf_expand_blocks prk info t (ctr + 1) rem
+
+abbrev pub hkdf_expand_spec : List ℕ → List ℕ → ℕ → Option (List ℕ)
+hkdf_expand_spec prk info len =
+  cond (ltb 8160 len)
+    none
+    (some (take len (hkdf_expand_blocks prk info [] 1 ((len + 31) / 32))))
+
+-- --------------------------------------------------------------------------
+-- RFC 8446 Section 7.1 TLS 1.3 HkdfLabel & Derive-Secret
+-- --------------------------------------------------------------------------
+
+abbrev pub hkdf_label_len : ℕ → ℕ → ℕ
+hkdf_label_len label_len ctx_len = 2 + 1 + 6 + label_len + 1 + ctx_len
+
+abbrev pub be_u16_hi : ℕ → ℕ
+be_u16_hi v = (v / 256) % 256
+
+abbrev pub be_u16_lo : ℕ → ℕ
+be_u16_lo v = v % 256
+
+abbrev pub tls13_prefix : List ℕ
+tls13_prefix = 116 ∷ 108 ∷ 115 ∷ 49 ∷ 51 ∷ 32 ∷ []
+
+abbrev pub hkdf_label_bytes_spec : ℕ → List ℕ → List ℕ → List ℕ
+hkdf_label_bytes_spec len label ctx =
+  ((((be_u16_hi (len % 65536) ∷ be_u16_lo (len % 65536) ∷ ((6 + length label) % 256) ∷ [])
+    ++ tls13_prefix) ++ label) ++ ((length ctx % 256) ∷ [])) ++ ctx
+
+abbrev pub hkdf_expand_label_spec : List ℕ → List ℕ → List ℕ → ℕ → Option (List ℕ)
+hkdf_expand_label_spec secret label ctx len =
+  cond (ltb 8160 len) none
+    (cond (ltb 249 (length label)) none
+      (cond (ltb 255 (length ctx)) none
+        (hkdf_expand_spec secret (hkdf_label_bytes_spec len label ctx) len)))
+
+abbrev pub fixed32_of_opt : Option (List ℕ) → List ℕ
+fixed32_of_opt o = elim o [
+  | none ↦ zeros_32
+  | some v ↦
+      idx v 0  ∷ idx v 1  ∷ idx v 2  ∷ idx v 3  ∷ idx v 4  ∷ idx v 5  ∷ idx v 6  ∷ idx v 7  ∷
+      idx v 8  ∷ idx v 9  ∷ idx v 10 ∷ idx v 11 ∷ idx v 12 ∷ idx v 13 ∷ idx v 14 ∷ idx v 15 ∷
+      idx v 16 ∷ idx v 17 ∷ idx v 18 ∷ idx v 19 ∷ idx v 20 ∷ idx v 21 ∷ idx v 22 ∷ idx v 23 ∷
+      idx v 24 ∷ idx v 25 ∷ idx v 26 ∷ idx v 27 ∷ idx v 28 ∷ idx v 29 ∷ idx v 30 ∷ idx v 31 ∷ []
+]
+
+abbrev pub fixed12_of_opt : Option (List ℕ) → List ℕ
+fixed12_of_opt o = elim o [
+  | none ↦ zeros_12
+  | some v ↦
+      idx v 0 ∷ idx v 1 ∷ idx v 2  ∷ idx v 3  ∷ idx v 4  ∷ idx v 5 ∷
+      idx v 6 ∷ idx v 7 ∷ idx v 8  ∷ idx v 9  ∷ idx v 10 ∷ idx v 11 ∷ []
+]
+
+abbrev pub derive_secret_spec : List ℕ → List ℕ → List ℕ → List ℕ
+derive_secret_spec secret label transcript_hash =
+  fixed32_of_opt (hkdf_expand_label_spec secret label transcript_hash 32)
+
+abbrev pub hkdf_expand_label_32_spec : List ℕ → List ℕ → List ℕ → List ℕ
+hkdf_expand_label_32_spec secret label ctx =
+  fixed32_of_opt (hkdf_expand_label_spec secret label ctx 32)
+
+abbrev pub hkdf_expand_label_12_spec : List ℕ → List ℕ → List ℕ → List ℕ
+hkdf_expand_label_12_spec secret label ctx =
+  fixed12_of_opt (hkdf_expand_label_spec secret label ctx 12)

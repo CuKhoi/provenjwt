@@ -1,0 +1,6 @@
+//! provenjwt: a JWT verifier with proofs.
+//!
+//! PLACEHOLDER: the crate has no code yet. Upstream crates such as
+//! rattle/examples/ray_tracer/lemmas also have a root with comments only.
+
+#![targets("x86_64-linux")]

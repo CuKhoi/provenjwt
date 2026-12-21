@@ -1,0 +1,10 @@
+# UNBUILT: not yet checked with bazel. The source here is vendored unchanged; see ../README.md.
+
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+# The target name is the crate name, which hmac imports as `sha256` (`use sha256::digest`,
+# `from Rattle.sha256.specs use ..`).
+rattle_library(
+    name = "sha256",
+    deps = ["@rattle//library/std"],
+)

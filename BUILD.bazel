@@ -1,0 +1,13 @@
+# Checked with bazel on Rattle 3237c1496bb7 (2026-12-22).
+
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+# The crate is named after this target. Its root is src/lib.rt, and the rule takes this
+# package's src/, specs/ and proofs/.
+rattle_library(
+    name = "provenjwt",
+    deps = [
+        "//third_party/rattle-seeds/hmac",
+        "@rattle//library/std",
+    ],
+)
