@@ -1,0 +1,16 @@
+{
+  "id": "05",
+  "title": "Drive-relative path",
+  "technique": "Drive prefix stripping",
+  "format": "tar",
+  "references": [
+    "CVE-2021-37713"
+  ],
+  "exploratory": false,
+  "expected": "reject",
+  "must_exist": [],
+  "must_not_exist": [
+    "canary/pwned.txt"
+  ],
+  "notes": "A sanitizer that strips C: first leaves a parent traversal."
+}

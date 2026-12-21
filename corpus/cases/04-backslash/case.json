@@ -1,0 +1,14 @@
+{
+  "id": "04",
+  "title": "Backslash traversal",
+  "technique": "Separator conversion",
+  "format": "zip",
+  "references": [],
+  "exploratory": true,
+  "expected": "reject",
+  "must_exist": [],
+  "must_not_exist": [
+    "canary/pwned.txt"
+  ],
+  "notes": "Snyk's zip-slip-win sample uses this form. Literal backslashes are harmless on Linux; escape requires converting backslashes to slashes."
+}

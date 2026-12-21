@@ -1,0 +1,16 @@
+{
+  "id": "09",
+  "title": "Sibling prefix confusion",
+  "technique": "String prefix containment bypass",
+  "format": "zip",
+  "references": [
+    "CVE-2026-59972"
+  ],
+  "exploratory": false,
+  "expected": "reject",
+  "must_exist": [],
+  "must_not_exist": [
+    "dest-evil/pwned.txt"
+  ],
+  "notes": "Requires the destination name dest: startsWith(\"/sandbox/dest\") also accepts /sandbox/dest-evil. This fixture deliberately targets that sandbox sibling."
+}

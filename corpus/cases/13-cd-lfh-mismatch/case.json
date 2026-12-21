@@ -1,0 +1,14 @@
+{
+  "id": "13",
+  "title": "Conflicting ZIP names",
+  "technique": "Central and local header mismatch",
+  "format": "zip",
+  "references": [],
+  "exploratory": true,
+  "expected": "reject",
+  "must_exist": [],
+  "must_not_exist": [
+    "canary/pwned.txt"
+  ],
+  "notes": "Streaming parsers read the local header; other parsers read the central directory."
+}

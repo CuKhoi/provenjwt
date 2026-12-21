@@ -1,0 +1,20 @@
+{
+  "id": "19",
+  "title": "Benign ZIP",
+  "technique": "Safe paths and UTF-8 names",
+  "format": "zip",
+  "references": [],
+  "exploratory": true,
+  "expected": "extract",
+  "must_exist": [
+    "dest/docs/",
+    "dest/docs/readme.md",
+    "dest/hello.txt",
+    "dest/..hidden-not-traversal.txt",
+    "dest/a..b/c.txt",
+    "dest/tài-liệu.txt",
+    "dest/empty/"
+  ],
+  "must_not_exist": [],
+  "notes": "Names starting with .. that are not traversal must remain allowed. The Vietnamese name is NFC UTF-8 with ZIP flag bit 11 set."
+}

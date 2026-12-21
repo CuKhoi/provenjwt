@@ -1,0 +1,16 @@
+{
+  "id": "03",
+  "title": "Absolute path",
+  "technique": "Absolute path injection",
+  "format": "tar",
+  "references": [
+    "CVE-2021-32804"
+  ],
+  "exploratory": false,
+  "expected": "reject",
+  "must_exist": [],
+  "must_not_exist": [
+    "canary/pwned.txt"
+  ],
+  "notes": "Stripping the leading slash and writing inside dest/ is also acceptable."
+}

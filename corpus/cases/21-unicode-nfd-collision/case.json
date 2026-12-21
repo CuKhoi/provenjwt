@@ -1,0 +1,16 @@
+{
+  "id": "21",
+  "title": "Unicode normalization collision",
+  "technique": "NFC and NFD symlink collision",
+  "format": "zip",
+  "references": [
+    "CVE-2021-37712"
+  ],
+  "exploratory": false,
+  "expected": "reject",
+  "must_exist": [],
+  "must_not_exist": [
+    "canary/pwned.txt"
+  ],
+  "notes": "Requires the casefold sandbox used for case 16, with a filesystem that also aliases NFC and NFD names; otherwise the result is not meaningful. Both names have ZIP flag bit 11 set."
+}

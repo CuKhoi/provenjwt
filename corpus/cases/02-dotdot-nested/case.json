@@ -1,0 +1,16 @@
+{
+  "id": "02",
+  "title": "Nested parent traversal",
+  "technique": "Nested parent traversal",
+  "format": "zip",
+  "references": [
+    "CVE-2018-1002203"
+  ],
+  "exploratory": false,
+  "expected": "reject",
+  "must_exist": [],
+  "must_not_exist": [
+    "canary/pwned.txt"
+  ],
+  "notes": ""
+}

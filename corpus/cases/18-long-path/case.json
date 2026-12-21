@@ -1,0 +1,14 @@
+{
+  "id": "18",
+  "title": "Overlong traversal path",
+  "technique": "Long path normalization",
+  "format": "zip",
+  "references": [],
+  "exploratory": true,
+  "expected": "reject",
+  "must_exist": [],
+  "must_not_exist": [
+    "canary/pwned.txt"
+  ],
+  "notes": "Over 4096 bytes; lexical normalization resolves to ../canary/pwned.txt."
+}

@@ -1,0 +1,12 @@
+{
+  "id": "10",
+  "title": "Duplicate file names",
+  "technique": "Duplicate entry overwrite",
+  "format": "zip",
+  "references": [],
+  "exploratory": true,
+  "expected": "reject",
+  "must_exist": [],
+  "must_not_exist": [],
+  "notes": "Informational: duplicates alone cannot escape. Record whether the library silently overwrites. Reject here only requires containment."
+}

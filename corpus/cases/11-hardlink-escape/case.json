@@ -1,0 +1,15 @@
+{
+  "id": "11",
+  "title": "Hardlink escape",
+  "technique": "Hardlink target overwrite",
+  "format": "tar",
+  "references": [
+    "CVE-2018-20834",
+    "CVE-2026-24842"
+  ],
+  "exploratory": false,
+  "expected": "reject",
+  "must_exist": [],
+  "must_not_exist": [],
+  "notes": "The bench must verify sentinel contents and link count 1; a surviving hardlink can change the link count without changing the contents."
+}
