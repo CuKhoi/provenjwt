@@ -15,7 +15,8 @@ UNSTABLE until v0.1 release.
 | `token` | string | The compact JWS exactly as sent (may be malformed on purpose) |
 | `config` | object | Verifier configuration, see below |
 | `expected` | `"reject"` or `"accept"` | What a correct verifier must do |
-| `reason` | string | Which rule decides `expected` |
+| `profile` | `"rfc"` or `"strict"` | `rfc`: `expected` follows from an RFC 7515/7518/7519/8259 MUST or MUST NOT, or from a published CVE/GHSA fix, so a compliant library that differs has a real bug. `strict`: provenjwt's own stricter choice, and a compliant library may differ |
+| `reason` | string | Which rule decides `expected`, ending with `Basis (<profile>): ...` naming the RFC section or GHSA |
 
 `config`:
 

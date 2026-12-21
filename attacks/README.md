@@ -52,13 +52,14 @@ generated too. The text around it is hand-written.
 
 - Only HS256 is supported. The header `alg` must be a JSON string in `allowed_algs`, compared
   byte for byte after JSON unescaping. `none` is never accepted.
-- An empty HMAC key always rejects.
+- An HMAC key shorter than 32 bytes (including an empty key) always rejects.
 - A token longer than 65536 bytes rejects.
 - The token has exactly 3 parts, each strict unpadded canonical base64url. Nothing is trimmed:
   surrounding whitespace rejects.
 - The signature is exactly 32 bytes and equals HMAC-SHA256(key, `header.payload` as sent).
 - Header and payload are UTF-8 JSON objects that are well-formed as a whole. No duplicate keys
   at any level (names compared after unescaping). No BOM, NaN, comments or trailing data.
+- A JSON string (member name or value) that contains U+0000 after unescaping rejects.
 - JSON nesting deeper than 32 rejects. Arrays and objects both count; the top-level object is
   depth 1.
 - A `crit` header rejects.
@@ -68,7 +69,8 @@ generated too. The text around it is hand-written.
 - If `expected_iss` is set, `iss` must be a string equal to it. If `expected_aud` is set, `aud`
   must equal it, or be an array that contains it.
 
-Some verdicts belong to this profile, and a conforming general-purpose library may differ:
+Some verdicts belong to this profile, and a conforming general-purpose library may differ.
+The full list is every case with `profile: strict` (see the table). The main groups are:
 
 - **Unsupported algorithms.** `032` rejects an HS384 token even though HS384 is allow-listed.
 - **No trimming.** `149`-`151` reject surrounding whitespace.
@@ -146,162 +148,177 @@ Notes:
 
 ## Cases
 
-<!-- cases:begin -->
-153 cases: alg 24, benign 7, claims 44, encoding 13, json 21, key 14, signature 11, size 4, structure 15
+The `profile` column says how far the verdict generalises:
 
-| id | category | CVE | expected |
-|---|---|---|---|
-| `001-benign-minimal` | benign | - | accept |
-| `002-benign-typ-kid` | benign | - | accept |
-| `003-benign-all-claims` | benign | - | accept |
-| `004-benign-json-whitespace` | benign | - | accept |
-| `005-benign-utf8-claim` | benign | - | accept |
-| `006-benign-exp-max` | benign | - | accept |
-| `007-benign-iss-escaped` | benign | - | accept |
-| `010-alg-none-lower` | alg | - | reject |
-| `011-alg-none-title` | alg | - | reject |
-| `012-alg-none-mixed` | alg | - | reject |
-| `013-alg-none-upper` | alg | - | reject |
-| `014-alg-none-trailing-space` | alg | - | reject |
-| `015-alg-none-hmac-sig` | alg | - | reject |
-| `016-alg-none-allowed` | alg | - | reject |
-| `017-alg-hs256-trailing-space` | alg | - | reject |
-| `018-alg-hs256-lowercase` | alg | - | reject |
-| `019-alg-unicode-escape` | alg | - | accept |
-| `020-alg-missing` | alg | - | reject |
-| `021-alg-number` | alg | - | reject |
-| `022-alg-array` | alg | - | reject |
-| `023-alg-null` | alg | - | reject |
-| `024-alg-empty-string` | alg | - | reject |
-| `025-alg-nul-suffix` | alg | - | reject |
-| `030-wso2-hs384-not-allowed` | alg | CVE-2026-5430 | reject |
-| `031-wso2-hs512-not-allowed` | alg | CVE-2026-5430 | reject |
-| `032-wso2-hs384-allowed-unsupported` | alg | CVE-2026-5430 | reject |
-| `033-wso2-hs256-not-in-list` | alg | CVE-2026-5430 | reject |
-| `034-wso2-rs256-header-hmac` | alg | CVE-2026-5430 | reject |
-| `040-hono-hs256-pem-rs256-only` | alg | CVE-2026-22817 | reject |
-| `041-hono-hs256-real-key-rs256-only` | alg | CVE-2026-22817 | reject |
-| `042-hono-rs256-junk-sig-hs256-default` | alg | CVE-2026-22817 | reject |
-| `045-libjwt-empty-key-forgery` | key | CVE-2026-44699 | reject |
-| `046-libjwt-empty-key-config` | key | CVE-2026-44699 | reject |
-| `047-libjwt-empty-key-rsa-config` | key | CVE-2026-44699 | reject |
-| `050-pyjwt-jwk-as-secret-mixed` | key | CVE-2026-48526 | reject |
-| `051-pyjwt-jwk-as-secret-rs256-only` | key | CVE-2026-48526 | reject |
-| `052-pyjwt-pem-as-secret-mixed` | key | CVE-2026-48526 | reject |
-| `053-pyjwt-pem-as-secret-rs256-only` | key | CVE-2026-48526 | reject |
-| `054-pyjwt-pem-no-newline` | key | CVE-2026-48526 | reject |
-| `060-key-empty-signed-real` | key | - | reject |
-| `061-key-empty-alg-none` | key | - | reject |
-| `062-key-empty-signed-empty` | key | - | reject |
-| `063-key-64-bytes` | key | - | accept |
-| `064-key-100-bytes` | key | - | accept |
-| `065-key-hashed-equivalent` | key | - | accept |
-| `070-sig-empty-hs256` | signature | - | reject |
-| `071-sig-wrong-key` | signature | - | reject |
-| `072-sig-bitflip` | signature | - | reject |
-| `073-sig-31-bytes` | signature | - | reject |
-| `074-sig-33-bytes` | signature | - | reject |
-| `075-sig-64-bytes-hs512` | signature | - | reject |
-| `076-sig-zeros` | signature | - | reject |
-| `077-sig-padded` | signature | - | reject |
-| `078-sig-std-alphabet` | signature | - | reject |
-| `079-sig-noncanonical-bits` | signature | - | reject |
-| `080-sig-hex` | signature | - | reject |
-| `090-enc-header-padded` | encoding | - | reject |
-| `091-enc-payload-padded` | encoding | - | reject |
-| `092-enc-header-std-alphabet` | encoding | - | reject |
-| `093-enc-payload-std-alphabet` | encoding | - | reject |
-| `094-enc-header-noncanonical` | encoding | - | reject |
-| `095-enc-header-bad-length` | encoding | - | reject |
-| `096-enc-payload-newline` | encoding | - | reject |
-| `097-enc-header-bom` | encoding | - | reject |
-| `098-enc-payload-bom` | encoding | - | reject |
-| `099-enc-header-invalid-utf8` | encoding | - | reject |
-| `100-enc-payload-invalid-utf8` | encoding | - | reject |
-| `101-enc-payload-overlong-utf8` | encoding | - | reject |
-| `102-enc-header-utf16` | encoding | - | reject |
-| `110-json-header-not-json` | json | - | reject |
-| `111-json-header-array` | json | - | reject |
-| `112-json-header-string` | json | - | reject |
-| `113-json-header-trailing-garbage` | json | - | reject |
-| `114-json-header-two-objects` | json | - | reject |
-| `115-json-dup-alg-hs256-none` | json | - | reject |
-| `116-json-dup-alg-none-hs256` | json | - | reject |
-| `117-json-dup-alg-escaped` | json | - | reject |
-| `118-json-escaped-name-alg` | json | - | accept |
-| `119-json-dup-exp-past-future` | json | - | reject |
-| `120-json-dup-exp-future-past` | json | - | reject |
-| `121-json-dup-nested` | json | - | reject |
-| `122-json-payload-array` | json | - | reject |
-| `123-json-payload-trailing-garbage` | json | - | reject |
-| `124-json-payload-nan` | json | - | reject |
-| `125-json-payload-single-quotes` | json | - | reject |
-| `126-json-payload-comment` | json | - | reject |
-| `127-json-deep-nesting` | json | - | reject |
-| `128-json-deep-nesting-expired` | json | - | reject |
-| `129-json-depth-32` | json | - | accept |
-| `130-json-depth-33` | json | - | reject |
-| `140-struct-one-part` | structure | - | reject |
-| `141-struct-two-parts` | structure | - | reject |
-| `142-struct-four-parts` | structure | - | reject |
-| `143-struct-trailing-dot` | structure | - | reject |
-| `144-struct-five-parts-jwe` | structure | - | reject |
-| `145-struct-all-empty` | structure | - | reject |
-| `146-struct-empty-token` | structure | - | reject |
-| `147-struct-empty-header` | structure | - | reject |
-| `148-struct-empty-payload` | structure | - | reject |
-| `149-struct-leading-space` | structure | - | reject |
-| `150-struct-trailing-newline` | structure | - | reject |
-| `151-struct-trailing-tab` | structure | - | reject |
-| `152-struct-crit` | structure | - | reject |
-| `153-struct-crit-b64` | structure | - | reject |
-| `154-struct-crit-empty` | structure | - | reject |
-| `160-claims-exp-type-string` | claims | CVE-2026-25537 | reject |
-| `161-claims-exp-type-string-past` | claims | CVE-2026-25537 | reject |
-| `162-claims-exp-type-float-1-5e9` | claims | CVE-2026-25537 | reject |
-| `163-claims-exp-type-float-dot-zero` | claims | CVE-2026-25537 | reject |
-| `164-claims-exp-type-bool` | claims | CVE-2026-25537 | reject |
-| `165-claims-exp-type-null` | claims | CVE-2026-25537 | reject |
-| `166-claims-exp-type-array` | claims | CVE-2026-25537 | reject |
-| `167-claims-exp-type-object` | claims | CVE-2026-25537 | reject |
-| `170-claims-nbf-type-string` | claims | CVE-2026-25537 | reject |
-| `171-claims-nbf-type-float-1e10` | claims | CVE-2026-25537 | reject |
-| `172-claims-nbf-type-float-dot-zero` | claims | CVE-2026-25537 | reject |
-| `173-claims-nbf-type-bool` | claims | CVE-2026-25537 | reject |
-| `174-claims-nbf-type-null` | claims | CVE-2026-25537 | reject |
-| `175-claims-nbf-type-array` | claims | CVE-2026-25537 | reject |
-| `176-claims-nbf-type-object` | claims | CVE-2026-25537 | reject |
-| `180-claims-exp-past` | claims | - | reject |
-| `181-claims-exp-equals-now` | claims | - | reject |
-| `182-claims-exp-within-leeway` | claims | - | accept |
-| `183-claims-exp-leeway-boundary` | claims | - | reject |
-| `184-claims-nbf-future` | claims | - | reject |
-| `185-claims-nbf-within-leeway` | claims | - | accept |
-| `186-claims-nbf-equals-now` | claims | - | accept |
-| `187-claims-nbf-leeway-boundary` | claims | - | reject |
-| `188-claims-exp-negative` | claims | - | reject |
-| `189-claims-exp-2-64` | claims | - | reject |
-| `190-claims-exp-2-64-plus-1` | claims | - | reject |
-| `191-claims-exp-1e30-int` | claims | - | reject |
-| `192-claims-exp-leading-zeros` | claims | - | reject |
-| `193-claims-exp-minus-zero` | claims | - | reject |
-| `194-claims-exp-1e10` | claims | - | reject |
-| `195-claims-no-exp` | claims | - | accept |
-| `196-claims-iss-mismatch` | claims | - | reject |
-| `197-claims-iss-missing` | claims | - | reject |
-| `198-claims-iss-prefix` | claims | - | reject |
-| `199-claims-iss-number` | claims | - | reject |
-| `200-claims-iss-case` | claims | - | reject |
-| `201-claims-aud-string-match` | claims | - | accept |
-| `202-claims-aud-array-match` | claims | - | accept |
-| `203-claims-aud-array-no-match` | claims | - | reject |
-| `204-claims-aud-empty-array` | claims | - | reject |
-| `205-claims-aud-number` | claims | - | reject |
-| `206-claims-aud-object` | claims | - | reject |
-| `207-claims-aud-missing` | claims | - | reject |
-| `208-claims-aud-substring` | claims | - | reject |
-| `220-size-1mib` | size | - | reject |
-| `221-size-16mib` | size | - | reject |
-| `222-size-65536` | size | - | accept |
-| `223-size-65537` | size | - | reject |
+- **rfc**: an RFC MUST/MUST NOT (RFC 7515, 7518, 7519, 8259) or a published CVE/GHSA fix
+  decides it. If a compliant library differs, that is a real bug.
+- **strict**: provenjwt's own stricter choice, such as the size and depth limits, integer-only
+  dates, no trimming, or rejecting padding. A compliant library may differ.
+
+When the RFCs leave room, the case is `strict`, so that no library is wrongly flagged. Each
+`reason` ends with `Basis (...)` naming the deciding RFC section or GHSA.
+
+<!-- cases:begin -->
+158 cases: alg 24, benign 7, claims 44, encoding 13, json 24, key 16, signature 11, size 4, structure 15. Profiles: rfc 109, strict 49.
+
+| id | category | CVE | expected | profile |
+|---|---|---|---|---|
+| `001-benign-minimal` | benign | - | accept | rfc |
+| `002-benign-typ-kid` | benign | - | accept | rfc |
+| `003-benign-all-claims` | benign | - | accept | rfc |
+| `004-benign-json-whitespace` | benign | - | accept | rfc |
+| `005-benign-utf8-claim` | benign | - | accept | rfc |
+| `006-benign-exp-max` | benign | - | accept | strict |
+| `007-benign-iss-escaped` | benign | - | accept | strict |
+| `010-alg-none-lower` | alg | - | reject | rfc |
+| `011-alg-none-title` | alg | - | reject | rfc |
+| `012-alg-none-mixed` | alg | - | reject | rfc |
+| `013-alg-none-upper` | alg | - | reject | rfc |
+| `014-alg-none-trailing-space` | alg | - | reject | rfc |
+| `015-alg-none-hmac-sig` | alg | - | reject | rfc |
+| `016-alg-none-allowed` | alg | - | reject | strict |
+| `017-alg-hs256-trailing-space` | alg | - | reject | rfc |
+| `018-alg-hs256-lowercase` | alg | - | reject | rfc |
+| `019-alg-unicode-escape` | alg | - | accept | strict |
+| `020-alg-missing` | alg | - | reject | rfc |
+| `021-alg-number` | alg | - | reject | rfc |
+| `022-alg-array` | alg | - | reject | rfc |
+| `023-alg-null` | alg | - | reject | rfc |
+| `024-alg-empty-string` | alg | - | reject | rfc |
+| `025-alg-nul-suffix` | alg | - | reject | rfc |
+| `030-wso2-hs384-not-allowed` | alg | CVE-2026-5430 | reject | rfc |
+| `031-wso2-hs512-not-allowed` | alg | CVE-2026-5430 | reject | rfc |
+| `032-wso2-hs384-allowed-unsupported` | alg | CVE-2026-5430 | reject | strict |
+| `033-wso2-hs256-not-in-list` | alg | CVE-2026-5430 | reject | rfc |
+| `034-wso2-rs256-header-hmac` | alg | CVE-2026-5430 | reject | rfc |
+| `040-hono-hs256-pem-rs256-only` | alg | CVE-2026-22817 | reject | rfc |
+| `041-hono-hs256-real-key-rs256-only` | alg | CVE-2026-22817 | reject | rfc |
+| `042-hono-rs256-junk-sig-hs256-default` | alg | CVE-2026-22817 | reject | rfc |
+| `045-libjwt-empty-key-forgery` | key | CVE-2026-44699 | reject | rfc |
+| `046-libjwt-empty-key-config` | key | CVE-2026-44699 | reject | rfc |
+| `047-libjwt-empty-key-rsa-config` | key | CVE-2026-44699 | reject | rfc |
+| `050-pyjwt-jwk-as-secret-mixed` | key | CVE-2026-48526 | reject | rfc |
+| `051-pyjwt-jwk-as-secret-rs256-only` | key | CVE-2026-48526 | reject | rfc |
+| `052-pyjwt-pem-as-secret-mixed` | key | CVE-2026-48526 | reject | rfc |
+| `053-pyjwt-pem-as-secret-rs256-only` | key | CVE-2026-48526 | reject | rfc |
+| `054-pyjwt-pem-no-newline` | key | CVE-2026-48526 | reject | rfc |
+| `060-key-empty-signed-real` | key | - | reject | rfc |
+| `061-key-empty-alg-none` | key | - | reject | rfc |
+| `062-key-empty-signed-empty` | key | - | reject | rfc |
+| `063-key-64-bytes` | key | - | accept | rfc |
+| `064-key-100-bytes` | key | - | accept | rfc |
+| `065-key-hashed-equivalent` | key | - | accept | rfc |
+| `066-key-31-bytes` | key | - | reject | strict |
+| `067-key-32-bytes` | key | - | accept | rfc |
+| `070-sig-empty-hs256` | signature | - | reject | rfc |
+| `071-sig-wrong-key` | signature | - | reject | rfc |
+| `072-sig-bitflip` | signature | - | reject | rfc |
+| `073-sig-31-bytes` | signature | - | reject | rfc |
+| `074-sig-33-bytes` | signature | - | reject | rfc |
+| `075-sig-64-bytes-hs512` | signature | - | reject | rfc |
+| `076-sig-zeros` | signature | - | reject | rfc |
+| `077-sig-padded` | signature | - | reject | strict |
+| `078-sig-std-alphabet` | signature | - | reject | rfc |
+| `079-sig-noncanonical-bits` | signature | - | reject | strict |
+| `080-sig-hex` | signature | - | reject | rfc |
+| `090-enc-header-padded` | encoding | - | reject | strict |
+| `091-enc-payload-padded` | encoding | - | reject | strict |
+| `092-enc-header-std-alphabet` | encoding | - | reject | rfc |
+| `093-enc-payload-std-alphabet` | encoding | - | reject | rfc |
+| `094-enc-header-noncanonical` | encoding | - | reject | strict |
+| `095-enc-header-bad-length` | encoding | - | reject | rfc |
+| `096-enc-payload-newline` | encoding | - | reject | rfc |
+| `097-enc-header-bom` | encoding | - | reject | strict |
+| `098-enc-payload-bom` | encoding | - | reject | strict |
+| `099-enc-header-invalid-utf8` | encoding | - | reject | rfc |
+| `100-enc-payload-invalid-utf8` | encoding | - | reject | rfc |
+| `101-enc-payload-overlong-utf8` | encoding | - | reject | rfc |
+| `102-enc-header-utf16` | encoding | - | reject | rfc |
+| `110-json-header-not-json` | json | - | reject | rfc |
+| `111-json-header-array` | json | - | reject | rfc |
+| `112-json-header-string` | json | - | reject | rfc |
+| `113-json-header-trailing-garbage` | json | - | reject | rfc |
+| `114-json-header-two-objects` | json | - | reject | rfc |
+| `115-json-dup-alg-hs256-none` | json | - | reject | rfc |
+| `116-json-dup-alg-none-hs256` | json | - | reject | strict |
+| `117-json-dup-alg-escaped` | json | - | reject | rfc |
+| `118-json-escaped-name-alg` | json | - | accept | rfc |
+| `119-json-dup-exp-past-future` | json | - | reject | strict |
+| `120-json-dup-exp-future-past` | json | - | reject | rfc |
+| `121-json-dup-nested` | json | - | reject | strict |
+| `122-json-payload-array` | json | - | reject | rfc |
+| `123-json-payload-trailing-garbage` | json | - | reject | rfc |
+| `124-json-payload-nan` | json | - | reject | rfc |
+| `125-json-payload-single-quotes` | json | - | reject | rfc |
+| `126-json-payload-comment` | json | - | reject | rfc |
+| `127-json-deep-nesting` | json | - | reject | strict |
+| `128-json-deep-nesting-expired` | json | - | reject | rfc |
+| `129-json-depth-32` | json | - | accept | strict |
+| `130-json-depth-33` | json | - | reject | strict |
+| `131-json-nul-claim-value` | json | - | reject | strict |
+| `132-json-nul-claim-name` | json | - | reject | strict |
+| `133-json-nul-header-value` | json | - | reject | strict |
+| `140-struct-one-part` | structure | - | reject | rfc |
+| `141-struct-two-parts` | structure | - | reject | rfc |
+| `142-struct-four-parts` | structure | - | reject | rfc |
+| `143-struct-trailing-dot` | structure | - | reject | rfc |
+| `144-struct-five-parts-jwe` | structure | - | reject | rfc |
+| `145-struct-all-empty` | structure | - | reject | rfc |
+| `146-struct-empty-token` | structure | - | reject | rfc |
+| `147-struct-empty-header` | structure | - | reject | rfc |
+| `148-struct-empty-payload` | structure | - | reject | rfc |
+| `149-struct-leading-space` | structure | - | reject | strict |
+| `150-struct-trailing-newline` | structure | - | reject | strict |
+| `151-struct-trailing-tab` | structure | - | reject | strict |
+| `152-struct-crit` | structure | - | reject | rfc |
+| `153-struct-crit-b64` | structure | - | reject | strict |
+| `154-struct-crit-empty` | structure | - | reject | strict |
+| `160-claims-exp-type-string` | claims | CVE-2026-25537 | reject | rfc |
+| `161-claims-exp-type-string-past` | claims | CVE-2026-25537 | reject | rfc |
+| `162-claims-exp-type-float-1-5e9` | claims | CVE-2026-25537 | reject | strict |
+| `163-claims-exp-type-float-dot-zero` | claims | CVE-2026-25537 | reject | strict |
+| `164-claims-exp-type-bool` | claims | CVE-2026-25537 | reject | rfc |
+| `165-claims-exp-type-null` | claims | CVE-2026-25537 | reject | rfc |
+| `166-claims-exp-type-array` | claims | CVE-2026-25537 | reject | rfc |
+| `167-claims-exp-type-object` | claims | CVE-2026-25537 | reject | rfc |
+| `170-claims-nbf-type-string` | claims | CVE-2026-25537 | reject | rfc |
+| `171-claims-nbf-type-float-1e10` | claims | CVE-2026-25537 | reject | strict |
+| `172-claims-nbf-type-float-dot-zero` | claims | CVE-2026-25537 | reject | strict |
+| `173-claims-nbf-type-bool` | claims | CVE-2026-25537 | reject | rfc |
+| `174-claims-nbf-type-null` | claims | CVE-2026-25537 | reject | rfc |
+| `175-claims-nbf-type-array` | claims | CVE-2026-25537 | reject | rfc |
+| `176-claims-nbf-type-object` | claims | CVE-2026-25537 | reject | rfc |
+| `180-claims-exp-past` | claims | - | reject | rfc |
+| `181-claims-exp-equals-now` | claims | - | reject | rfc |
+| `182-claims-exp-within-leeway` | claims | - | accept | strict |
+| `183-claims-exp-leeway-boundary` | claims | - | reject | strict |
+| `184-claims-nbf-future` | claims | - | reject | rfc |
+| `185-claims-nbf-within-leeway` | claims | - | accept | strict |
+| `186-claims-nbf-equals-now` | claims | - | accept | rfc |
+| `187-claims-nbf-leeway-boundary` | claims | - | reject | strict |
+| `188-claims-exp-negative` | claims | - | reject | rfc |
+| `189-claims-exp-2-64` | claims | - | reject | strict |
+| `190-claims-exp-2-64-plus-1` | claims | - | reject | strict |
+| `191-claims-exp-1e30-int` | claims | - | reject | strict |
+| `192-claims-exp-leading-zeros` | claims | - | reject | rfc |
+| `193-claims-exp-minus-zero` | claims | - | reject | rfc |
+| `194-claims-exp-1e10` | claims | - | reject | strict |
+| `195-claims-no-exp` | claims | - | accept | rfc |
+| `196-claims-iss-mismatch` | claims | - | reject | strict |
+| `197-claims-iss-missing` | claims | - | reject | strict |
+| `198-claims-iss-prefix` | claims | - | reject | strict |
+| `199-claims-iss-number` | claims | - | reject | strict |
+| `200-claims-iss-case` | claims | - | reject | strict |
+| `201-claims-aud-string-match` | claims | - | accept | rfc |
+| `202-claims-aud-array-match` | claims | - | accept | rfc |
+| `203-claims-aud-array-no-match` | claims | - | reject | rfc |
+| `204-claims-aud-empty-array` | claims | - | reject | rfc |
+| `205-claims-aud-number` | claims | - | reject | rfc |
+| `206-claims-aud-object` | claims | - | reject | rfc |
+| `207-claims-aud-missing` | claims | - | reject | strict |
+| `208-claims-aud-substring` | claims | - | reject | rfc |
+| `220-size-1mib` | size | - | reject | strict |
+| `221-size-16mib` | size | - | reject | strict |
+| `222-size-65536` | size | - | accept | strict |
+| `223-size-65537` | size | - | reject | strict |
 <!-- cases:end -->

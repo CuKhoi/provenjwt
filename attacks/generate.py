@@ -40,6 +40,7 @@ PEM = (HERE / "keys" / "rsa_public.pem").read_bytes()
 ISS = "https://issuer.example"
 AUD = "api.example"
 LEEWAY = 60
+MIN_KEY = 32  # bytes; shorter HMAC keys (including empty) reject
 MAX_TOKEN = 65536  # bytes; longer tokens reject
 MAX_DEPTH = 32  # JSON nesting; top-level object = 1, arrays and objects both count
 
@@ -284,7 +285,8 @@ def build_cases():
     add("025-alg-nul-suffix", "alg", "alg \"HS256\\u0000\" (NUL after name)",
         "C-string comparison that stops at NUL.",
         jws(b'{"alg":"HS256\\u0000"}', P()), "reject",
-        "Exact comparison after unescaping: 6 bytes != \"HS256\".", sig=V)
+        "Exact comparison after unescaping: 6 bytes != \"HS256\"; also, a JSON string "
+        "containing U+0000 rejects.", sig=V)
 
     # CVE-2026-5430 (WSO2): alg outside the configured list.
     add("030-wso2-hs384-not-allowed", "alg", "HS384 correctly signed, allow list HS256 only",
@@ -410,6 +412,16 @@ def build_cases():
         jws(H0, P(), key=hashlib.sha256(k100).digest()), "accept",
         "HMAC-SHA256(SHA256(K), m) == HMAC-SHA256(K, m) for |K| > 64; signature is valid.",
         sig=V, config=cfg(key_hex=k100.hex()))
+
+    k31, k32 = KEY[:31], b"\x5a" * 32
+    add("066-key-31-bytes", "key", "31-byte HMAC key (one byte below the minimum)",
+        "Short key that brute force or guessing gets closer to; valid HMAC under it.",
+        jws(H0, P(), key=k31), "reject", "HMAC keys shorter than 32 bytes reject.", sig=V,
+        config=cfg(key_hex=k31.hex()))
+    add("067-key-32-bytes", "key", "32-byte HMAC key (exactly the minimum)",
+        "Boundary of the key length rule.",
+        jws(H0, P(), key=k32), "accept", "32 bytes meets the minimum key length.", sig=V,
+        config=cfg(key_hex=k32.hex()))
 
     # ---- signature
     si = b64u(H0) + "." + b64u(P())
@@ -612,6 +624,19 @@ def build_cases():
         jws(H0, deep_exp), "reject",
         "JSON nesting deeper than 32 rejects (also expired and over 65536 bytes); must not crash.",
         sig=V)
+
+    add("131-json-nul-claim-value", "json", "Payload claim value containing an escaped \\u0000",
+        "C-string truncation: \"alice\\u0000admin\" read as \"alice\" by one layer, whole by another.",
+        jws(H0, raw_payload('"role":"user\\u0000admin","exp":1767229200')), "reject",
+        "A JSON string containing U+0000 after unescaping rejects.", sig=V)
+    add("132-json-nul-claim-name", "json", "Payload member name containing an escaped \\u0000",
+        "Name \"exp\\u0000\" truncated to \"exp\" by a C layer, hiding or forging a claim.",
+        jws(H0, raw_payload('"exp\\u0000":1,"exp":1767229200')), "reject",
+        "A JSON string containing U+0000 after unescaping rejects.", sig=V)
+    add("133-json-nul-header-value", "json", "Header kid containing an escaped \\u0000",
+        "Key lookup by a kid that a C layer truncates.",
+        jws(b'{"alg":"HS256","kid":"key-1\\u0000../x"}', P()), "reject",
+        "A JSON string containing U+0000 after unescaping rejects.", sig=V)
 
     def nest(d):
         """Payload whose JSON depth is exactly d (top-level object = 1), arrays and objects mixed."""
@@ -820,6 +845,111 @@ def build_cases():
     assert len({i[:3] for i in ids}) == len(ids), "duplicate number"
 
 
+# ---------------------------------------------------------------- profiles
+# "rfc": the verdict follows from an RFC MUST/MUST NOT or a published CVE/GHSA fix.
+# "strict": provenjwt's own stricter choice; a compliant library may differ.
+# When unsure the case is "strict", so a library is never wrongly flagged.
+PROFILES = [
+    ("rfc", "RFC 7515 Sec. 5.2 and RFC 7519 Sec. 7.2 (valid JWS, valid JSON object); nothing "
+     "requires rejecting it", "001 002 003 004 005"),
+    ("strict", "exp near 2^64 is valid per RFC 7519 Sec. 2 NumericDate, but libraries may "
+     "legitimately bound integer size", "006"),
+    ("strict", "iss checking is application-specific (RFC 7519 Sec. 4.1.1)", "007"),
+    ("rfc", "alg values are case-sensitive (RFC 7515 Sec. 4.1.1); Unsecured JWS MUST NOT be "
+     "accepted unless the application allows it (RFC 7518 Sec. 3.6; RFC 8725 Sec. 3.1)",
+     "010 011 012 013 014 015"),
+    ("strict", "RFC 7518 Sec. 3.6 lets an application allow alg none; provenjwt never does",
+     "016"),
+    ("rfc", "alg is a case-sensitive string and MUST be present (RFC 7515 Sec. 4.1.1); an "
+     "unknown or malformed alg makes the JWS invalid (RFC 7515 Sec. 5.2)",
+     "017 018 020 021 022 023 024 025"),
+    ("strict", "JSON unescaping makes it HS256 (RFC 8259 Sec. 7); listed as strict by project "
+     "decision because some libraries compare raw bytes", "019"),
+    ("rfc", "CVE-2026-5430 fix (GHSA-j7vh-5w8q-4m4x); RFC 8725 Sec. 3.1 algorithm verification",
+     "030 031 033 034"),
+    ("strict", "provenjwt supports HS256 only; a library supporting HS384 may accept", "032"),
+    ("rfc", "CVE-2026-22817 fix (GHSA-f67f-6cw9-8mq4); RFC 8725 Sec. 3.1", "040 041 042"),
+    ("rfc", "CVE-2026-44699 fix (GHSA-q843-6q5f-w55g); RFC 7518 Sec. 3.2 requires a key of at "
+     "least 256 bits", "045 046 047"),
+    ("rfc", "CVE-2026-48526 fix (GHSA-xgmm-8j9v-c9wx); the signature does not verify under the "
+     "configured key (RFC 7515 Sec. 5.2)", "050 051 052 053 054"),
+    ("rfc", "RFC 7518 Sec. 3.2: a key of the same size as the hash output or larger MUST be used",
+     "060 061 062"),
+    ("rfc", "HMAC per RFC 2104 / RFC 7518 Sec. 3.2 with a key of at least 256 bits",
+     "063 064 065 067"),
+    ("strict", "RFC 7518 Sec. 3.2: \"A key of the same size as the hash output (for instance, 256 "
+     "bits for \\\"HS256\\\") or larger MUST be used with this algorithm\". The MUST binds whoever "
+     "picks the key, not the verifier; provenjwt refuses short keys anyway", "066"),
+    ("strict", "RFC 8259 Sec. 7 allows \\u0000 in strings; provenjwt rejects it to avoid "
+     "C-string truncation", "131 132 133"),
+    ("rfc", "signature does not match the HMAC value (RFC 7518 Sec. 3.2; RFC 7515 Sec. 5.2)",
+     "070 071 072 073 074 075 076 080"),
+    ("strict", "RFC 7515 Sec. 2 omits padding, but RFC 4648 Sec. 3.5 lets decoders accept "
+     "non-canonical input; provenjwt requires the canonical unpadded form",
+     "077 079 090 091 094"),
+    ("rfc", "characters outside the base64url alphabet, line breaks or an impossible length "
+     "(RFC 7515 Sec. 2 and Sec. 5.2 step 2; RFC 4648 Sec. 5)", "078 092 093 095 096"),
+    ("strict", "RFC 8259 Sec. 8.1: parsers MAY ignore a BOM", "097 098"),
+    ("rfc", "header/claims MUST be a UTF-8 representation of a valid JSON object (RFC 7515 Sec. "
+     "5.2; RFC 7519 Sec. 7.2; RFC 8259 Sec. 8.1)", "099 100 101 102"),
+    ("rfc", "MUST be a completely valid JSON object (RFC 7515 Sec. 5.2; RFC 7519 Sec. 7.2; "
+     "RFC 8259)", "110 111 112 113 114 122 123 124 125 126 147 148"),
+    ("rfc", "RFC 7515 Sec. 4: reject duplicates or take the lexically last; the last alg is none, "
+     "so both choices reject", "115 117"),
+    ("strict", "RFC 7515 Sec. 4 allows lexically-last parsing, which yields a valid HS256 token",
+     "116"),
+    ("rfc", "JSON name escapes decode to \"alg\" (RFC 8259 Sec. 7)", "118"),
+    ("strict", "RFC 7519 Sec. 4 allows lexically-last parsing, which yields a future exp", "119"),
+    ("rfc", "RFC 7519 Sec. 4: reject duplicates or take the lexically last; the last exp is past, "
+     "so both choices reject (RFC 7519 Sec. 4.1.4)", "120"),
+    ("strict", "RFC 8259 Sec. 4 says names SHOULD be unique; nested claims are not covered by "
+     "RFC 7519 Sec. 4", "121"),
+    ("strict", "RFC 8259 Sec. 9 lets implementations set (or not set) depth and size limits; "
+     "provenjwt uses depth 32 and 65536 bytes", "127 129 130 220 221 222 223"),
+    ("rfc", "exp is in the past (RFC 7519 Sec. 4.1.4), whatever the depth limit", "128"),
+    ("rfc", "a JWS Compact Serialization has exactly three parts (RFC 7515 Sec. 7.1, Sec. 5.2 "
+     "step 1)", "140 141 142 143 144 145 146"),
+    ("strict", "RFC 7515 Sec. 5.2 forbids whitespace inside parts, but trimming transport "
+     "framing is common; listed as strict by project decision", "149 150 151"),
+    ("rfc", "RFC 7515 Sec. 4.1.11: an unknown critical extension makes the JWS invalid", "152"),
+    ("strict", "a library implementing RFC 7797 may process b64 false; provenjwt rejects any crit",
+     "153"),
+    ("strict", "RFC 7515 Sec. 4.1.11 forbids producers from sending an empty crit list but does "
+     "not require recipients to reject it", "154"),
+    ("rfc", "exp/nbf MUST be a number (RFC 7519 Sec. 4.1.4, 4.1.5); CVE-2026-25537 fix "
+     "(GHSA-h395-gr6q-cpjc)", "160 161 164 165 166 167 170 173 174 175 176"),
+    ("strict", "RFC 7519 Sec. 2 NumericDate allows fractions and exponents; provenjwt requires "
+     "integers", "162 163 171 172 194"),
+    ("rfc", "MUST NOT be accepted on or after exp (RFC 7519 Sec. 4.1.4)", "180 181 188 193"),
+    ("strict", "leeway is optional and its exact boundary is not defined (RFC 7519 Sec. 4.1.4, "
+     "4.1.5)", "182 183 185 187"),
+    ("rfc", "MUST NOT be accepted before nbf (RFC 7519 Sec. 4.1.5)", "184"),
+    ("rfc", "nbf == now is not before nbf (RFC 7519 Sec. 4.1.5)", "186"),
+    ("strict", "valid NumericDate per RFC 7519 Sec. 2; provenjwt bounds integers to [0, 2^64)",
+     "189 190 191"),
+    ("rfc", "leading zeros are not valid JSON (RFC 8259 Sec. 6)", "192"),
+    ("rfc", "exp is OPTIONAL (RFC 7519 Sec. 4.1.4)", "195"),
+    ("strict", "iss processing is application-specific (RFC 7519 Sec. 4.1.1)",
+     "196 197 198 199 200"),
+    ("rfc", "aud may be a string or an array of strings (RFC 7519 Sec. 4.1.3)", "201 202"),
+    ("rfc", "RFC 7519 Sec. 4.1.3: aud present without a value identifying the recipient MUST be "
+     "rejected", "203 204 205 206 208"),
+    ("strict", "RFC 7519 Sec. 4.1.3 only requires rejection when aud is present", "207"),
+]
+
+
+def apply_profiles():
+    by_num = {c["id"][:3]: c for c in CASES}
+    for prof, basis, nums in PROFILES:
+        for n in nums.split():
+            c = by_num[n]
+            assert "profile" not in c, n
+            c["profile"] = prof
+            c["reason"] = c["reason"].rstrip() + f" Basis ({prof}): {basis}."
+    missing = sorted(i for i, c in by_num.items() if "profile" not in c)
+    assert not missing, f"no profile for {missing}"
+
+
 # ---------------------------------------------------------------- self-checks
 
 
@@ -840,7 +970,18 @@ class _Float:
     pass
 
 
+def _nul(v):
+    if isinstance(v, str) and "\0" in v:
+        raise Reject("NUL in string")
+    if isinstance(v, list):
+        for x in v:
+            _nul(x)
+
+
 def _pairs(pairs):
+    for k, v in pairs:
+        _nul(k)
+        _nul(v)
     keys = [k for k, _ in pairs]
     if len(keys) != len(set(keys)):
         raise Reject("duplicate key")
@@ -906,8 +1047,8 @@ def reference_verify(token: str, c: dict) -> str:
         if len(parts) != 3:
             raise Reject("parts")
         key = bytes.fromhex(c["key_hex"])
-        if not key:
-            raise Reject("empty key")
+        if len(key) < MIN_KEY:
+            raise Reject("key shorter than 32 bytes")
         h = strict_json_object(strict_b64(parts[0]))
         if "crit" in h:
             raise Reject("crit")
@@ -976,24 +1117,29 @@ def render(readme_text: str) -> dict:
     """Return {relative path: bytes} for every file stored in the repo."""
     lines = []
     for c in sorted(CASES, key=lambda c: c["id"]):
-        rec = {k: v for k, v in c.items() if not k.startswith("_")}
+        rec = {k: v for k, v in c.items() if not k.startswith("_") and k not in ("profile", "reason")}
+        rec["profile"], rec["reason"] = c["profile"], c["reason"]
         if c["_file"]:
             tok = rec.pop("token").encode("ascii")
             rec = {**{k: rec[k] for k in ("id", "title", "category", "cve", "references", "idea")},
                    "token_file": f"{c['id']}.jwt",
                    "token_sha256": hashlib.sha256(tok).hexdigest(),
-                   **{k: rec[k] for k in ("config", "expected", "reason")}}
+                   **{k: rec[k] for k in ("config", "expected", "profile", "reason")}}
         lines.append(json.dumps(rec, ensure_ascii=True))
     out = {"tokens.jsonl": ("\n".join(lines) + "\n").encode()}
 
-    rows = ["| id | category | CVE | expected |", "|---|---|---|---|"]
+    rows = ["| id | category | CVE | expected | profile |", "|---|---|---|---|---|"]
     for c in sorted(CASES, key=lambda c: c["id"]):
         rows.append(f"| `{c['id']}` | {c['category']} | {', '.join(c['cve']) or '-'} | "
-                    f"{c['expected']} |")
+                    f"{c['expected']} | {c['profile']} |")
     counts = {}
     for c in CASES:
         counts[c["category"]] = counts.get(c["category"], 0) + 1
-    summary = f"{len(CASES)} cases: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items()))
+    prof = {}
+    for c in CASES:
+        prof[c["profile"]] = prof.get(c["profile"], 0) + 1
+    summary = (f"{len(CASES)} cases: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items()))
+               + ". Profiles: " + ", ".join(f"{k} {v}" for k, v in sorted(prof.items())) + ".")
     table = BEGIN + "\n" + summary + "\n\n" + "\n".join(rows) + "\n" + END
     pre, rest = readme_text.split(BEGIN, 1)
     _, post = rest.split(END, 1)
@@ -1012,6 +1158,7 @@ def main():
     if not (args in ([], ["--check"]) or (len(args) == 2 and args[0] == "--large")):
         sys.exit("usage: python3 -I attacks/generate.py [--check | --large DIR]")
     build_cases()
+    apply_profiles()
     self_check()
     if args[:1] == ["--large"]:
         write(Path(args[1]), large_files())
