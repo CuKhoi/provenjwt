@@ -7,7 +7,7 @@
 ![status](https://img.shields.io/badge/status-research%20preview-orange)
 [![release](https://img.shields.io/github/v/release/CuKhoi/provenjwt?include_prereleases)](https://github.com/CuKhoi/provenjwt/releases)
 ![proofs](https://img.shields.io/badge/proofs-machine%20checked-success)
-![corpus](https://img.shields.io/badge/attack%20corpus-165%20cases-success)
+![corpus](https://img.shields.io/badge/attack%20corpus-224%20cases-success)
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
 [See it work](#see-it-work) · [Test your own library](#test-your-own-jwt-library) · [What is proved](#what-is-proved) · [What is not](#what-is-not-proved-trusted-base) · [Building](#building) · [Tiếng Việt](README.vi.md)
@@ -17,8 +17,9 @@
 A test shows that a verifier refuses the forged tokens someone thought of. provenjwt comes with a proof, checked by a machine, that it accepts a token **exactly when** a short, readable specification says so. That covers every possible token, including the ones nobody has thought of yet.
 
 - **Proved, with no axioms.** HS256 tokens and the claims `exp`, `nbf`, `iss` and `aud`, written in [Rattle](https://github.com/anthropics/rattle), Anthropic's research language for verified programs.
-- **The proofs bite.** We planted 21 bugs in the code and the theorems, and the build refused each one.
-- **Useful without Rattle.** The [165 attack tokens](#test-your-own-jwt-library) are plain JSON Lines, for a JWT library in any language.
+- **From the key's text to the signature.** A key enters only as a JWK that says it is an HS256 secret. The proof covers that text, the choice by `kid` and the MAC in one theorem, so a public key in a JWK or PEM can't end up as an HMAC secret.
+- **The proofs bite.** We planted 32 bugs in the code and the theorems, and the build refused each one.
+- **Useful without Rattle.** The [165 attack tokens and 59 key sets](#test-your-own-jwt-library) are plain JSON Lines, for a JWT library in any language.
 
 > [!WARNING]
 > **Research preview. Do not use in production.** The proofs are machine-checked, but no one outside the project has reviewed the specification or the code. Rattle itself is a research preview with [known holes](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md).
@@ -28,9 +29,11 @@ A test shows that a verifier refuses the forged tokens someone thought of. prove
 [`examples/check`](examples/check/src/main.rt) checks one token at the current time:
 
 ```rust
+// {"kty":"oct","alg":"HS256","kid":"2026-12","k":"..."}
+let key = read_key(jwk.as_bytes()).expect("not a JWK of an HS256 key");
 let config = Config {
     allowed_algs: vec![b"HS256".to_vec()],
-    key: key.into_bytes(),
+    keys: vec![key],
     expected_iss: Some(b"https://issuer.example".to_vec()),
     expected_aud: None,
     require_exp: true,
@@ -42,17 +45,19 @@ match verify(token.as_bytes(), &config, now) {
 }
 ```
 
-Its [test](examples/check/test.py) gives it a good token and seven bad ones, and prints:
+Its [test](examples/check/test.py) gives it a good token, eight bad ones, and a public key in place of the secret. It prints:
 
 ```text
 a good token               accepted: {"iss": "https://issuer.example", "sub": "alice", "exp": 4102444800}
-alg nOnE, no signature     refused: BadSignature
+alg nOnE, no signature     refused: BadHeader
 alg none, right signature  refused: BadHeader
 signed with another key    refused: BadSignature
+another kid                refused: UnknownKey
 exp is a string            refused: BadPayload
 no exp                     refused: ClaimsRejected
 expired                    refused: ClaimsRejected
 another issuer             refused: ClaimsRejected
+a public key as the key    the server doesn't start
 ```
 
 To run it, [build the toolchain](#building) first, then:
@@ -85,18 +90,24 @@ flowchart LR
     L -- no --> R(["Err"])
     L -- yes --> S{"exactly 3 parts,<br/>strict base64url?"}
     S -- no --> R
-    S -- yes --> K{"key ≥ 32 bytes?"}
-    K -- no --> R
-    K -- yes --> M{"HMAC-SHA256(config.key,<br/>header.payload) = signature?"}
-    M -- no --> R
-    M -- yes --> H{"header: valid JSON, no duplicate keys,<br/>alg = HS256 and allowed, no crit?"}
+    S -- yes --> H{"header: ≤ 4 KiB, valid JSON,<br/>no duplicate keys, alg = HS256<br/>and allowed, no crit?"}
     H -- no --> R
-    H -- yes --> C{"claims: exp/nbf are integers,<br/>time window, iss, aud?"}
+    H -- yes --> K{"kid names exactly<br/>one server key?"}
+    K -- no --> R
+    K -- yes --> M{"HMAC-SHA256(key,<br/>header.payload) = signature?"}
+    M -- no --> R
+    M -- yes --> C{"claims: exp/nbf are integers,<br/>time window, iss, aud?"}
     C -- no --> R
     C -- yes --> OK(["Ok(claims)"])
 ```
 
-The MAC is **always** HMAC-SHA256 with `config.key`. The header's `alg` is checked against the server's allow list, but it never chooses the algorithm.
+The MAC is **always** HMAC-SHA256. The header's `alg` is checked against the server's allow list, but it never chooses the algorithm. Its `kid` chooses among the server's own keys, and nothing else.
+
+### Keys
+
+`read_key` is the only way to make a key. It takes the text of one JWK and refuses it unless it says `"kty":"oct"` and `"alg":"HS256"`, may verify signatures (`use`, `key_ops`), and holds a secret of at least 32 bytes.
+
+With **several keys**, the token's `kid` must be that of exactly one. A missing, unknown or repeated `kid` refuses the token: no key is tried because it might fit. With a **single key**, a `kid` missing on either side is fine, and two different ones are not.
 
 ## What is proved
 
@@ -106,8 +117,9 @@ The MAC is **always** HMAC-SHA256 with `config.key`. The header's `alg` is check
 |---|---|
 | 1 | **The server picks the algorithm.** `Ok` ⇒ the header's `alg` is byte-for-byte in `config.allowed_algs`, and the header never changes the algorithm actually used. |
 | 2 | **`none` is never accepted.** No case variant of `none` is accepted, and neither is any token with an empty signature. |
-| 3 | **The key is long enough.** `Ok` ⇒ the HMAC key is at least 32 bytes (RFC 7518 §3.2) and is exactly `config.key`. |
-| 4 | **The signature is correct.** `Ok` ⇒ signature = HMAC-SHA256(`config.key`, `header_b64 "." payload_b64`), over the token's own bytes. |
+| 3 | **One key, and the right one.** `Ok` ⇒ the key is the only one the token's `kid` names, or the server's only key, and its secret has at least 32 bytes (RFC 7518 §3.2). |
+| 4 | **The signature is correct.** `Ok` ⇒ signature = HMAC-SHA256(that key's secret, `header_b64 "." payload_b64`), over the token's own bytes. |
+| 4b | **No key confusion.** If every server key was read by `read_key`, then `Ok` ⇒ that secret is the decoded `k` of a JWK that says `oct` and `HS256`. A JWK of another type, such as a public RSA key, never becomes a key. |
 | 5 | **Claims fail closed.** If `exp`/`nbf` is present but is not a JSON integer ⇒ `Err`, never "skip". With `require_exp`, a token without `exp` ⇒ `Err`. `Ok` ⇒ `now < exp + leeway` and `nbf ≤ now + leeway`. |
 | 6 | **Exactly the spec.** `Ok` ⇔ every rule above holds. This is an equality with a short, readable specification, not a list of one-way checks. |
 | 7 | **Total.** `verify` is `#[total]`: it never panics and always terminates, for **every** byte string, with no `requires`. It can still abort if the machine runs out of memory or stack. |
@@ -119,9 +131,9 @@ alg_ok allowed (Some (json_string alg)) = same alg hs256 && contains allowed alg
 alg_ok _ _ = false
 ```
 
-The specification itself, not a theorem about it, fixes what counts as base64url and JSON: canonical base64url only, strict UTF-8, no duplicate keys at any depth, at most 32 levels, at most 64 KiB for a token. That no accepted object has a duplicate key, at any depth, is a theorem too. A header with `cty: "JWT"` (a nested JWT) is refused.
+The specification itself, not a theorem about it, fixes what counts as base64url and JSON: canonical base64url only, strict UTF-8, no duplicate keys at any depth, at most 32 levels, at most 64 KiB for a token and 4 KiB for its header. That no accepted object has a duplicate key, at any depth, is a theorem too. A header with `cty: "JWT"` (a nested JWT) is refused.
 
-v0.1 scope: verification only, compact JWS, HS256, and the claims `exp`, `nbf`, `iss`, `aud`. EdDSA comes later. RSA and JWE are out of scope.
+Scope: verification only, compact JWS, HS256, one JWK per key (no JWK Set documents, no fetching), and the claims `exp`, `nbf`, `iss`, `aud`. EdDSA comes later. RSA and JWE are out of scope.
 
 ## Test your own JWT library
 
@@ -164,7 +176,9 @@ If you find a **new** bypass in someone else's library, report it privately to i
 | benign | 7 | valid tokens that **must** be accepted |
 | size | 4 | 64 KiB edge, 1 MiB, 16 MiB (large ones generated on demand) |
 
-The format is described in [`attacks/SCHEMA.md`](attacks/SCHEMA.md), and each case in [`attacks/README.md`](attacks/README.md). We ran the same tokens on provenjwt and on 11 versions of 6 popular libraries: see the [results](bench/results/RESULTS.md).
+**Key sets.** [`attacks/keysets.jsonl`](attacks/README.md#key-sets) has 59 more cases that give the library a set of keys instead of one: rotation, missing, unknown and repeated `kid`s, JWKs meant for something else, and public keys in 14 forms used as an HMAC secret. PyJWT ([DER](https://github.com/advisories/GHSA-p4g4-x82p-q773), [BOM](https://github.com/advisories/GHSA-r6x4-923q-g947), [JWK containers](https://github.com/advisories/GHSA-w2cx-738m-mc7w)), [fast-jwt](https://github.com/advisories/GHSA-ww5h-9m49-7xx4) and [Authlib](https://github.com/advisories/GHSA-7vr2-2fgp-9w7p) each blocked that attack for some forms and had to come back for others. The bench doesn't run these on other libraries yet.
+
+The format is described in [`attacks/SCHEMA.md`](attacks/SCHEMA.md), and each case in [`attacks/README.md`](attacks/README.md). We ran the 165 tokens on provenjwt and on 11 versions of 6 popular libraries: see the [results](bench/results/RESULTS.md).
 
 ## What the caller must do
 
@@ -174,7 +188,9 @@ The format is described in [`attacks/SCHEMA.md`](attacks/SCHEMA.md), and each ca
 - **Name the issuer.** With `expected_iss: None`, any `iss` passes and is returned as it stands.
 - **Check your own claims.** `claims.payload` is one valid JSON object, but the types of `sub`, `iat` and the rest are not checked.
 - **Use one key for one kind of token.** `typ` is not read or returned.
-- **Use a random, secret key.** Only its length is checked. A public key or a password configured as `config.key` lets others sign. The [bench](bench/results/RESULTS.md) shows this: cases 050 and 052 give provenjwt a public key as its secret, and it accepts the forged token.
+- **Use a random, secret key.** `read_key` refuses a public key in its own format, but it believes what the JWK says. If someone writes the bytes of a public key or a password into the `k` of an `oct` JWK, it can't tell.
+- **Give each key its own `kid`** if you have several, and put it in your tokens.
+- **Don't show the `Error` to the sender.** `UnknownKey` tells which `kid`s you have.
 - **Pass the right time, and a small `leeway`.** Both are in seconds, and neither has a limit.
 
 ## What is NOT proved (trusted base)
@@ -187,7 +203,7 @@ A proof is only as good as what it rests on. We trust:
 - **The `rattle` executable and its bootstrap**, plus Bazel and the build rules.
 - **Third-party crates `sha256` and `hmac`** from [apenugon/rattle-seeds](https://github.com/apenugon/rattle-seeds) (Apache-2.0, pinned to commit `93962b78`). We use their proofs and do not rewrite them. Our [audit of their specifications](docs/seeds-audit.md) ran a Python transliteration against `hashlib`/`hmac` and RFC 4231: 318 of 318 checks passed. Their proofs build on our machine with no axioms reported, RFC 4231 test cases 1-7 pass, and a one-byte change to the HMAC pad makes the proof fail.
 - **HMAC-SHA256 itself.** We prove that the signature is the MAC. That nobody can make one without the key is a cryptographic assumption.
-- **Constant-time comparison.** Rattle cannot prove timing properties. The comparison reads every byte whatever the outcome, and [a timing test](tests/timing/run.py) in the manner of dudect found no leak on one machine (Xeon Gold 6148), in the default and the `o3` build: neither the place of a wrong byte nor the bits of the key changed the time measurably. The same test does find the leak of a comparison that stops early. That is evidence, not proof.
+- **Constant-time comparison.** Rattle cannot prove timing properties. The comparison reads every byte whatever the outcome, and [a timing test](tests/timing/run.py) in the manner of dudect found no leak on one machine (Xeon Gold 6148), in the default and the `o3` build: neither the place of a wrong byte nor the bits of the key changed the time measurably. Reading a JWK does take time that depends on its text, so do it at start-up, not per request. The same test does find the leak of a comparison that stops early. That is evidence, not proof.
 
 No axioms are used, and no module is built with `--unproved`.
 
@@ -198,20 +214,32 @@ The contract of `verify` is a statement about Rattle's MIR. A program that uses 
 | Crate | Proved |
 |---|---|
 | [`provenjwt`](src/lib.rt) | `verify` ≡ `verify_spec` |
-| [`jwt_theorems`](crates/theorems) | theorems 1-6 from `verify_spec`, and that no two accepted base64url texts stand for the same bytes |
-| [`jwt_policy`](crates/policy) | token splitting, header rules, claim reading and claim checks |
+| [`jwt_theorems`](crates/theorems) | theorems 1-6 from the specification, and that no two accepted base64url texts stand for the same bytes |
+| [`jwt_policy`](crates/policy) | token splitting, header rules, reading a JWK, choosing the key, claim reading and claim checks |
 | [`jwt_json`](crates/json), [`jwt_scan`](crates/scan), [`jwt_view`](crates/view) | the strict JSON parser |
 | [`jwt_base64url`](crates/base64url), [`jwt_bytes`](crates/bytes) | strict decoding, byte comparison |
 | `hmac`, `sha256` | third party, see above |
 
-Theorem 7 is `#[total]` on every function. To test that the proofs bind, we planted 21 bugs (a skipped check, an off-by-one in `exp`, a depth limit of 33, a weakened theorem and so on), and the build refused each one. `verify` also gives the expected answer on all 165 tokens of the corpus.
+Theorem 7 is `#[total]` on every function. To test that the proofs bind, we planted 32 bugs (a skipped check, a `kty` that isn't looked at, a repeated `kid` that is accepted, an off-by-one in `exp`, a depth limit of 33, a weakened theorem and so on), and the build refused each one. `verify` also gives the expected answer on all 165 tokens and 59 key sets of the corpus. A theorem about keys rests on one more thing: that `read_key` made every key. Its fields are private, so other code has no way to make one, but that is a rule of the language and not part of the theorem.
 
 ```sh
 bazel build //...                                                        # checks every proof
 python3 -I tests/corpus/run.py bazel-bin/tests/corpus/corpus          # the attack corpus
 ```
 
+## Related work
+
+provenjwt is not the first verified JWT verifier. These are the closest ones we found in December 2026. We read their sources and did not build their proofs.
+
+- [EthLib](https://github.com/ethereum/EthLib/blob/master/EthLib/Engine/Proofs/Jwt.lean) (Lean) proves that an accepted Engine API token carries the right HMAC, with its JSON reader. [exunique](https://github.com/quinneydavid/exunique) (Rattle) proves an HS256 verifier equal to its model, JSON included. Both take one raw key.
+- [lean-auth](https://github.com/pb64-lean/lean-auth) and [lanes](https://github.com/tacitresearch/lanes) (Lean) prove key selection by `kid` for public-key algorithms, and take the signature check as given.
+- [aegaeon](https://github.com/codetakt/aegaeon) (F*) and [rattle-jose](https://github.com/mikekelly/rattle-jose) (Rattle) cover other parts of JOSE.
+
+What we did not find elsewhere is one theorem that goes from the text of a JWK, through the choice by `kid`, to HMAC-SHA256 with nothing assumed in between. If you know of one, please open an issue.
+
 ## What comes next
+
+- The key sets on other libraries.
 
 - EdDSA signatures.
 - A way to call `verify` from Python, Node or Go.

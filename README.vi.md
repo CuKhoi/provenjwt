@@ -11,8 +11,9 @@
 Test chỉ cho thấy bộ kiểm tra từ chối những token giả mà ai đó đã nghĩ ra. provenjwt có kèm chứng minh, do máy kiểm tra, rằng nó nhận một token **khi và chỉ khi** một đặc tả ngắn, đọc được, nói là nhận. Điều đó đúng với mọi token, kể cả loại chưa ai nghĩ tới.
 
 - **Đã chứng minh, không dùng axiom** (axiom là điều phải tin mà không chứng minh). Phạm vi: token HS256 và các claim `exp`, `nbf`, `iss`, `aud`, viết bằng [Rattle](https://github.com/anthropics/rattle), ngôn ngữ nghiên cứu của Anthropic.
-- **Chứng minh có tác dụng thật.** Chúng tôi cố tình cài 21 lỗi vào code và định lý, và trình build từ chối cả 21.
-- **Có ích cả khi không dùng Rattle.** [165 token tấn công](#thử-thư-viện-jwt-của-bạn) là file JSON Lines thường, dùng được với thư viện JWT của mọi ngôn ngữ.
+- **Từ chữ của khóa tới chữ ký.** Khóa chỉ vào được dưới dạng JWK (khóa viết bằng JSON) tự nói nó là khóa bí mật HS256. Một định lý bao trọn việc đọc chữ đó, chọn khóa theo `kid` (tên khóa) và tính chữ ký, nên khóa công khai ở dạng JWK hay PEM không thể thành khóa HMAC.
+- **Chứng minh có tác dụng thật.** Chúng tôi cố tình cài 32 lỗi vào code và định lý, và trình build từ chối cả 32.
+- **Có ích cả khi không dùng Rattle.** [165 token tấn công và 59 bộ khóa](#thử-thư-viện-jwt-của-bạn) là file JSON Lines thường, dùng được với thư viện JWT của mọi ngôn ngữ.
 
 > [!WARNING]
 > **Bản thử nghiệm nghiên cứu, chưa dùng cho production.** Chứng minh đã được máy kiểm tra, nhưng chưa có ai ngoài dự án đọc lại đặc tả và code. Bản thân Rattle cũng là bản research preview và có [lỗ hổng đã biết](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md).
@@ -22,9 +23,11 @@ Test chỉ cho thấy bộ kiểm tra từ chối những token giả mà ai đ�
 [`examples/check`](examples/check/src/main.rt) kiểm tra một token tại thời điểm hiện tại:
 
 ```rust
+// {"kty":"oct","alg":"HS256","kid":"2026-12","k":"..."}
+let key = read_key(jwk.as_bytes()).expect("not a JWK of an HS256 key");
 let config = Config {
     allowed_algs: vec![b"HS256".to_vec()],
-    key: key.into_bytes(),
+    keys: vec![key],
     expected_iss: Some(b"https://issuer.example".to_vec()),
     expected_aud: None,
     require_exp: true,
@@ -36,17 +39,19 @@ match verify(token.as_bytes(), &config, now) {
 }
 ```
 
-[Bài test](examples/check/test.py) đưa vào một token đúng và bảy token xấu, kết quả in ra:
+[Bài test](examples/check/test.py) đưa vào một token đúng, tám token xấu, và một khóa công khai thay cho khóa bí mật. Kết quả in ra:
 
 ```text
 a good token               accepted: {"iss": "https://issuer.example", "sub": "alice", "exp": 4102444800}
-alg nOnE, no signature     refused: BadSignature
+alg nOnE, no signature     refused: BadHeader
 alg none, right signature  refused: BadHeader
 signed with another key    refused: BadSignature
+another kid                refused: UnknownKey
 exp is a string            refused: BadPayload
 no exp                     refused: ClaimsRejected
 expired                    refused: ClaimsRejected
 another issuer             refused: ClaimsRejected
+a public key as the key    the server doesn't start
 ```
 
 Muốn tự chạy, hãy [build bộ công cụ Rattle](tools/rattle-build/) trước, rồi:
@@ -77,13 +82,13 @@ Mỗi lỗi trên được vá bằng một bản sửa kèm một test. provenj
 
 1. **Máy chủ quyết định thuật toán.** Nếu trả `Ok`, `alg` trong header phải nằm trong `config.allowed_algs` (so từng byte). Header không bao giờ đổi được thuật toán thật sự dùng.
 2. **Không bao giờ nhận `none`**, dù viết hoa thường kiểu gì. Token có chữ ký rỗng luôn bị từ chối.
-3. **Khóa dài ít nhất 32 byte** (RFC 7518 §3.2), và khóa dùng để kiểm tra đúng là `config.key`.
-4. **Chữ ký đúng**: bằng HMAC-SHA256 của đúng các byte `header.payload` trong token.
+3. **Đúng một khóa**: khóa dùng là khóa duy nhất mà `kid` của token gọi tên, hoặc là khóa duy nhất của máy chủ, và dài ít nhất 32 byte (RFC 7518 §3.2).
+4. **Chữ ký đúng**: bằng HMAC-SHA256 của đúng các byte `header.payload` trong token, với khóa đó. Nếu mọi khóa đều do `read_key` đọc, khóa đó là `k` của một JWK ghi `oct` và `HS256`; JWK loại khác, như khóa công khai RSA, không bao giờ thành khóa.
 5. **Claims không bao giờ bị "bỏ qua"**: `exp`/`nbf` có mặt mà không phải số nguyên JSON thì từ chối. Nếu bật `require_exp`, token không có `exp` cũng bị từ chối. Nếu trả `Ok` thì `now < exp + leeway` và `nbf ≤ now + leeway`.
 6. **Đúng bằng đặc tả**: `Ok` khi và chỉ khi mọi điều kiện trên đều đúng.
 7. **Luôn kết thúc, không panic** với mọi chuỗi đầu vào, trừ khi máy hết bộ nhớ hoặc stack.
 
-Đặc tả quy định thêm: token dài hơn 64 KiB, JSON lồng quá 32 tầng, hoặc có khóa trùng đều bị từ chối (khóa trùng ở mọi tầng đã có định lý). Header có `cty: "JWT"` (JWT lồng nhau) cũng bị từ chối.
+Đặc tả quy định thêm: token dài hơn 64 KiB, header dài hơn 4 KiB, JSON lồng quá 32 tầng, hoặc có khóa trùng đều bị từ chối (khóa trùng ở mọi tầng đã có định lý). Header có `cty: "JWT"` (JWT lồng nhau) cũng bị từ chối.
 
 ## Thử thư viện JWT của bạn
 
@@ -114,6 +119,8 @@ for line in open("attacks/tokens.jsonl"):
 
 Nếu phát hiện lỗi **mới** trong thư viện của người khác, hãy báo riêng cho người bảo trì trước.
 
+[`attacks/keysets.jsonl`](attacks/README.md#key-sets) có thêm 59 ca thử việc **chọn khóa**: đổi khóa định kỳ, `kid` thiếu, lạ hoặc trùng, JWK dùng cho việc khác, và khóa công khai ở 14 dạng viết bị dùng làm khóa bí mật. Bench chưa chạy các ca này trên thư viện khác.
+
 Định dạng nằm ở [`attacks/SCHEMA.md`](attacks/SCHEMA.md), từng ca ở [`attacks/README.md`](attacks/README.md). Kết quả chạy trên provenjwt và 11 phiên bản của 6 thư viện phổ biến: [bảng kết quả](bench/results/RESULTS.md).
 
 ## Người dùng phải tự làm gì
@@ -122,7 +129,9 @@ Nếu phát hiện lỗi **mới** trong thư viện của người khác, hãy 
 - **Khai báo issuer.** Nếu `expected_iss` là `None`, `iss` nào cũng được nhận và trả về nguyên như vậy.
 - **Tự kiểm tra claim riêng.** `claims.payload` là một object JSON hợp lệ, nhưng kiểu của `sub`, `iat`… chưa được kiểm tra.
 - **Mỗi loại token một khóa.** `typ` không được đọc và không được trả về.
-- **Khóa phải ngẫu nhiên và bí mật.** Thư viện chỉ kiểm tra độ dài, nên nếu cấu hình nhầm khóa công khai làm khóa bí mật thì nó sẽ nhận token giả (ca 050 và 052 trong [bảng kết quả](bench/results/RESULTS.md)).
+- **Khóa phải ngẫu nhiên và bí mật.** `read_key` từ chối khóa công khai ở đúng định dạng của nó, nhưng tin những gì JWK ghi. Nếu ai đó tự chép khóa công khai hoặc mật khẩu vào `k` của một JWK `oct` thì nó không biết được.
+- **Mỗi khóa một `kid` riêng** nếu có nhiều khóa, và ghi `kid` vào token.
+- **Đừng trả `Error` cho người gửi token.** `UnknownKey` để lộ máy chủ có những `kid` nào.
 - **Truyền đúng giờ, và `leeway` nhỏ.** Cả hai tính bằng giây và không có giới hạn trên.
 
 ## Những gì KHÔNG được chứng minh (phần phải tin)
@@ -138,7 +147,13 @@ Không dùng axiom nào, không module nào build bằng `--unproved`.
 
 Hợp đồng của `verify` là phát biểu trên MIR của Rattle. Chương trình dùng nó có kết luận riêng cho mã máy, và kết luận đó chỉ hứa những gì hàm `main` hứa. Loại lỗi trả về không nằm trong đặc tả: chỉ việc chấp nhận hay từ chối, và claims trả về, là được chứng minh.
 
+## Các dự án liên quan
+
+provenjwt không phải bộ kiểm tra JWT đầu tiên có chứng minh. [EthLib](https://github.com/ethereum/EthLib/blob/master/EthLib/Engine/Proofs/Jwt.lean) và [exunique](https://github.com/quinneydavid/exunique) đã chứng minh HS256 với một khóa thô; [lean-auth](https://github.com/pb64-lean/lean-auth) và [lanes](https://github.com/tacitresearch/lanes) đã chứng minh việc chọn khóa cho thuật toán khóa công khai. Điều chúng tôi chưa tìm thấy ở nơi khác (12/2026) là một định lý đi từ chữ của JWK, qua `kid`, tới HMAC-SHA256.
+
 ## Sắp tới
+
+- Chạy bộ thử chọn khóa trên các thư viện khác.
 
 - Chữ ký EdDSA.
 - Gọi được `verify` từ Python, Node hoặc Go.

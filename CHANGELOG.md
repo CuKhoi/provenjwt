@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Breaking:** `Config.key`, raw bytes, is now `Config.keys`, a list of `Key`. Only `read_key` makes one,
+  from the text of a JWK that says `"kty":"oct"` and `"alg":"HS256"`.
+- **Breaking:** `Error::KeyTooShort` is gone, since `read_key` refuses such a key. `Error::UnknownKey` is new.
+- `verify` chooses the key by the header's `kid`. With several keys, exactly one must have that name.
+- The header is now read before the signature is checked, and may have at most 4 KiB in base64url.
+- New theorems: the key is the only one that the token names, and no JWK of another type can become an HMAC
+  key. Cases 050 and 052 of the corpus, a public key used as the secret, are now refused.
+- 59 key sets in `attacks/keysets.jsonl`, for testing how any JWT library chooses its key.
 - `examples/check`, a program that checks one token, with a test.
 
 ## 0.1.0
