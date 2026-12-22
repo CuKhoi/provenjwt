@@ -1,0 +1,226 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+-- Readers that RFC 8259 allows, and the one reading that they all give of a strict text.
+--
+-- RFC 8259 fixes the grammar of JSON and the meaning of its escapes, but leaves five things to the reader:
+--   * a name that appears twice in one object (§4: "the behavior of software ... is unpredictable"),
+--   * the range and precision of numbers (§6),
+--   * a byte order mark (§8.1: "MAY ignore") and bytes that are not UTF-8 (§8.1),
+--   * an escape of a lone surrogate (§8.2: "the behavior ... is unpredictable"),
+--   * how deep arrays and objects may nest (§9).
+-- A `Reader` is one choice for each. Anything else a reader does, it does as the grammar says.
+--
+-- A reader's result is the list of its leaves: each scalar, empty object and empty array, with the
+-- path that leads to it. Two readers that give the same list read the same claims, at every depth.
+--
+-- `OneReading` says: if the strict reader accepts a text, every reader reads the very same leaves.
+-- Each choice is needed: `Needed` shows, for each, two readers that read one text in two ways.
+-- The numbers rule is I-JSON's (RFC 7493 §2.2): integers of magnitude below 2^53, as IEEE 754
+-- doubles keep them exactly. A reader is assumed to keep such integers exact: `number_exact`.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, ltb, not, true, ℕ, ◌&&◌, ◌++◌, ◌^◌, ◌||◌, ◌∷◌,
+    ◌≡◌, ◌≢◌, ◌≤◌
+from std.List use map
+from std.Path use ap
+from Rattle.jwt_spec.specs.Bytes use and_then, bind, is_digit, is_empty, or_else, same
+from Rattle.jwt_spec.specs.Json use
+    MAX_JSON_DEPTH, after_byte, after_word, all_digits, comma_or_close, decimal, finish, json_fuel, number_text,
+    skip_ws, text_at, utf8_valid
+
+-- ---- What a reader reads
+
+pub data Step : Type 0 where
+  at_key : List ℕ → Step
+  at_index : ℕ → Step
+
+pub data Leaf : Type 0 where
+  leaf_text : List ℕ → Leaf
+  -- an integer: its magnitude, and whether it is negative
+  leaf_int : ℕ → Bool → Leaf
+  -- any other number, as the reader sees it
+  leaf_number : List ℕ → Leaf
+  leaf_true : Leaf
+  leaf_false : Leaf
+  leaf_null : Leaf
+  leaf_empty_object : Leaf
+  leaf_empty_array : Leaf
+
+abbrev pub Leaves : Type 0
+Leaves = List (List Step × Leaf)
+
+-- ---- The integers that every reader keeps exact
+
+abbrev pub small_digits : List ℕ → Bool
+small_digits t = not (is_empty t) && all_digits t && ltb (decimal 0 t) (2 ^ 53)
+
+-- A number's text, as `number_text` takes it, that is an integer of magnitude below 2^53, and not `-0`.
+abbrev pub safe_int : List ℕ → Bool
+safe_int [] = false
+safe_int (c ∷ rest) =
+  cond (eqb c 45) (small_digits rest && not (same rest [ 48 ])) (small_digits (c ∷ rest))
+
+abbrev pub int_leaf : List ℕ → Leaf
+int_leaf [] = leaf_int 0 false
+int_leaf (c ∷ rest) = cond (eqb c 45) (leaf_int (decimal 0 rest) true) (leaf_int (decimal 0 (c ∷ rest)) false)
+
+-- ---- The choices that RFC 8259 leaves
+
+pub data Duplicates : Type 0 where
+  first_wins : Duplicates
+  last_wins : Duplicates
+  duplicates_refused : Duplicates
+
+pub record Reader : Type 0 where
+  pub duplicates : Duplicates
+  -- objects and arrays may nest this deep; the top object is depth 1
+  pub depth : ℕ
+  -- skips a leading byte order mark
+  pub bom : Bool
+  -- what it makes of a text that is not UTF-8, or `None` to refuse it
+  pub repair : List ℕ → Option (List ℕ)
+  -- after the opening quote of a string that the grammar refuses: what it reads, or `None`
+  pub string : List ℕ → Option (List ℕ × List ℕ)
+  -- a number's text, as it reads it, or `None` to refuse it
+  pub number : List ℕ → Option Leaf
+  pub number_exact : (t : List ℕ) → safe_int t ≡ true → number t ≡ Some (int_leaf t)
+
+-- ---- One reader at work
+
+abbrev pub under : Step → Leaves → Leaves
+under step leaves = map (λ l. (step ∷ l.0, l.1)) leaves
+
+abbrev pub members_leaves : List (List ℕ × Leaves) → Leaves
+members_leaves [] = []
+members_leaves (m ∷ rest) = under (at_key m.0) m.1 ++ members_leaves rest
+
+abbrev pub object_leaves : List (List ℕ × Leaves) → Leaves
+object_leaves [] = [ ([], leaf_empty_object) ]
+object_leaves (m ∷ rest) = members_leaves (m ∷ rest)
+
+abbrev pub items_leaves : ℕ → List Leaves → Leaves
+items_leaves i [] = []
+items_leaves i (l ∷ rest) = under (at_index i) l ++ items_leaves (suc i) rest
+
+abbrev pub array_leaves : List Leaves → Leaves
+array_leaves [] = [ ([], leaf_empty_array) ]
+array_leaves (l ∷ rest) = items_leaves 0 (l ∷ rest)
+
+abbrev pub named : List ℕ → List (List ℕ × Leaves) → Bool
+named key [] = false
+named key (m ∷ rest) = same m.0 key || named key rest
+
+abbrev pub unnamed : List ℕ → List (List ℕ × Leaves) → List (List ℕ × Leaves)
+unnamed key [] = []
+unnamed key (m ∷ rest) = cond (same m.0 key) (unnamed key rest) (m ∷ unnamed key rest)
+
+abbrev pub add_member :
+    Duplicates → List (List ℕ × Leaves) → List ℕ → Leaves → Option (List (List ℕ × Leaves))
+add_member d seen key v =
+  cond (named key seen)
+    (elim d [
+      | first_wins ↦ Some seen
+      | last_wins ↦ Some (unnamed key seen ++ [ (key, v) ])
+      | duplicates_refused ↦ None
+    ])
+    (Some (seen ++ [ (key, v) ]))
+
+abbrev pub string_at : Reader → List ℕ → Option (List ℕ × List ℕ)
+string_at r s = or_else (text_at s) (r.string s)
+
+abbrev pub scalar : Leaf → List ℕ → Option (Leaves × List ℕ)
+scalar l after = Some ([ ([], l) ], after)
+
+abbrev pub literal_at : List ℕ → Option (Leaves × List ℕ)
+literal_at s =
+  or_else (bind (after_word [ 116, 114, 117, 101 ] s) λ a. scalar leaf_true a)
+    (or_else (bind (after_word [ 102, 97, 108, 115, 101 ] s) λ a. scalar leaf_false a)
+      (bind (after_word [ 110, 117, 108, 108 ] s) λ a. scalar leaf_null a))
+
+-- The same walk as `json_value`, `json_members` and `json_items` of Json.antt, with the reader's choices.
+abbrev mutual
+  pub read_value : Reader → ℕ → ℕ → List ℕ → Option (Leaves × List ℕ)
+  read_value r zero _ _ = None
+  read_value r (suc fuel) depth s = elim (skip_ws s) [
+      | [] ↦ None
+      | c ∷ rest ↦
+          cond (eqb c 123)
+            (cond (ltb depth r.depth)
+              (and_then (read_members r fuel (suc depth) true [] rest) λ ms after. Some (object_leaves ms, after))
+              None)
+          (cond (eqb c 91)
+            (cond (ltb depth r.depth)
+              (and_then (read_items r fuel (suc depth) true [] rest) λ ls after. Some (array_leaves ls, after))
+              None)
+          (cond (eqb c 34)
+            (and_then (string_at r rest) λ t after. scalar (leaf_text t) after)
+          (cond (eqb c 45 || is_digit c)
+            (and_then (number_text (c ∷ rest)) λ text after. bind (r.number text) λ l. scalar l after)
+            (literal_at (c ∷ rest)))))
+    ]
+
+  pub read_members :
+      Reader → ℕ → ℕ → Bool → List (List ℕ × Leaves) → List ℕ → Option (List (List ℕ × Leaves) × List ℕ)
+  read_members r zero _ _ _ _ = None
+  read_members r (suc fuel) depth first seen s = elim (skip_ws s) [
+      | [] ↦ None
+      | c ∷ rest ↦
+          cond (first && eqb c 125) (Some (seen, rest))
+          (cond (eqb c 34)
+            (and_then (string_at r rest) λ key s1.
+              bind (after_byte 58 s1) λ s2.
+              and_then (read_value r fuel depth s2) λ v s3.
+              bind (add_member r.duplicates seen key v) λ seen2.
+              and_then (comma_or_close 125 s3) λ more s4.
+              cond more (read_members r fuel depth false seen2 s4) (Some (seen2, s4)))
+            None)
+    ]
+
+  pub read_items : Reader → ℕ → ℕ → Bool → List Leaves → List ℕ → Option (List Leaves × List ℕ)
+  read_items r zero _ _ _ _ = None
+  read_items r (suc fuel) depth first items s = elim (skip_ws s) [
+      | [] ↦ None
+      | c ∷ rest ↦
+          cond (first && eqb c 93) (Some (items, rest))
+          (and_then (read_value r fuel depth (c ∷ rest)) λ v s1.
+            and_then (comma_or_close 93 s1) λ more s2.
+            cond more (read_items r fuel depth false (items ++ [ v ]) s2) (Some (items ++ [ v ], s2)))
+    ]
+
+abbrev pub without_bom : Bool → List ℕ → List ℕ
+without_bom false s = s
+without_bom true (a ∷ b ∷ c ∷ rest) = cond (eqb a 0xEF && eqb b 0xBB && eqb c 0xBF) rest (a ∷ b ∷ c ∷ rest)
+without_bom true s = s
+
+-- What the reader reads from a text that should be one JSON object, such as a token's payload.
+abbrev pub reading : Reader → List ℕ → Option Leaves
+reading r raw =
+  bind (cond (utf8_valid (without_bom r.bom raw)) (Some (without_bom r.bom raw)) (r.repair (without_bom r.bom raw)))
+    λ text.
+  bind (after_byte 123 text) λ rest.
+  finish (and_then (read_members r (json_fuel text) 1 true [] rest) λ ms after. Some (object_leaves ms, after))
+
+-- ---- The strict reader: it refuses wherever RFC 8259 leaves a choice
+
+abbrev pub strict_number : List ℕ → Option Leaf
+strict_number t = cond (safe_int t) (Some (int_leaf t)) None
+
+abbrev pub strict : Reader
+strict = record {
+  duplicates = duplicates_refused;
+  depth = MAX_JSON_DEPTH;
+  bom = false;
+  repair = λ _. None;
+  string = λ _. None;
+  number = strict_number;
+  number_exact = λ t h. ap (λ b. cond b (Some (int_leaf t)) None) h
+}
+
+-- ---- The statements
+
+-- Every reader that lets arrays and objects nest as deep as the strict one reads a strict text the same way.
+abbrev pub OneReading : Type 0
+OneReading =
+  (r : Reader) → MAX_JSON_DEPTH ≤ r.depth → (text : List ℕ) → (l : Leaves) →
+    reading strict text ≡ Some l → reading r text ≡ Some l

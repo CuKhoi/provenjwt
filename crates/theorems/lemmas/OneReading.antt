@@ -1,0 +1,352 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The proof of `OneReading` of Readers.antt: where the strict reader goes on, any other reader goes on
+-- the same way, since at each choice of RFC 8259 the strict reader stops.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, ltb, refl, true, ℕ, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≤◌
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.jwt_spec.specs.Bytes use and_then, bind, is_digit, or_else, prepend
+from Rattle.jwt_spec.specs.Json use MAX_JSON_DEPTH, after_byte, comma_or_close, finish, json_fuel, number_text, skip_ws, text_at, utf8_valid
+from Rattle.jwt_theorems.specs.Lemmas.Basics use none_some, some_inj
+from Rattle.jwt_theorems.specs.Readers use
+    Duplicates, Leaf, Leaves, at_index, at_key, leaf_empty_object, leaf_null, leaf_true, first_wins, last_wins, leaf_int, leaf_number, leaf_text, OneReading, Reader, add_member, array_leaves, duplicates_refused, int_leaf,
+    literal_at, named, object_leaves, read_items, read_members, read_value, reading, safe_int, scalar, strict,
+    strict_number, string_at, unnamed, without_bom
+
+-- ---- Goes on the same way
+
+abbrev pub Ref : {A : Type 0} → Option A → Option A → Type 0
+Ref {A} x y = (a : A) → x ≡ Some a → y ≡ Some a
+
+ref_none : {A : Type 0} (y : Option A) → Ref None y
+ref_none y a e = absurd (none_some e)
+
+ref_same : {A : Type 0} (x : Option A) → Ref x x
+ref_same x a e = e
+
+ref_bind : {A B : Type 0} (x y : Option A) (k k' : A → Option B)
+    → Ref x y → ((a : A) → Ref (k a) (k' a)) → Ref (bind x k) (bind y k')
+ref_bind None y k k' rx rk b e = absurd (none_some e)
+ref_bind (Some a) y k k' rx rk b e = subst (λ (z : Option _). bind z k' ≡ Some b) (sym (rx a refl)) (rk a b e)
+
+ref_and_then : {A X : Type 0} (x y : Option (A × List ℕ)) (k k' : A → List ℕ → Option X)
+    → Ref x y → ((a : A) (s : List ℕ) → Ref (k a s) (k' a s)) → Ref (and_then x k) (and_then y k')
+ref_and_then None y k k' rx rk b e = absurd (none_some e)
+ref_and_then (Some p) y k k' rx rk b e =
+    subst (λ (z : Option _). and_then z k' ≡ Some b) (sym (rx p refl)) (rk p.0 p.1 b e)
+
+ref_cond : {A : Type 0} (c : Bool) (x x' y y' : Option A) → Ref x x' → Ref y y' → Ref (cond c x y) (cond c x' y')
+ref_cond true x x' y y' rx ry = rx
+ref_cond false x x' y y' rx ry = ry
+
+-- Where the strict reader refuses, the other may do anything.
+ref_cond_none : {A : Type 0} (c : Bool) (y x : Option A) → Ref (cond c None x) (cond c y x)
+ref_cond_none true y x = ref_none y
+ref_cond_none false y x = ref_same x
+
+ref_finish : {A : Type 0} (x y : Option (A × List ℕ)) → Ref x y → Ref (finish x) (finish y)
+ref_finish None y rx b e = absurd (none_some e)
+ref_finish (Some p) y rx b e = subst (λ (z : Option _). finish z ≡ Some b) (sym (rx p refl)) e
+
+ref_eq : {A : Type 0} (x x' y y' : Option A) → x ≡ x' → y ≡ y' → Ref x' y' → Ref x y
+ref_eq x x' y y' ex ey r a e = ey ∙ r a (sym ex ∙ e)
+
+-- ---- The five choices
+
+string_ref : (r : Reader) (s : List ℕ) → Ref (string_at strict s) (string_at r s)
+string_ref r s = go (text_at s)
+  where
+    go : (found : Option (List ℕ × List ℕ)) → Ref (or_else found None) (or_else found (r.string s))
+    go None = ref_none _
+    go (Some p) = ref_same _
+
+cond_some_true : {A : Type 0} (b : Bool) (x a : A) → cond b (Some x) None ≡ Some a → (b ≡ true) × (x ≡ a)
+cond_some_true true x a e = (refl, some_inj e)
+cond_some_true false x a e = absurd (none_some e)
+
+number_ref : (r : Reader) (t : List ℕ) → Ref (strict_number t) (r.number t)
+number_ref r t a e =
+    let p = cond_some_true (safe_int t) (int_leaf t) a e in
+    r.number_exact t p.0 ∙ ap Some p.1
+
+member_ref : (d : Duplicates) (seen : List (List ℕ × Leaves)) (key : List ℕ) (v : Leaves)
+    → Ref (add_member duplicates_refused seen key v) (add_member d seen key v)
+member_ref d seen key v = ref_cond_none (named key seen) _ (Some (seen ++ [ (key, v) ]))
+
+depth_ref : {A : Type 0} (depth m : ℕ) → MAX_JSON_DEPTH ≤ m → (x y : Option A) → Ref x y
+    → Ref (cond (ltb depth MAX_JSON_DEPTH) x None) (cond (ltb depth m) y None)
+depth_ref depth m h x y rx = go (ltb depth MAX_JSON_DEPTH) refl
+  where
+    go : (b : Bool) → ltb depth MAX_JSON_DEPTH ≡ b
+        → Ref (cond (ltb depth MAX_JSON_DEPTH) x None) (cond (ltb depth m) y None)
+    go true e =
+        let up : ltb depth m ≡ true = grind only (e, h) in
+        ref_eq _ x _ y (ap (λ c. cond c x None) e) (ap (λ c. cond c y None) up) rx
+    go false e = ref_eq _ None _ _ (ap (λ c. cond c x None) e) refl (ref_none _)
+
+-- ---- One step of each walk
+
+value_empty : (r : Reader) (fuel depth : ℕ) (s : List ℕ) → skip_ws s ≡ [] → read_value r (suc fuel) depth s ≡ None
+value_empty r fuel depth s is = rw is refl
+
+abbrev pub value_branch : Reader → ℕ → ℕ → ℕ → List ℕ → Option (Leaves × List ℕ)
+value_branch r fuel depth c rest =
+  cond (eqb c 123)
+    (cond (ltb depth r.depth)
+      (and_then (read_members r fuel (suc depth) true [] rest) λ ms after. Some (object_leaves ms, after))
+      None)
+  (cond (eqb c 91)
+    (cond (ltb depth r.depth)
+      (and_then (read_items r fuel (suc depth) true [] rest) λ ls after. Some (array_leaves ls, after))
+      None)
+  (cond (eqb c 34)
+    (and_then (string_at r rest) λ t after. scalar (leaf_text t) after)
+  (cond (eqb c 45 || is_digit c)
+    (and_then (number_text (c ∷ rest)) λ text after. bind (r.number text) λ l. scalar l after)
+    (literal_at (c ∷ rest)))))
+
+value_step : (r : Reader) (fuel depth c : ℕ) (s rest : List ℕ) → skip_ws s ≡ c ∷ rest
+    → read_value r (suc fuel) depth s ≡ value_branch r fuel depth c rest
+value_step r fuel depth c s rest is = rw is refl
+
+members_empty : (r : Reader) (fuel depth : ℕ) (first : Bool) (seen : List (List ℕ × Leaves)) (s : List ℕ)
+    → skip_ws s ≡ [] → read_members r (suc fuel) depth first seen s ≡ None
+members_empty r fuel depth first seen s is = rw is refl
+
+abbrev pub members_branch :
+    Reader → ℕ → ℕ → Bool → List (List ℕ × Leaves) → ℕ → List ℕ → Option (List (List ℕ × Leaves) × List ℕ)
+members_branch r fuel depth first seen c rest =
+  cond (first && eqb c 125) (Some (seen, rest))
+  (cond (eqb c 34)
+    (and_then (string_at r rest) λ key s1.
+      bind (after_byte 58 s1) λ s2.
+      and_then (read_value r fuel depth s2) λ v s3.
+      bind (add_member r.duplicates seen key v) λ seen2.
+      and_then (comma_or_close 125 s3) λ more s4.
+      cond more (read_members r fuel depth false seen2 s4) (Some (seen2, s4)))
+    None)
+
+members_step : (r : Reader) (fuel depth : ℕ) (first : Bool) (seen : List (List ℕ × Leaves)) (c : ℕ) (s rest : List ℕ)
+    → skip_ws s ≡ c ∷ rest → read_members r (suc fuel) depth first seen s ≡ members_branch r fuel depth first seen c rest
+members_step r fuel depth first seen c s rest is = rw is refl
+
+items_empty : (r : Reader) (fuel depth : ℕ) (first : Bool) (items : List Leaves) (s : List ℕ)
+    → skip_ws s ≡ [] → read_items r (suc fuel) depth first items s ≡ None
+items_empty r fuel depth first items s is = rw is refl
+
+abbrev pub items_branch : Reader → ℕ → ℕ → Bool → List Leaves → ℕ → List ℕ → Option (List Leaves × List ℕ)
+items_branch r fuel depth first items c rest =
+  cond (first && eqb c 93) (Some (items, rest))
+  (and_then (read_value r fuel depth (c ∷ rest)) λ v s1.
+    and_then (comma_or_close 93 s1) λ more s2.
+    cond more (read_items r fuel depth false (items ++ [ v ]) s2) (Some (items ++ [ v ], s2)))
+
+items_step : (r : Reader) (fuel depth : ℕ) (first : Bool) (items : List Leaves) (c : ℕ) (s rest : List ℕ)
+    → skip_ws s ≡ c ∷ rest → read_items r (suc fuel) depth first items s ≡ items_branch r fuel depth first items c rest
+items_step r fuel depth first items c s rest is = rw is refl
+
+-- ---- All three walks, by the fuel
+
+abbrev pub Agrees : Reader → ℕ → Type 0
+Agrees r fuel =
+  ((depth : ℕ) (s : List ℕ) → Ref (read_value strict fuel depth s) (read_value r fuel depth s))
+  × ((depth : ℕ) (first : Bool) (seen : List (List ℕ × Leaves)) (s : List ℕ)
+      → Ref (read_members strict fuel depth first seen s) (read_members r fuel depth first seen s))
+  × ((depth : ℕ) (first : Bool) (items : List Leaves) (s : List ℕ)
+      → Ref (read_items strict fuel depth first items s) (read_items r fuel depth first items s))
+
+value_branch_ref : (r : Reader) → MAX_JSON_DEPTH ≤ r.depth → (fuel : ℕ) → Agrees r fuel → (depth c : ℕ) (rest : List ℕ)
+    → Ref (value_branch strict fuel depth c rest) (value_branch r fuel depth c rest)
+value_branch_ref r h fuel ih depth c rest =
+  ref_cond (eqb c 123) _ _ _ _
+    (depth_ref depth r.depth h _ _ (ref_and_then _ _ _ _ (ih.1 (suc depth) true [] rest) (λ ms after. ref_same _)))
+    (ref_cond (eqb c 91) _ _ _ _
+      (depth_ref depth r.depth h _ _ (ref_and_then _ _ _ _ (ih.2 (suc depth) true [] rest) (λ ls after. ref_same _)))
+      (ref_cond (eqb c 34) _ _ _ _
+        (ref_and_then _ _ _ _ (string_ref r rest) (λ t after. ref_same _))
+        (ref_cond (eqb c 45 || is_digit c) _ _ _ _
+          (ref_and_then _ _ _ _ (ref_same _) (λ text after. ref_bind _ _ _ _ (number_ref r text) (λ l. ref_same _)))
+          (ref_same _))))
+
+members_branch_ref : (r : Reader) → (fuel : ℕ) → Agrees r fuel → (depth : ℕ) (first : Bool)
+    (seen : List (List ℕ × Leaves)) (c : ℕ) (rest : List ℕ)
+    → Ref (members_branch strict fuel depth first seen c rest) (members_branch r fuel depth first seen c rest)
+members_branch_ref r fuel ih depth first seen c rest =
+  ref_cond (first && eqb c 125) _ _ _ _ (ref_same _)
+    (ref_cond (eqb c 34) _ _ _ _
+      (ref_and_then _ _ _ _ (string_ref r rest) λ key s1.
+        ref_bind _ _ _ _ (ref_same _) λ s2.
+        ref_and_then _ _ _ _ (ih.0 depth s2) λ v s3.
+        ref_bind _ _ _ _ (member_ref r.duplicates seen key v) λ seen2.
+        ref_and_then (comma_or_close 125 s3) (comma_or_close 125 s3) _ _ (ref_same _) λ more s4.
+        ref_cond more (read_members strict fuel depth false seen2 s4) (read_members r fuel depth false seen2 s4)
+          (Some (seen2, s4)) (Some (seen2, s4)) (ih.1 depth false seen2 s4) (ref_same _))
+      (ref_same _))
+
+items_branch_ref : (r : Reader) → (fuel : ℕ) → Agrees r fuel → (depth : ℕ) (first : Bool) (items : List Leaves)
+    (c : ℕ) (rest : List ℕ)
+    → Ref (items_branch strict fuel depth first items c rest) (items_branch r fuel depth first items c rest)
+items_branch_ref r fuel ih depth first items c rest =
+  ref_cond (first && eqb c 93) _ _ _ _ (ref_same _)
+    (ref_and_then _ _ _ _ (ih.0 depth (c ∷ rest)) λ v s1.
+      ref_and_then (comma_or_close 93 s1) (comma_or_close 93 s1) _ _ (ref_same _) λ more s2.
+      ref_cond more (read_items strict fuel depth false (items ++ [ v ]) s2) (read_items r fuel depth false (items ++ [ v ]) s2)
+        (Some (items ++ [ v ], s2)) (Some (items ++ [ v ], s2)) (ih.2 depth false (items ++ [ v ]) s2) (ref_same _))
+
+value_suc : (r : Reader) → MAX_JSON_DEPTH ≤ r.depth → (fuel : ℕ) → Agrees r fuel → (depth : ℕ) (s : List ℕ)
+    → Ref (read_value strict (suc fuel) depth s) (read_value r (suc fuel) depth s)
+value_suc r h fuel ih depth s = go (skip_ws s) refl
+  where
+    go : (t : List ℕ) → skip_ws s ≡ t → Ref (read_value strict (suc fuel) depth s) (read_value r (suc fuel) depth s)
+    go [] is = ref_eq _ None _ None (value_empty strict fuel depth s is) (value_empty r fuel depth s is) (ref_none _)
+    go (c ∷ rest) is =
+        ref_eq _ _ _ _ (value_step strict fuel depth c s rest is) (value_step r fuel depth c s rest is)
+          (value_branch_ref r h fuel ih depth c rest)
+
+members_suc : (r : Reader) → (fuel : ℕ) → Agrees r fuel → (depth : ℕ) (first : Bool)
+    (seen : List (List ℕ × Leaves)) (s : List ℕ)
+    → Ref (read_members strict (suc fuel) depth first seen s) (read_members r (suc fuel) depth first seen s)
+members_suc r fuel ih depth first seen s = go (skip_ws s) refl
+  where
+    go : (t : List ℕ) → skip_ws s ≡ t
+        → Ref (read_members strict (suc fuel) depth first seen s) (read_members r (suc fuel) depth first seen s)
+    go [] is =
+        ref_eq _ None _ None (members_empty strict fuel depth first seen s is) (members_empty r fuel depth first seen s is)
+          (ref_none _)
+    go (c ∷ rest) is =
+        ref_eq _ _ _ _ (members_step strict fuel depth first seen c s rest is) (members_step r fuel depth first seen c s rest is)
+          (members_branch_ref r fuel ih depth first seen c rest)
+
+items_suc : (r : Reader) → (fuel : ℕ) → Agrees r fuel → (depth : ℕ) (first : Bool) (items : List Leaves) (s : List ℕ)
+    → Ref (read_items strict (suc fuel) depth first items s) (read_items r (suc fuel) depth first items s)
+items_suc r fuel ih depth first items s = go (skip_ws s) refl
+  where
+    go : (t : List ℕ) → skip_ws s ≡ t
+        → Ref (read_items strict (suc fuel) depth first items s) (read_items r (suc fuel) depth first items s)
+    go [] is =
+        ref_eq _ None _ None (items_empty strict fuel depth first items s is) (items_empty r fuel depth first items s is)
+          (ref_none _)
+    go (c ∷ rest) is =
+        ref_eq _ _ _ _ (items_step strict fuel depth first items c s rest is) (items_step r fuel depth first items c s rest is)
+          (items_branch_ref r fuel ih depth first items c rest)
+
+pub agrees : (r : Reader) → MAX_JSON_DEPTH ≤ r.depth → (fuel : ℕ) → Agrees r fuel
+agrees r h zero = ((λ depth s. ref_none _), (λ depth first seen s. ref_none _), (λ depth first items s. ref_none _))
+agrees r h (suc fuel) =
+  let ih = agrees r h fuel in (value_suc r h fuel ih, members_suc r fuel ih, items_suc r fuel ih)
+
+-- ---- The whole text
+
+-- A text whose first byte, after whitespace, is `{` has no byte order mark.
+bom_kept : (raw rest : List ℕ) → after_byte 123 raw ≡ Some rest → (b : Bool) → without_bom b raw ≡ raw
+bom_kept raw rest e false = refl
+bom_kept [] rest e true = refl
+bom_kept (a ∷ []) rest e true = refl
+bom_kept (a ∷ b ∷ []) rest e true = refl
+bom_kept (a ∷ b ∷ c ∷ more) rest e true = go (eqb a 0xEF) refl
+  where
+    go : (x : Bool) → eqb a 0xEF ≡ x → without_bom true (a ∷ b ∷ c ∷ more) ≡ a ∷ b ∷ c ∷ more
+    go false ex = rw ex refl
+    go true ex =
+        let ea : a ≡ 0xEF = grind only ex in
+        absurd (none_some (subst (λ x. after_byte 123 (x ∷ b ∷ c ∷ more) ≡ Some rest) ea e))
+
+reading_at : (r : Reader) (raw rest : List ℕ) → without_bom r.bom raw ≡ raw → utf8_valid raw ≡ true
+    → after_byte 123 raw ≡ Some rest
+    → reading r raw ≡ finish (and_then (read_members r (json_fuel raw) 1 true [] rest) λ ms after. Some (object_leaves ms, after))
+reading_at r raw rest w u a = rw w (rw u (rw a refl))
+
+pub one_reading : OneReading
+one_reading r h raw l e = go (utf8_valid raw) refl (after_byte 123 raw) refl
+  where
+    go : (u : Bool) → utf8_valid raw ≡ u → (found : Option (List ℕ)) → after_byte 123 raw ≡ found
+        → reading r raw ≡ Some l
+    go false u found a =
+        let none : reading strict raw ≡ None = rw u refl in absurd (none_some (sym none ∙ e))
+    go true u None a =
+        let none : reading strict raw ≡ None = rw u (rw a refl) in absurd (none_some (sym none ∙ e))
+    go true u (Some rest) a =
+        reading_at r raw rest (bom_kept raw rest a r.bom) u a
+          ∙ ref_finish _ _ (ref_and_then _ _ _ _ ((agrees r h (json_fuel raw)).1 1 true [] rest) (λ ms after. ref_same _)) l
+              (sym (reading_at strict raw rest refl u a) ∙ e)
+
+-- ---- Each choice is needed: two readers, one text, two readings. The strict reader refuses the text.
+
+abbrev pub raw_string : List ℕ → Option (List ℕ × List ℕ)
+raw_string [] = None
+raw_string (c ∷ rest) = cond (eqb c 34) (Some ([], rest)) (prepend [ c ] (raw_string rest))
+
+abbrev pub ascii_only : List ℕ → List ℕ
+ascii_only [] = []
+ascii_only (c ∷ rest) = cond (ltb c 128) (c ∷ ascii_only rest) (ascii_only rest)
+
+-- A reader that reads where the strict one refuses: `other` is what it makes of a number that is no small integer.
+abbrev pub lenient :
+    Duplicates → Bool → (List ℕ → Option (List ℕ)) → (List ℕ → Option (List ℕ × List ℕ)) → (List ℕ → Leaf) → Reader
+lenient d bom fix str other = record {
+  duplicates = d;
+  depth = MAX_JSON_DEPTH;
+  bom = bom;
+  repair = fix;
+  string = str;
+  number = λ t. cond (safe_int t) (Some (int_leaf t)) (Some (other t));
+  number_exact = λ t h. ap (λ b. cond b (Some (int_leaf t)) (Some (other t))) h
+}
+
+abbrev pub base : Duplicates → Reader
+base d = lenient d true (λ t. Some t) raw_string leaf_number
+
+-- §4: {"a":1,"a":2}
+pub first_name : reading (base first_wins) [ 123, 34, 97, 34, 58, 49, 44, 34, 97, 34, 58, 50, 125 ] ≡ Some [ ([ at_key [ 97 ] ], leaf_int 1 false) ]
+first_name = refl
+pub last_name : reading (base last_wins) [ 123, 34, 97, 34, 58, 49, 44, 34, 97, 34, 58, 50, 125 ] ≡ Some [ ([ at_key [ 97 ] ], leaf_int 2 false) ]
+last_name = refl
+pub strict_name : reading strict [ 123, 34, 97, 34, 58, 49, 44, 34, 97, 34, 58, 50, 125 ] ≡ None
+strict_name = refl
+
+-- §6: {"n":9007199254740993}, kept exact, or as an IEEE 754 double has it
+pub exact_number : reading (base last_wins) [ 123, 34, 110, 34, 58, 57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 51, 125 ] ≡ Some [ ([ at_key [ 110 ] ], leaf_number [ 57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 51 ]) ]
+exact_number = refl
+pub double_number :
+    reading (lenient last_wins true (λ t. Some t) raw_string (λ _. leaf_int 9007199254740992 false)) [ 123, 34, 110, 34, 58, 57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 51, 125 ]
+      ≡ Some [ ([ at_key [ 110 ] ], leaf_int 9007199254740992 false) ]
+double_number = refl
+pub strict_number_refused : reading strict [ 123, 34, 110, 34, 58, 57, 48, 48, 55, 49, 57, 57, 50, 53, 52, 55, 52, 48, 57, 57, 51, 125 ] ≡ None
+strict_number_refused = refl
+
+-- §8.1: {"s":"x<0xFF>"}, bytes kept, or the byte that is not UTF-8 dropped
+pub kept_bytes : reading (base last_wins) [ 123, 34, 115, 34, 58, 34, 120, 255, 34, 125 ] ≡ Some [ ([ at_key [ 115 ] ], leaf_text [ 120, 255 ]) ]
+kept_bytes = refl
+pub dropped_bytes :
+    reading (lenient last_wins true (λ t. Some (ascii_only t)) raw_string leaf_number) [ 123, 34, 115, 34, 58, 34, 120, 255, 34, 125 ]
+      ≡ Some [ ([ at_key [ 115 ] ], leaf_text [ 120 ]) ]
+dropped_bytes = refl
+pub strict_bytes : reading strict [ 123, 34, 115, 34, 58, 34, 120, 255, 34, 125 ] ≡ None
+strict_bytes = refl
+
+-- §8.2: {"s":"\ud800"}, the escape kept as it stands, or replaced by `?`
+pub kept_surrogate : reading (base last_wins) [ 123, 34, 115, 34, 58, 34, 92, 117, 100, 56, 48, 48, 34, 125 ] ≡ Some [ ([ at_key [ 115 ] ], leaf_text [ 92, 117, 100, 56, 48, 48 ]) ]
+kept_surrogate = refl
+pub replaced_surrogate :
+    reading (lenient last_wins true (λ t. Some t) (λ s. and_then (raw_string s) λ _ after. Some ([ 63 ], after)) leaf_number)
+      [ 123, 34, 115, 34, 58, 34, 92, 117, 100, 56, 48, 48, 34, 125 ]
+      ≡ Some [ ([ at_key [ 115 ] ], leaf_text [ 63 ]) ]
+replaced_surrogate = refl
+pub strict_surrogate : reading strict [ 123, 34, 115, 34, 58, 34, 92, 117, 100, 56, 48, 48, 34, 125 ] ≡ None
+strict_surrogate = refl
+
+-- §8.1: a byte order mark, then {"a":1}: one reader skips it, the other refuses the text
+pub skipped_bom : reading (base last_wins) [ 239, 187, 191, 123, 34, 97, 34, 58, 49, 125 ] ≡ Some [ ([ at_key [ 97 ] ], leaf_int 1 false) ]
+skipped_bom = refl
+pub refused_bom : reading (lenient last_wins false (λ t. Some t) raw_string leaf_number) [ 239, 187, 191, 123, 34, 97, 34, 58, 49, 125 ] ≡ None
+refused_bom = refl
+
+-- The strict reader does read a usual payload: {"sub":"ab","n":-42,"ok":[true,null],"x":{}}
+pub strict_reads :
+    reading strict [ 123, 34, 115, 117, 98, 34, 58, 34, 97, 98, 34, 44, 34, 110, 34, 58, 45, 52, 50, 44, 34, 111, 107, 34, 58, 91, 116, 114, 117, 101, 44, 110, 117, 108, 108, 93, 44, 34, 120, 34, 58, 123, 125, 125 ]
+      ≡ Some [ ([ at_key [ 115, 117, 98 ] ], leaf_text [ 97, 98 ]), ([ at_key [ 110 ] ], leaf_int 42 true),
+               ([ at_key [ 111, 107 ], at_index 0 ], leaf_true), ([ at_key [ 111, 107 ], at_index 1 ], leaf_null),
+               ([ at_key [ 120 ] ], leaf_empty_object) ]
+strict_reads = refl

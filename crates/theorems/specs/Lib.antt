@@ -4,5 +4,6 @@
 -- Read Statements.antt: it says what is proved. The proofs are in lemmas/, which AnTT checks.
 
 pub mod Statements
+pub mod Readers
 pub mod Lemmas
 pub from Statements use *
