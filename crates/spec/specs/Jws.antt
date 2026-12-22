@@ -17,8 +17,8 @@ from native.List use
 from std.List use Perm, append-nil, append_assoc, map, reverse
 use std.List.Perm
 from std.Path use ap, subst, sym, ◌∙◌
-from Rattle.provenjwt.specs.Bytes use same
-from Rattle.provenjwt.specs.Hmac use hmac_sha256_spec
+from Rattle.jwt_spec.specs.Bytes use same
+from Rattle.jwt_spec.specs.Hmac use hmac_sha256_spec
 
 -- The token cut at every '.' (byte 46). A token with exactly two dots gives three parts.
 abbrev pub onto_first : ℕ → List (List ℕ) → List (List ℕ)

@@ -17,9 +17,9 @@ from native.List use
 from std.List use Perm, append-nil, append_assoc, map, reverse
 use std.List.Perm
 from std.Path use ap, subst, sym, ◌∙◌
-from Rattle.provenjwt.specs.Bytes use contains, same
-from Rattle.provenjwt.specs.Json use View, has_key, json_nat, json_other, json_string, json_strings, lookup
-from Rattle.provenjwt.specs.Payload use Claims
+from Rattle.jwt_spec.specs.Bytes use contains, same
+from Rattle.jwt_spec.specs.Json use View, has_key, json_nat, json_other, json_string, json_strings, lookup
+from Rattle.jwt_spec.specs.Payload use Claims
 
 -- The server's settings. The code's `Config` is seen as this through `impl Model`.
 pub record Config : Type 0 where

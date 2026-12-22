@@ -19,9 +19,9 @@ from native.List use
 from std.List use Perm, append-nil, append_assoc, map, reverse
 use std.List.Perm
 from std.Path use ap, subst, sym, ◌∙◌
-from Rattle.provenjwt.specs.Bytes use bind
+from Rattle.jwt_spec.specs.Bytes use bind
 -- Every constructor of `View` is listed, or a pattern below would bind a variable that matches anything.
-from Rattle.provenjwt.specs.Json use View, json_nat, json_other, json_string, json_strings, lookup
+from Rattle.jwt_spec.specs.Json use View, json_nat, json_other, json_string, json_strings, lookup
 
 abbrev pub exp_name : List ℕ
 exp_name = [ 101, 120, 112 ] -- "exp"

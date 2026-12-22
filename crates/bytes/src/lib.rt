@@ -1,0 +1,41 @@
+//! Comparisons of byte strings.
+
+#![targets("x86_64-linux")]
+
+ghost { from Rattle.jwt_spec.specs.Bytes use same };
+
+/// Whether two byte strings are equal. Stops at the first difference, so not for secrets.
+#[total]
+pub fn same_bytes(a: &[u8], b: &[u8]) -> bool
+    ensures { result ≡ same a.now b.now }
+{
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+/// Whether two byte strings are equal, reading every byte whatever the outcome.
+/// Only the result is proved. That the time doesn't depend on the bytes is not.
+#[total]
+pub fn same_secret(a: &[u8], b: &[u8]) -> bool
+    ensures { result ≡ same a.now b.now }
+{
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff: u8 = 0;
+    let mut i = 0;
+    while i < a.len() {
+        diff |= a[i] ^ b[i];
+        i += 1;
+    }
+    diff == 0
+}

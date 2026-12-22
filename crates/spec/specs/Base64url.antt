@@ -20,7 +20,7 @@ from std.List use Perm, append-nil, append_assoc, map, reverse
 use std.List.Perm
 from std.Path use ap, subst, sym, ◌∙◌
 -- Sibling spec files are imported through the crate, as in rattle/examples/zlib/format/specs/Bytes.antt.
-from Rattle.provenjwt.specs.Bytes use bind, in_range
+from Rattle.jwt_spec.specs.Bytes use bind, in_range
 
 -- One character: 'A'-'Z' are 0-25, 'a'-'z' 26-51, '0'-'9' 52-61, '-' 62, '_' 63.
 -- Every other byte, '=' included, is refused.

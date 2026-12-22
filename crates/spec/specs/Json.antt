@@ -29,7 +29,7 @@ from native.List use
 from std.List use Perm, append-nil, append_assoc, map, reverse
 use std.List.Perm
 from std.Path use ap, subst, sym, ◌∙◌
-from Rattle.provenjwt.specs.Bytes use
+from Rattle.jwt_spec.specs.Bytes use
     and_then, bind, check, in_range, is_digit, is_empty, or_else, prepend, same
 
 -- ---- What a value of the top object is, as far as a claim needs to know

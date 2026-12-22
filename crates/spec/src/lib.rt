@@ -1,0 +1,3 @@
+//! The specification of provenjwt, in specs/. It has no code.
+
+#![targets("x86_64-linux")]
