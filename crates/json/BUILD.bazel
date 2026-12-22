@@ -1,0 +1,20 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+package(default_visibility = ["//visibility:public"])
+
+rattle_library(
+    name = "jwt_json",
+    deps = [
+        "//crates/bytes:jwt_bytes",
+        "//crates/scan:jwt_scan",
+        "//crates/spec:jwt_spec",
+        "//crates/view:jwt_view",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_test(
+    name = "jwt_json_test",
+    size = "small",
+    crate = ":jwt_json",
+)

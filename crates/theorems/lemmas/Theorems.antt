@@ -1,0 +1,189 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+-- One proof for each statement of Statements.antt.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, ltb, not, refl, true, ℕ,
+    ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?
+from std.List use append_assoc, map
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.jwt_spec.specs use Claims, Config, alg_of, header_view, payload_view, verify_spec
+from Rattle.jwt_spec.specs.Base64url use b64_decode
+from Rattle.jwt_spec.specs.Bytes use ascii_lower, bind
+from Rattle.jwt_spec.specs.Hmac use hmac_sha256_spec
+from Rattle.jwt_spec.specs.Json use
+    View, json_nat, json_object, json_other, json_string, json_strings, lookup
+from Rattle.jwt_spec.specs.Jws use Pieces, pieces, signing_input
+from Rattle.jwt_spec.specs.Payload use as_text, exp_name, nbf_name
+from Rattle.jwt_spec.specs.Policy use alg_name, hs256, none_name
+from Rattle.jwt_theorems.specs.Lemmas.Accepted use accepted_iff_valid
+from Rattle.jwt_theorems.specs.Lemmas.Basics use
+    bind_go, bind_some, contains_complete, contains_sound, none_some, refused_if, same_complete, same_sound,
+    some_inj
+from Rattle.jwt_theorems.specs.Lemmas.Encoding use decoded_is_encoded, encoding_unique
+from Rattle.jwt_theorems.specs.Lemmas.Keys use lookup_is_absence, lookup_is_membership
+from Rattle.jwt_theorems.specs.Lemmas.Mac use mac_32
+from Rattle.jwt_theorems.specs.Lemmas.Parts use pieces_of_token
+use Rattle.jwt_theorems.specs.Statements as S
+from Rattle.jwt_theorems.specs.Statements use Accepted, HasPayload, IsValid, OneOf, TimeRead
+
+-- ---- Proved in the other files
+
+pub same_is_equality : S.SameIsEquality
+same_is_equality a b = (same_sound a b, same_complete a b)
+
+pub contains_is_membership : S.ContainsIsMembership
+contains_is_membership list x = (contains_sound list x, contains_complete list x)
+
+pub lookup_membership : S.LookupIsMembership
+lookup_membership = lookup_is_membership
+
+pub lookup_absence : S.LookupIsAbsence
+lookup_absence = lookup_is_absence
+
+pub token_pieces : S.PiecesOfToken
+token_pieces = pieces_of_token
+
+pub accepted_exactly : S.AcceptedIffValid
+accepted_exactly = accepted_iff_valid
+
+pub encoding_is_canonical : S.DecodedIsEncoded
+encoding_is_canonical = decoded_is_encoded
+
+pub encoding_is_unique : S.EncodingUnique
+encoding_is_unique = encoding_unique
+
+-- ---- From `IsValid`
+
+-- The token's parts as a record.
+abbrev parts_of : {token : List ℕ} {config : Config} {now : ℕ} {c : Claims} → IsValid token config now c → Pieces
+parts_of v = record { header = v.header; payload = v.payload; signature = v.signature }
+
+parts_are : (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) (v : IsValid token config now c) →
+  pieces token ≡ Some (parts_of v)
+parts_are token config now c v =
+  (pieces_of_token token (parts_of v)).1
+    (v.three_parts, v.no_dot_in_header, v.no_dot_in_payload, v.no_dot_in_signature)
+
+pub alg_chosen_by_server : S.AlgChosenByServer
+alg_chosen_by_server token config now c e =
+  let v = (accepted_iff_valid token config now c).0 e in
+  (hs256,
+    bind_go (pieces token) _ hs256 (parts_of v) (parts_are token config now c v)
+      (bind_go (header_view (parts_of v)) _ hs256 v.header_members
+        (bind_go (b64_decode v.header) json_object _ v.header_text v.header_decodes v.header_parses)
+        (bind_go (lookup alg_name v.header_members) as_text hs256 (json_string hs256) v.alg_is_hs256 refl)),
+    refl, v.alg_allowed)
+
+-- "hs256" is not "none".
+hs256_not_none : map ascii_lower hs256 ≡ none_name → ⊥
+hs256_not_none e = grind_qf
+
+pub none_never_passes : S.NoneNeverPasses
+none_never_passes token config now alg is none = refused_if (verify_spec token config now) λ c e.
+  let chosen = alg_chosen_by_server token config now c e in
+  let same_alg : alg ≡ hs256 = some_inj (sym is ∙ chosen.1) ∙ chosen.2 in
+  hs256_not_none (subst (λ (a : List ℕ). map ascii_lower a ≡ none_name) same_alg none)
+
+pub key_long_enough : S.KeyLongEnough
+key_long_enough token config now c e = ((accepted_iff_valid token config now c).0 e).key_long_enough
+
+pub signature_is_right : S.SignatureIsRight
+signature_is_right token config now c e =
+  let v = (accepted_iff_valid token config now c).0 e in
+  (parts_of v, parts_are token config now c v, v.signature_right)
+
+-- The same for the pieces that the caller names.
+signature_of : (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) (t : Pieces) →
+  Accepted token config now c → pieces token ≡ Some t →
+  b64_decode t.signature ≡ Some (hmac_sha256_spec config.key (signing_input t))
+signature_of token config now c t e is =
+  let right = signature_is_right token config now c e in
+  subst (λ (p : Pieces). b64_decode p.signature ≡ Some (hmac_sha256_spec config.key (signing_input p)))
+    (some_inj (sym right.1 ∙ is)) right.2
+
+pub empty_signature_fails : S.EmptySignatureFails
+empty_signature_fails token config now t is empty = refused_if (verify_spec token config now) λ c e.
+  let right = signature_of token config now c t e is in
+  let nothing : Some [] ≡ Some (hmac_sha256_spec config.key (signing_input t)) =
+    subst (λ (s : List ℕ). b64_decode s ≡ Some (hmac_sha256_spec config.key (signing_input t))) empty right in
+  let zero_is : 0 ≡ 32 = ap length (some_inj nothing) ∙ mac_32 config.key (signing_input t) in
+  absurd omega
+
+pub claims_from_payload : S.ClaimsFromPayload
+claims_from_payload token config now c e =
+  let v = (accepted_iff_valid token config now c).0 e in
+  (v.payload_members,
+    (parts_of v, parts_are token config now c v,
+      bind_go (b64_decode v.payload) _ _ c.payload v.payload_decodes
+        (bind_go (json_object c.payload) _ _ v.payload_members v.payload_parses refl)),
+    v.exp_read, v.nbf_read, v.iss_read, v.aud_read)
+
+pub times_hold : S.TimesHold
+times_hold token config now c e =
+  let v = (accepted_iff_valid token config now c).0 e in
+  (v.not_expired, v.not_too_early)
+
+pub issuer_matches : S.IssuerMatches
+issuer_matches token config now c want e = ((accepted_iff_valid token config now c).0 e).issuer_expected want
+
+pub audience_matches : S.AudienceMatches
+audience_matches token config now c want e =
+  ((accepted_iff_valid token config now c).0 e).audience_expected want
+
+pub no_audience_expected : S.NoAudienceExpected
+no_audience_expected token config now c e =
+  ((accepted_iff_valid token config now c).0 e).no_audience_expected
+
+-- ---- A time of the wrong type
+
+-- A payload that was read is a JSON object.
+payload_parses : (t : Pieces) (text : List ℕ) (members : List (List ℕ × View)) →
+  payload_view t ≡ Some (text, members) → json_object text ≡ Some members
+payload_parses t text members e =
+  let decoded = bind_some (b64_decode t.payload) _ (text, members) e in
+  let parsed = bind_some (json_object decoded.0) _ (text, members) decoded.2 in
+  let both = some_inj parsed.2 in
+  subst (λ (p : List ℕ × List (List ℕ × View)). json_object p.0 ≡ Some p.1) both parsed.1
+
+same_payload : (token : List ℕ) (text₁ text₂ : List ℕ) (members₁ members₂ : List (List ℕ × View)) →
+  HasPayload token text₁ members₁ → HasPayload token text₂ members₂ → members₁ ≡ members₂
+same_payload token text₁ text₂ members₁ members₂ p q =
+  let pieces_same = some_inj (sym p.1 ∙ q.1) in
+  let views = some_inj (sym (subst (λ (t : Pieces). payload_view t ≡ Some (text₁, members₁)) pieces_same p.2) ∙ q.2) in
+  ap (λ (v : List ℕ × List (List ℕ × View)). v.1) views
+
+never_read : (name : List ℕ) (members : List (List ℕ × View)) (v : View) (got : Option ℕ) →
+  lookup name members ≡ Some v → ((n : ℕ) → n < 2 ^ 64 → v ≢ json_nat n) → TimeRead name members got → ⊥
+never_read name members v got found bad (inl absent) = none_some (sym absent.0 ∙ found)
+never_read name members v got found bad (inr time) = bad time.0 time.2 (some_inj (sym found ∙ time.1))
+
+pub bad_time_fails : S.BadTimeFails
+bad_time_fails token config now text members name v payload which one bad =
+  refused_if (verify_spec token config now) λ c e.
+    let read = claims_from_payload token config now c e in
+    let same_members = same_payload token c.payload text read.0 members read.1 payload in
+    let found = (lookup_is_membership text members (payload_parses payload.0 text members payload.2) name v).1 one in
+    elim which [
+      | inl is_exp ↦ never_read exp_name members v c.exp
+          (subst (λ (k : List ℕ). lookup k members ≡ Some v) is_exp found) bad
+          (subst (λ (m : List (List ℕ × View)). TimeRead exp_name m c.exp) same_members read.2)
+      | inr is_nbf ↦ never_read nbf_name members v c.nbf
+          (subst (λ (k : List ℕ). lookup k members ≡ Some v) is_nbf found) bad
+          (subst (λ (m : List (List ℕ × View)). TimeRead nbf_name m c.nbf) same_members read.3)
+    ]
+
+-- ---- One signature text
+
+pub signature_not_malleable : S.SignatureNotMalleable
+signature_not_malleable token₁ token₂ config₁ config₂ now₁ now₂ c₁ c₂ t₁ t₂ e₁ e₂ p₁ p₂ key header payload =
+  let s₁ = signature_of token₁ config₁ now₁ c₁ t₁ e₁ p₁ in
+  let s₂ = signature_of token₂ config₂ now₂ c₂ t₂ e₂ p₂ in
+  let macs : hmac_sha256_spec config₂.key (signing_input t₂) ≡ hmac_sha256_spec config₁.key (signing_input t₁) =
+    λ i. hmac_sha256_spec (sym key i) (sym header i ++ [ 46 ] ++ sym payload i) in
+  let signature = encoding_unique t₁.signature t₂.signature _ s₁ (s₂ ∙ ap (λ (m : List ℕ). Some m) macs) in
+  ((pieces_of_token token₁ t₁).0 p₁).0
+    ∙ (λ i. header i ++ [ 46 ] ++ payload i ++ [ 46 ] ++ signature i)
+    ∙ sym ((pieces_of_token token₂ t₂).0 p₂).0

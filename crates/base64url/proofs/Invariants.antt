@@ -1,0 +1,29 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.jwt_base64url.crate.given use decode-given
+from Rattle.jwt_spec.specs.Base64url use b64_decode
+from Rattle.jwt_spec.specs.Bytes use bind
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- What decodes to `more`, after the bytes that are out already
+abbrev pub onto : List ℕ → Option (List ℕ) → Option (List ℕ)
+onto out decoded = bind decoded λ more. Some (out ++ more)
+
+abbrev pub decode {𝓁} : decode-given {𝓁, _}
+decode = record {
+  quads = λ now. b64_decode now.args.text.now ≡ onto now.out (b64_decode now.rest.now);
+  quads-measure = λ now. length now.rest;
+}

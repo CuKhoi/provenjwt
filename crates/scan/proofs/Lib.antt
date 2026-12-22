@@ -1,0 +1,113 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Numbers
+pub mod Strings
+
+from RattleGenerated.Prelude use
+    List, None, Some, eqb, false, inl, inr, length, [], ⊤, ℕ, ◌++◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.jwt_scan.crate.needs use
+    number-number_text-overflow_sub-result-goal, number-number_text-returns-clause-reads-goal,
+    number-number_text-returns-clause-shorter-goal, text-text_at-loop-rest-preserved-goal,
+    text-unicode_escape-returns-clause-reads-goal
+from Rattle.jwt_scan.crate.proofs.Numbers use number_cut, number_shorter
+from Rattle.jwt_scan.crate.proofs.Strings use prepend_twice, turn_escape, turn_plain, unicode_plain
+from Rattle.jwt_spec.specs.Bytes use in_range, prepend
+use Rattle.jwt_spec.specs.Json as json
+from std.List use append-nil, append_assoc
+from std.Path use ap, subst, sym, ◌∙◌
+
+pub ruleset default_tactic = (auto, append-nil, append_assoc, prepend_twice)
+
+-- ---- Numbers
+
+pub number-number_text-overflow_sub-result {𝓁} : number-number_text-overflow_sub-result-goal {𝓁}
+number-number_text-overflow_sub-result known =
+    let s = known.args.s.now in
+    let rest = known.in-Some.field-0.now in
+    let found = subst (λ r. elim r [
+          | None ↦ json.number_text s ≡ None
+          | Some rest ↦ (t : List ℕ) × (json.number_text s ≡ Some (t, rest.now))
+        ]) known.in-Some.is known.after_number-rest.ensures.value in
+    let less = number_shorter s found.0 rest found.1 in
+    omega only (less, known.len.ensures.value, known.len-2.ensures.value)
+
+pub number-number_text-returns-clause-reads {𝓁} : number-number_text-returns-clause-reads-goal {𝓁}
+number-number_text-returns-clause-reads known =
+    let s = known.args.s.now in
+    let rest = known.in-Some.field-0.now in
+    let found = subst (λ r. elim r [
+          | None ↦ json.number_text s ≡ None
+          | Some rest ↦ (t : List ℕ) × (json.number_text s ≡ Some (t, rest.now))
+        ]) known.in-Some.is known.after_number-rest.ensures.value in
+    let less = number_shorter s found.0 rest found.1 in
+    let cut = number_cut s found.0 rest (known.len.result - known.len-2.result)
+          (omega only (less, known.len.ensures.value, known.len-2.ensures.value)) found.1 in
+    let front = known.split_at.ensures.front ∙ cut.0 in
+    let back = known.split_at.ensures.rest ∙ cut.1 in
+    found.1 ∙ ap (λ t. Some (t, rest)) (sym front) ∙ ap (λ r. Some (known.split_at.result.0.now, r)) (sym back)
+
+pub number-number_text-returns-clause-shorter {𝓁} : number-number_text-returns-clause-shorter-goal {𝓁}
+number-number_text-returns-clause-shorter known =
+    let s = known.args.s.now in
+    let r = known.split_at.result in
+    number_shorter s r.0.now r.1.now (number-number_text-returns-clause-reads known)
+
+-- ---- Strings
+
+pub text-unicode_escape-returns-clause-reads {𝓁} : text-unicode_escape-returns-clause-reads-goal {𝓁}
+text-unicode_escape-returns-clause-reads known =
+    let s = known.args.s.now in
+    let u = known.in-Some.field-0.0 in
+    let found = subst (λ r. elim r [
+          | None ↦ json.hex4 s ≡ None
+          | Some r ↦ json.hex4 s ≡ Some (r.0, r.1.now)
+        ]) known.in-Some.is known.hex4-u.ensures.reads in
+    let not_high : in_range 0xD800 0xDBFF u ≡ false = elim known.not-then-u-ge55296.branch [
+          | inl way ↦ grind only way.if-u-ge55296.is
+          | inr way ↦ grind only way.if-u-le56319.is
+        ] in
+    let not_low : in_range 0xDC00 0xDFFF u ≡ false = elim known.not-then-u-ge56320.branch [
+          | inl way ↦ grind only way.if-u-ge56320.is
+          | inr way ↦ grind only way.if-u-le57343.is
+        ] in
+    let not_nul : eqb u 0 ≡ false = grind only known.if-u-eq0.is in
+    ( json.utf8_encode u
+    , unicode_plain s u known.in-Some.field-0.1.now found not_high not_low not_nul
+    , known.push_utf8.ensures.value)
+
+pub text-text_at-loop-rest-preserved {𝓁} : text-text_at-loop-rest-preserved-goal {𝓁}
+text-text_at-loop-rest-preserved known =
+    let (same, fits) = known.loop-rest.invariant in
+    let out = known.loop-rest.out in
+    let rest = known.loop-rest.rest.now in
+    let c = known.element-rest.value in
+    let after = known.middle-after.result.now in
+    let is : rest ≡ c ∷ after = known.element-rest.starts ∙ ap (c ∷◌) known.middle-after.ensures.rest in
+    let count = known.middle-after.ensures.count in
+    let next = known.if-c-eq92 in
+    elim next.branch [
+      | inl way ↦
+          let left = way.in-Some.field-0 in
+          let found = subst (λ r. elim r [
+                | None ↦ json.escape after ≡ None
+                | Some it ↦ (t : List ℕ) × (json.escape after ≡ Some (t, it.now))
+                    × (way.borrow-escape.new ≡ out ++ t)
+              ]) way.in-Some.is way.escape-next.ensures.reads in
+          let less = subst (λ r. elim r [ None ↦ ⊤ | Some it ↦ length it.now < length after ])
+                way.in-Some.is way.escape-next.ensures.shorter in
+          let left_is : next.rest.now ≡ left.now = ap (λ r. r.now) way.rest-is in
+          let size : length next.rest.now ≡ length left.now = ap length left_is in
+          ( ap (λ o. prepend o (json.text_at next.rest.now)) (way.out-is ∙ found.2)
+            ∙ ap (λ r. prepend (out ++ found.0) (json.text_at r)) left_is
+            ∙ turn_escape out rest c after found.0 left.now is way.if-c-eq92.is found.1 ∙ same
+          , omega only (size, less, count, fits))
+      | inr way ↦
+          let left_is : next.rest.now ≡ after = ap (λ r. r.now) way.rest-is in
+          let size : length next.rest.now ≡ length after = ap length left_is in
+          ( ap (λ o. prepend o (json.text_at next.rest.now)) (way.out-is ∙ way.push.ensures.value)
+            ∙ ap (λ r. prepend (out ++ [ c ]) (json.text_at r)) left_is
+            ∙ turn_plain out rest c after is known.if-c-eq34.is way.if-c-eq92.is way.if-c-lt32.is ∙ same
+          , omega only (size, count, fits))
+    ]

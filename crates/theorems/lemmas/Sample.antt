@@ -1,0 +1,83 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The theorems speak of something: this token is accepted (the sample of docs/specs.vi.md).
+-- `refl` runs `verify_spec` on it, HMAC included.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, ltb, not, refl, true, ℕ,
+    ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?
+from std.List use append_assoc, map
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.jwt_spec.specs use Claims, Config, verify_spec
+from Rattle.jwt_spec.specs.Policy use hs256
+from Rattle.hmac.specs use hmac_sha256_spec, xor_pad_block
+from Rattle.sha256.specs use sha256_compress_words_spec, sha256_finalize_rem, sha256_loop_fuel, sha256_pad_byte
+from Rattle.jwt_theorems.specs.Statements use Accepted, Refused
+
+-- {"alg":"HS256","typ":"JWT"}, in base64url
+abbrev pub header : List ℕ
+header = [
+    101, 121, 74, 104, 98, 71, 99, 105, 79, 105, 74, 73, 85, 122, 73, 49, 78, 105, 73, 115, 73, 110,
+    82, 53, 99, 67, 73, 54, 73, 107, 112, 88, 86, 67, 74, 57
+  ]
+
+-- {"iss":"auth.example","aud":"api","exp":1767225600,"nbf":1767222000}, in base64url
+abbrev pub payload : List ℕ
+payload = [
+    101, 121, 74, 112, 99, 51, 77, 105, 79, 105, 74, 104, 100, 88, 82, 111, 76, 109, 86, 52, 89, 87,
+    49, 119, 98, 71, 85, 105, 76, 67, 74, 104, 100, 87, 81, 105, 79, 105, 74, 104, 99, 71, 107, 105,
+    76, 67, 74, 108, 101, 72, 65, 105, 79, 106, 69, 51, 78, 106, 99, 121, 77, 106, 85, 50, 77, 68,
+    65, 115, 73, 109, 53, 105, 90, 105, 73, 54, 77, 84, 99, 50, 78, 122, 73, 121, 77, 106, 65, 119,
+    77, 72, 48
+  ]
+
+-- wQLTdL08DJgWoVgv6g5RxgeGGzqLgbAIT4sXclWx2PU
+abbrev pub signature : List ℕ
+signature = [
+    119, 81, 76, 84, 100, 76, 48, 56, 68, 74, 103, 87, 111, 86, 103, 118, 54, 103, 53, 82, 120, 103,
+    101, 71, 71, 122, 113, 76, 103, 98, 65, 73, 84, 52, 115, 88, 99, 108, 87, 120, 50, 80, 85
+  ]
+
+-- secret-key-for-tests-only-32byte
+abbrev pub key : List ℕ
+key = [
+    115, 101, 99, 114, 101, 116, 45, 107, 101, 121, 45, 102, 111, 114, 45, 116, 101, 115, 116, 115,
+    45, 111, 110, 108, 121, 45, 51, 50, 98, 121, 116, 101
+  ]
+
+-- the payload's JSON
+abbrev pub payload_text : List ℕ
+payload_text = [
+    123, 34, 105, 115, 115, 34, 58, 34, 97, 117, 116, 104, 46, 101, 120, 97, 109, 112, 108, 101, 34,
+    44, 34, 97, 117, 100, 34, 58, 34, 97, 112, 105, 34, 44, 34, 101, 120, 112, 34, 58, 49, 55, 54,
+    55, 50, 50, 53, 54, 48, 48, 44, 34, 110, 98, 102, 34, 58, 49, 55, 54, 55, 50, 50, 50, 48, 48,
+    48, 125
+  ]
+
+abbrev pub issuer : List ℕ
+issuer = [ 97, 117, 116, 104, 46, 101, 120, 97, 109, 112, 108, 101 ] -- "auth.example"
+
+abbrev pub audience : List ℕ
+audience = [ 97, 112, 105 ] -- "api"
+
+abbrev pub token : List ℕ
+token = header ++ [ 46 ] ++ payload ++ [ 46 ] ++ signature
+
+abbrev pub config : Config
+config = record {
+  allowed_algs = [ hs256 ]; key = key; expected_iss = Some issuer; expected_aud = Some audience; leeway = 0 }
+
+abbrev pub claims : Claims
+claims = record {
+  payload = payload_text; exp = Some 1767225600; nbf = Some 1767222000; iss = Some issuer; aud = Some [ audience ] }
+
+pub sample_accepted : Accepted token config 1767222000 claims
+unfolding hmac_sha256_spec xor_pad_block sha256_compress_words_spec sha256_finalize_rem sha256_loop_fuel sha256_pad_byte
+sample_accepted = refl
+
+-- One second later than its last, it is expired.
+pub sample_expired : Refused token config 1767225600
+unfolding hmac_sha256_spec xor_pad_block sha256_compress_words_spec sha256_finalize_rem sha256_loop_fuel sha256_pad_byte
+sample_expired = refl

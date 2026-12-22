@@ -1,0 +1,77 @@
+-- The goals of `cut` and `split`.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Split ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+from RattleOwnership.References use RefValue
+from Rattle.jwt_policy.crate.needs use
+    cut-returns-goal, cut-returns-then-s-eq46-goal, split-returns-goal,
+    split-returns-in-Some-goal
+from Rattle.jwt_policy.crate.proofs.Parts use
+    glue, glue-dot, glue-end, input-is, joined-at, too-many
+from Rattle.jwt_spec.specs.Jws use parts, three
+
+pub cut-returns-then-s-eq46 {𝓁} : cut-returns-then-s-eq46-goal {𝓁}
+cut-returns-then-s-eq46 known =
+    let s = known.args.s.now in
+    let i = known.loop-i.i in
+    let c = known.element-s.value in
+    let at : drop i s ≡ c ∷ drop (i + 1) s = drop_next s i known.element-s.is in
+    let dot : eqb c 46 ≡ true = grind only (known.if-s-eq46.is) in
+    let front = known.split_at-front.ensures.front in
+    let back = known.split_at-back.ensures.rest in
+    let whole : s ≡ take i s ++ [ 46 ] ++ drop (i + 1) s =
+      joined-at s i c at ∙ ap (λ it. take i s ++ [ it ] ++ drop (i + 1) s) known.if-s-eq46.is in
+    let cuts : parts s ≡ take i s ∷ parts (drop (i + 1) s) =
+      known.loop-i.invariant.1 ∙ ap (λ it. glue (take i s) (parts it)) at
+      ∙ glue-dot (take i s) c (drop (i + 1) s) dot in
+    (whole ∙ (λ j. sym front j ++ [ 46 ] ++ sym back j), cuts ∙ (λ j. sym front j ∷ parts (sym back j)))
+
+pub cut-returns {𝓁} : cut-returns-goal {𝓁}
+cut-returns known =
+    known.loop-i.invariant.1
+    ∙ glue-end known.args.s.now known.loop-i.i (omega (known.loop-i-test.is, known.len.ensures.value))
+
+-- What `cut` ensures of its result.
+abbrev Cut : List ℕ → Option (RefValue (List ℕ) × RefValue (List ℕ)) → Type 0
+Cut s None = parts s ≡ s ∷ []
+Cut s (Some r) = (s ≡ r.0.now ++ [ 46 ] ++ r.1.now) × (parts s ≡ r.0.now ∷ parts r.1.now)
+
+pub split-returns-in-Some {𝓁} : split-returns-in-Some-goal {𝓁}
+split-returns-in-Some known =
+    let token = known.args.token.now in
+    let h = known.in-Some.field-0 in
+    let p = known.in-Some-cut.field-0 in
+    let a = known.in-Some-cut-2.field-0 in
+    let first : Cut token (Some h) = subst (Cut token) known.in-Some.is known.cut-header.ensures.value in
+    let second : Cut h.1.now (Some p) = subst (Cut h.1.now) known.in-Some-cut.is known.cut-payload.ensures.value in
+    let third : Cut p.1.now (Some a) = subst (Cut p.1.now) known.in-Some-cut-2.is known.cut.ensures.value in
+    ap three (first.1 ∙ ap (λ it. h.0.now ∷ it) (second.1 ∙ ap (λ it. p.0.now ∷ it) third.1))
+    ∙ too-many h.0.now p.0.now a.0.now a.1.now
+
+pub split-returns {𝓁} : split-returns-goal {𝓁}
+split-returns known =
+    let token = known.args.token.now in
+    let h = known.in-Some.field-0 in
+    let p = known.in-Some-cut.field-0 in
+    let first : Cut token (Some h) = subst (Cut token) known.in-Some.is known.cut-header.ensures.value in
+    let second : Cut h.1.now (Some p) = subst (Cut h.1.now) known.in-Some-cut.is known.cut-payload.ensures.value in
+    let third : Cut p.1.now None = subst (Cut p.1.now) known.in-None-cut-2.is known.cut.ensures.value in
+    ( ap three (first.1 ∙ ap (λ it. h.0.now ∷ it) (second.1 ∙ ap (λ it. p.0.now ∷ it) third))
+    , known.split_at-input.ensures.front
+      ∙ ap (λ n. take n token) omega
+      ∙ input-is token h.0.now h.1.now p.0.now p.1.now first.0 second.0
+    )

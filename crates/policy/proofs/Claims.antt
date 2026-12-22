@@ -1,0 +1,39 @@
+-- Facts about the claims' specification.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.core.specs.Lemmas.Traits.Clone use equal_clones
+from Rattle.core.specs.Traits.Clone use AreClones, Equal, all_equal
+from Rattle.jwt_spec.specs.Bytes use same
+from Rattle.jwt_spec.specs.Json use View, decimal, has_key, json_nat, json_other, json_string, json_strings, lookup
+
+-- More digits never make a number smaller.
+pub decimal-grows : (acc : ℕ) (digits : List ℕ) → acc ≤ decimal acc digits
+decimal-grows acc [] = omega
+decimal-grows acc (d ∷ rest) = omega (decimal-grows (acc * 10 + (d - 48)) rest)
+
+-- `equal_clones` for a list of byte strings.
+pub equal_list_clones : (xs ys : List (List ℕ)) → AreClones (AreClones Equal) xs ys → ys ≡ xs
+equal_list_clones = all_equal {R = AreClones Equal} equal_clones
+
+-- `has_key` says whether `lookup` finds something.
+pub no-key : (key : List ℕ) (members : List (List ℕ × View)) → lookup key members ≡ None
+    → has_key key members ≡ false
+no-key key [] _ = refl
+no-key key (m ∷ rest) missing = grind_qf (no-key key rest)
+
+pub some-key : (key : List ℕ) (members : List (List ℕ × View)) (v : View) → lookup key members ≡ Some v
+    → has_key key members ≡ true
+some-key key [] v found = grind_qf
+some-key key (m ∷ rest) v found = grind_qf (some-key key rest v)

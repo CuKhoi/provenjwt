@@ -1,7 +1,6 @@
 load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
 
 # RFC 4231 HMAC-SHA256 test cases 1-7 against the vendored `hmac` seed.
-# This crate has no specs/, so the draft specs of the root package don't take part.
 rattle_library(
     name = "rfc4231",
     deps = [

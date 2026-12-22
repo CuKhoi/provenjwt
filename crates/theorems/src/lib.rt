@@ -1,0 +1,3 @@
+//! What `verify_spec` guarantees, as theorems: stated in specs/, proved in lemmas/. It has no code.
+
+#![targets("x86_64-linux")]

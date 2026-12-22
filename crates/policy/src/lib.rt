@@ -1,0 +1,358 @@
+//! What `verify` does besides base64url, JSON and HMAC: it cuts the token and checks its claims.
+
+#![targets("x86_64-linux")]
+
+use jwt_bytes::same_bytes;
+use jwt_view::View;
+use std::marker::Model;
+
+ghost { from Rattle.jwt_spec.specs.Bytes use contains };
+ghost { from Rattle.jwt_spec.specs.Json use decimal, has_key, lookup };
+ghost { from Rattle.jwt_spec.specs.Jws use parts, pieces, signing_input };
+ghost {
+    from Rattle.jwt_spec.specs.Payload use
+        Claims as ClaimsSpec, as_audience, as_text, as_time, claims_of, optional
+};
+ghost {
+    from Rattle.jwt_spec.specs.Policy use
+        Config as ConfigSpec, alg_name, alg_ok, aud_ok, claims_ok, exp_ok, header_ok, iss_ok, key_ok, nbf_ok
+};
+
+/// The server's settings.
+#[derive(Drop)]
+pub struct Config {
+    /// Names of algorithms that the server accepts. Only "HS256" can ever match.
+    pub allowed_algs: Vec<Vec<u8>>,
+    /// The HMAC key. Under 32 bytes, it refuses every token.
+    pub key: Vec<u8>,
+    /// If `Some`, the token's `iss` must be exactly this.
+    pub expected_iss: Option<Vec<u8>>,
+    /// If `Some`, the token's `aud` must be or contain exactly this. If `None`, it may have no `aud`.
+    pub expected_aud: Option<Vec<u8>>,
+    /// Seconds of clock skew allowed for `exp` and `nbf`.
+    pub leeway: u64,
+}
+
+impl Model for Config {
+    ghost Value = { ConfigSpec };
+    ghost Config = {
+        λ allowed_algs key expected_iss expected_aud leeway. record {
+            allowed_algs = allowed_algs;
+            key = key;
+            expected_iss = expected_iss;
+            expected_aud = expected_aud;
+            leeway = leeway;
+        }
+    };
+}
+
+/// What `verify` returns.
+#[derive(Drop)]
+pub struct Claims {
+    /// The payload's JSON text, for the caller's own claims.
+    pub payload: Vec<u8>,
+    pub exp: Option<u64>,
+    pub nbf: Option<u64>,
+    pub iss: Option<Vec<u8>>,
+    /// One string is a list of one.
+    pub aud: Option<Vec<Vec<u8>>>,
+}
+
+impl Model for Claims {
+    ghost Value = { ClaimsSpec };
+    ghost Claims = {
+        λ payload exp nbf iss aud. record {
+            payload = payload;
+            exp = exp;
+            nbf = nbf;
+            iss = iss;
+            aud = aud;
+        }
+    };
+}
+
+/// Cuts at the first '.', which neither side keeps.
+#[total]
+fn cut(s: &[u8]) -> Option<(&[u8], &[u8])>
+    ensures {
+        elim result [
+            | None ↦ parts s.now ≡ s.now ∷ []
+            | Some r ↦ (s.now ≡ r.0.now ++ [ 46 ] ++ r.1.now) × (parts s.now ≡ r.0.now ∷ parts r.1.now)
+        ]
+    }
+{
+    let mut i = 0;
+    while i < s.len() {
+        if s[i] == 46 {
+            let (front, _) = s.split_at(i);
+            let (_, back) = s.split_at(i + 1);
+            return Some((front, back));
+        }
+        i += 1;
+    }
+    None
+}
+
+/// The header, the payload and the signature, still in base64url, then the bytes that the MAC covers.
+/// All are slices of the token. `None` unless it has exactly two dots.
+#[total]
+pub fn split(token: &[u8]) -> Option<(&[u8], &[u8], &[u8], &[u8])>
+    ensures {
+        elim result [
+            | None ↦ pieces token.now ≡ None
+            | Some r ↦
+                (pieces token.now ≡ Some (record { header = r.0.now; payload = r.1.now; signature = r.2.now }))
+                × (r.3.now ≡ signing_input (record { header = r.0.now; payload = r.1.now; signature = r.2.now }))
+        ]
+    }
+{
+    let Some((header, rest)) = cut(token) else { return None };
+    let Some((payload, signature)) = cut(rest) else { return None };
+    if let Some(_) = cut(signature) {
+        return None;
+    }
+    let (input, _) = token.split_at(header.len() + 1 + payload.len());
+    Some((header, payload, signature, input))
+}
+
+#[total]
+pub fn key_ok(key: &[u8]) -> bool
+    ensures { result ≡ key_ok key.now }
+{
+    key.len() >= 32
+}
+
+/// now < exp + leeway, written so that nothing overflows.
+#[total]
+pub fn exp_ok(now: u64, leeway: u64, exp: Option<u64>) -> bool
+    ensures { result ≡ exp_ok now leeway exp }
+{
+    match exp {
+        None => true,
+        Some(exp) => now < exp || now - exp < leeway,
+    }
+}
+
+/// nbf ≤ now + leeway, written so that nothing overflows.
+#[total]
+pub fn nbf_ok(now: u64, leeway: u64, nbf: Option<u64>) -> bool
+    ensures { result ≡ nbf_ok now leeway nbf }
+{
+    match nbf {
+        None => true,
+        Some(nbf) => nbf <= now || nbf - now <= leeway,
+    }
+}
+
+/// Whether some entry of the list is `x`.
+#[total]
+pub fn contains(list: &[Vec<u8>], x: &[u8]) -> bool
+    ensures { result ≡ contains list.now x.now }
+{
+    let mut i = 0;
+    while i < list.len() {
+        if same_bytes(&list[i], x) {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+#[total]
+pub fn iss_ok(want: &Option<Vec<u8>>, got: &Option<Vec<u8>>) -> bool
+    ensures { result ≡ iss_ok want.now got.now }
+{
+    let Some(want) = want else { return true };
+    match got {
+        None => false,
+        Some(got) => same_bytes(want, got),
+    }
+}
+
+/// A server that names no audience refuses a token that has one.
+#[total]
+pub fn aud_ok(want: &Option<Vec<u8>>, got: &Option<Vec<Vec<u8>>>) -> bool
+    ensures { result ≡ aud_ok want.now got.now }
+{
+    match (want, got) {
+        (None, None) => true,
+        (Some(want), Some(got)) => contains(got, want),
+        _ => false,
+    }
+}
+
+/// `now` is the server's clock, in seconds since 1970.
+#[total]
+pub fn claims_ok(config: &Config, now: u64, claims: &Claims) -> bool
+    ensures { result ≡ claims_ok config.now now claims.now }
+{
+    exp_ok(now, config.leeway, claims.exp)
+        && nbf_ok(now, config.leeway, claims.nbf)
+        && iss_ok(&config.expected_iss, &claims.iss)
+        && aud_ok(&config.expected_aud, &claims.aud)
+}
+
+/// The value of a member. The parser refuses repeated keys, so there is at most one.
+#[total]
+pub fn lookup<'a>(key: &[u8], members: &'a [(Vec<u8>, View)]) -> Option<&'a View>
+    ensures {
+        elim result [
+            | None ↦ lookup key.now members.now ≡ None
+            | Some v ↦ lookup key.now members.now ≡ Some v.now
+        ]
+    }
+{
+    let mut i = 0;
+    while i < members.len() {
+        let member = &members[i];
+        if same_bytes(&member.0, key) {
+            return Some(&member.1);
+        }
+        i += 1;
+    }
+    None
+}
+
+#[total]
+pub fn has_key(key: &[u8], members: &[(Vec<u8>, View)]) -> bool
+    ensures { result ≡ has_key key.now members.now }
+{
+    match lookup(key, members) {
+        None => false,
+        Some(_) => true,
+    }
+}
+
+/// The header asks for "HS256", and the server allows it.
+#[total]
+pub fn alg_ok(allowed: &[Vec<u8>], header: &[(Vec<u8>, View)]) -> bool
+    ensures { result ≡ alg_ok allowed.now (lookup alg_name header.now) }
+{
+    match lookup(b"alg", header) {
+        Some(View::Str(alg)) => same_bytes(alg, b"HS256") && contains(allowed, alg),
+        _ => false,
+    }
+}
+
+#[total]
+pub fn header_ok(allowed: &[Vec<u8>], header: &[(Vec<u8>, View)]) -> bool
+    ensures { result ≡ header_ok allowed.now header.now }
+{
+    !has_key(b"crit", header) && alg_ok(allowed, header)
+}
+
+/// The value of decimal digits, if it fits.
+#[total]
+fn small_number(digits: &[u8]) -> Option<u64>
+    ensures { result ≡ cond (ltb (decimal 0 digits.now) (2 ^ 64)) (Some (decimal 0 digits.now)) None }
+{
+    let mut value: u64 = 0;
+    for &digit in digits {
+        let units = if digit < 48 { 0 } else { (digit - 48) as u64 };
+        // More digits only make it larger, so it can't fit any more.
+        if value > (u64::MAX - units) / 10 {
+            return None;
+        }
+        value = value * 10 + units;
+    }
+    Some(value)
+}
+
+#[total]
+pub fn as_time(view: &View) -> Option<u64>
+    ensures { result ≡ as_time view.now }
+{
+    match view {
+        View::Nat(digits) => small_number(digits),
+        _ => None,
+    }
+}
+
+#[total]
+pub fn as_text(view: &View) -> Option<Vec<u8>>
+    ensures { result ≡ as_text view.now }
+{
+    match view {
+        View::Str(text) => Some(text.clone()),
+        _ => None,
+    }
+}
+
+/// One string is a list of one.
+#[total]
+pub fn as_audience(view: &View) -> Option<Vec<Vec<u8>>>
+    ensures { result ≡ as_audience view.now }
+{
+    match view {
+        View::Str(text) => {
+            let mut one = Vec::new();
+            one.push(text.clone());
+            Some(one)
+        }
+        View::Strs(texts) => Some(texts.clone()),
+        _ => None,
+    }
+}
+
+/// A missing claim is `Some(None)`. One of the wrong type is `None`, and so in the next two.
+#[total]
+fn time_claim(name: &[u8], members: &[(Vec<u8>, View)]) -> Option<Option<u64>>
+    ensures { result ≡ optional as_time (lookup name.now members.now) }
+{
+    let Some(view) = lookup(name, members) else { return Some(None) };
+    let Some(time) = as_time(view) else { return None };
+    Some(Some(time))
+}
+
+#[total]
+fn text_claim(name: &[u8], members: &[(Vec<u8>, View)]) -> Option<Option<Vec<u8>>>
+    ensures { result ≡ optional as_text (lookup name.now members.now) }
+{
+    let Some(view) = lookup(name, members) else { return Some(None) };
+    let Some(text) = as_text(view) else { return None };
+    Some(Some(text))
+}
+
+#[total]
+fn audience_claim(name: &[u8], members: &[(Vec<u8>, View)]) -> Option<Option<Vec<Vec<u8>>>>
+    ensures { result ≡ optional as_audience (lookup name.now members.now) }
+{
+    let Some(view) = lookup(name, members) else { return Some(None) };
+    let Some(audience) = as_audience(view) else { return None };
+    Some(Some(audience))
+}
+
+/// The claims of a payload, from its decoded text and its members. `None` if one has the wrong type.
+#[total]
+pub fn claims_of(text: Vec<u8>, members: &[(Vec<u8>, View)]) -> Option<Claims>
+    ensures { result ≡ claims_of text members.now }
+{
+    let Some(exp) = time_claim(b"exp", members) else { return None };
+    let Some(nbf) = time_claim(b"nbf", members) else { return None };
+    let Some(iss) = text_claim(b"iss", members) else { return None };
+    let Some(aud) = audience_claim(b"aud", members) else { return None };
+    Some(Claims { payload: text, exp, nbf, iss, aud })
+}
+
+#[test]
+#[partial]
+fn cuts_at_exactly_two_dots() {
+    assert!(split(b"a.b").is_none());
+    assert!(split(b"a.b.c.d").is_none());
+    let Some((header, payload, signature, input)) = split(b"ab.c.") else { panic!() };
+    assert!(same_bytes(header, b"ab") && same_bytes(payload, b"c") && signature.len() == 0);
+    assert!(same_bytes(input, b"ab.c"));
+}
+
+#[test]
+#[partial]
+fn times_at_the_edges() {
+    let most = u64::MAX;
+    assert!(exp_ok(most, 1, Some(most)));
+    assert!(!exp_ok(5, 0, Some(5)));
+    assert!(nbf_ok(most, most, Some(most)));
+    assert!(!nbf_ok(0, 4, Some(5)));
+    assert!(small_number(b"18446744073709551615") == Some(most));
+    assert!(small_number(b"18446744073709551616").is_none());
+}

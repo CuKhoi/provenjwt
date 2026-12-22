@@ -1,0 +1,252 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What an accepted token guarantees. Each name below is a proposition, and
+-- Lemmas/Theorems.antt has a proof of each one. A `(x : A) × P` says "some x with P".
+--
+-- Everything is about `verify_spec`. The code's contract, `ok_of result ≡ verify_spec token.now config now`,
+-- carries each theorem over to `verify`.
+--
+-- Theorem 7 of the README, that `verify` is total, is no statement here: it is the code's `#[total]`
+-- and its lack of a `requires`. `verify_spec` itself is a total function, as every definition of AnTT is.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, ltb, not, refl, true, ℕ,
+    ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?
+from std.List use append_assoc, map
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.jwt_spec.specs use Claims, Config, alg_of, payload_view, verify_spec
+from Rattle.jwt_spec.specs.Base64url use b64_decode
+from Rattle.jwt_spec.specs.Bytes use ascii_lower, contains, same
+from Rattle.jwt_spec.specs.Hmac use hmac_sha256_spec
+from Rattle.jwt_spec.specs.Json use View, json_nat, json_object, json_other, json_string, json_strings, lookup
+from Rattle.jwt_spec.specs.Jws use Pieces, pieces, signing_input
+from Rattle.jwt_spec.specs.Payload use as_time, aud_name, exp_name, iss_name, nbf_name
+from Rattle.jwt_spec.specs.Policy use alg_name, crit_name, hs256, none_name
+
+-- ---- Words that the theorems use
+
+-- The token is accepted at time `now`, with these claims.
+abbrev pub Accepted : List ℕ → Config → ℕ → Claims → Type 0
+Accepted token config now claims = verify_spec token config now ≡ Some claims
+
+abbrev pub Refused : List ℕ → Config → ℕ → Type 0
+Refused token config now = verify_spec token config now ≡ None
+
+-- `x` stands at some place of the list.
+abbrev pub OneOf : {A : Type 0} → A → List A → Type 0
+OneOf x list = (i : ℕ) × (get_elem? list i ≡ Some x)
+
+-- Byte 46 is '.'.
+abbrev pub NoDot : List ℕ → Type 0
+NoDot part = ¬ OneOf 46 part
+
+-- `text` is the token's payload, decoded from base64url, and `members` are those of its JSON object.
+abbrev pub HasPayload : List ℕ → List ℕ → List (List ℕ × View) → Type 0
+HasPayload token text members =
+  (t : Pieces) × (pieces token ≡ Some t) × (payload_view t ≡ Some (text, members))
+
+-- How a claim is read from the payload's members: absent gives `None`, and present it has the right type.
+-- A time is a JSON natural number (no sign, fraction, exponent or quotes) below 2^64.
+abbrev pub TimeRead : List ℕ → List (List ℕ × View) → Option ℕ → Type 0
+TimeRead name members got =
+  ((lookup name members ≡ None) × (got ≡ None))
+    ⊎ ((n : ℕ) × (lookup name members ≡ Some (json_nat n)) × (n < 2 ^ 64) × (got ≡ Some n))
+
+abbrev pub TextRead : List ℕ → List (List ℕ × View) → Option (List ℕ) → Type 0
+TextRead name members got =
+  ((lookup name members ≡ None) × (got ≡ None))
+    ⊎ ((t : List ℕ) × (lookup name members ≡ Some (json_string t)) × (got ≡ Some t))
+
+-- One string, or an array of strings.
+abbrev pub AudienceRead : List ℕ → List (List ℕ × View) → Option (List (List ℕ)) → Type 0
+AudienceRead name members got =
+  ((lookup name members ≡ None) × (got ≡ None))
+    ⊎ ((t : List ℕ) × (lookup name members ≡ Some (json_string t)) × (got ≡ Some [ t ]))
+    ⊎ ((ts : List (List ℕ)) × (lookup name members ≡ Some (json_strings ts)) × (got ≡ Some ts))
+
+-- ---- The spec's tests mean what their names say
+
+-- The test `same` is equality of byte strings.
+abbrev pub SameIsEquality : Type 0
+SameIsEquality = (a b : List ℕ) → (same a b ≡ true) ↔ (a ≡ b)
+
+-- The test `contains` is membership.
+abbrev pub ContainsIsMembership : Type 0
+ContainsIsMembership = (list : List (List ℕ)) (x : List ℕ) → (contains list x ≡ true) ↔ OneOf x list
+
+-- In an object that was read, `lookup` finds exactly the members: no key stands twice.
+abbrev pub LookupIsMembership : Type 0
+LookupIsMembership = (text : List ℕ) (members : List (List ℕ × View)) →
+  json_object text ≡ Some members →
+  (key : List ℕ) (v : View) → (lookup key members ≡ Some v) ↔ OneOf (key, v) members
+
+-- `lookup` finds nothing exactly if the key is not there.
+abbrev pub LookupIsAbsence : Type 0
+LookupIsAbsence = (members : List (List ℕ × View)) (key : List ℕ) →
+  (lookup key members ≡ None) ↔ ((v : View) → ¬ OneOf (key, v) members)
+
+-- ---- Theorem 1: the server picks the algorithm
+
+-- An accepted token's header has an `alg`, it is exactly "HS256", and the server allows it.
+abbrev pub AlgChosenByServer : Type 0
+AlgChosenByServer = (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) →
+  Accepted token config now c →
+  (alg : List ℕ) × (alg_of token ≡ Some alg) × (alg ≡ hs256) × OneOf alg config.allowed_algs
+
+-- ---- Theorem 2: "none" and an empty signature are never accepted
+
+-- Whatever the letter case of "none", and whatever the server's settings.
+abbrev pub NoneNeverPasses : Type 0
+NoneNeverPasses = (token : List ℕ) (config : Config) (now : ℕ) (alg : List ℕ) →
+  alg_of token ≡ Some alg → map ascii_lower alg ≡ none_name → Refused token config now
+
+abbrev pub EmptySignatureFails : Type 0
+EmptySignatureFails = (token : List ℕ) (config : Config) (now : ℕ) (t : Pieces) →
+  pieces token ≡ Some t → t.signature ≡ [] → Refused token config now
+
+-- ---- Theorem 3: the key is long enough
+
+abbrev pub KeyLongEnough : Type 0
+KeyLongEnough = (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) →
+  Accepted token config now c → 32 ≤ length config.key
+
+-- ---- Theorem 4: the signature is right, over the token's own bytes
+
+-- `pieces` cuts a token at its two dots, and changes no byte.
+abbrev pub PiecesOfToken : Type 0
+PiecesOfToken = (token : List ℕ) (t : Pieces) →
+  (pieces token ≡ Some t)
+    ↔ ((token ≡ t.header ++ [ 46 ] ++ t.payload ++ [ 46 ] ++ t.signature)
+        × NoDot t.header × NoDot t.payload × NoDot t.signature)
+
+abbrev pub SignatureIsRight : Type 0
+SignatureIsRight = (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) →
+  Accepted token config now c →
+  (t : Pieces)
+    × (pieces token ≡ Some t)
+    × (b64_decode t.signature ≡ Some (hmac_sha256_spec config.key (t.header ++ [ 46 ] ++ t.payload)))
+
+-- ---- Theorem 5: claims fail closed
+
+-- The claims are read from this token's payload, all four of them, and `claims.payload` is its text.
+abbrev pub ClaimsFromPayload : Type 0
+ClaimsFromPayload = (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) →
+  Accepted token config now c →
+  (members : List (List ℕ × View))
+    × HasPayload token c.payload members
+    × TimeRead exp_name members c.exp
+    × TimeRead nbf_name members c.nbf
+    × TextRead iss_name members c.iss
+    × AudienceRead aud_name members c.aud
+
+-- now < exp + leeway, and nbf ≤ now + leeway.
+abbrev pub TimesHold : Type 0
+TimesHold = (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) →
+  Accepted token config now c →
+  ((e : ℕ) → c.exp ≡ Some e → now < e + config.leeway)
+    × ((n : ℕ) → c.nbf ≡ Some n → n ≤ now + config.leeway)
+
+-- An `exp` or `nbf` that is present and is not such a number refuses the token, whatever the settings.
+abbrev pub BadTimeFails : Type 0
+BadTimeFails = (token : List ℕ) (config : Config) (now : ℕ)
+    (text : List ℕ) (members : List (List ℕ × View)) (name : List ℕ) (v : View) →
+  HasPayload token text members → (name ≡ exp_name) ⊎ (name ≡ nbf_name) →
+  OneOf (name, v) members → ((n : ℕ) → n < 2 ^ 64 → v ≢ json_nat n) →
+  Refused token config now
+
+abbrev pub IssuerMatches : Type 0
+IssuerMatches = (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) (want : List ℕ) →
+  Accepted token config now c → config.expected_iss ≡ Some want → c.iss ≡ Some want
+
+abbrev pub AudienceMatches : Type 0
+AudienceMatches = (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) (want : List ℕ) →
+  Accepted token config now c → config.expected_aud ≡ Some want →
+  (got : List (List ℕ)) × (c.aud ≡ Some got) × OneOf want got
+
+-- A server that names no audience accepts no token that has one.
+abbrev pub NoAudienceExpected : Type 0
+NoAudienceExpected = (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) →
+  Accepted token config now c → config.expected_aud ≡ None → c.aud ≡ None
+
+-- ---- Theorem 6: accepted exactly if every rule holds
+
+-- Every rule, in one place.
+pub record IsValid (token : List ℕ) (config : Config) (now : ℕ) (claims : Claims) : Type 0 where
+  -- the token: at most 64 KiB, three parts joined by two dots
+  pub header : List ℕ
+  pub payload : List ℕ
+  pub signature : List ℕ
+  pub not_too_long : length token ≤ 65536
+  pub three_parts : token ≡ header ++ [ 46 ] ++ payload ++ [ 46 ] ++ signature
+  pub no_dot_in_header : NoDot header
+  pub no_dot_in_payload : NoDot payload
+  pub no_dot_in_signature : NoDot signature
+  -- the signature
+  pub key_long_enough : 32 ≤ length config.key
+  pub signature_right :
+    b64_decode signature ≡ Some (hmac_sha256_spec config.key (header ++ [ 46 ] ++ payload))
+  -- the header: one JSON object, no `crit`, and `alg` is "HS256", which the server allows
+  pub header_text : List ℕ
+  pub header_members : List (List ℕ × View)
+  pub header_decodes : b64_decode header ≡ Some header_text
+  pub header_parses : json_object header_text ≡ Some header_members
+  pub no_crit : lookup crit_name header_members ≡ None
+  pub alg_is_hs256 : lookup alg_name header_members ≡ Some (json_string hs256)
+  pub alg_allowed : OneOf hs256 config.allowed_algs
+  -- the payload: one JSON object, and the claims are read from it
+  pub payload_members : List (List ℕ × View)
+  pub payload_decodes : b64_decode payload ≡ Some claims.payload
+  pub payload_parses : json_object claims.payload ≡ Some payload_members
+  pub exp_read : TimeRead exp_name payload_members claims.exp
+  pub nbf_read : TimeRead nbf_name payload_members claims.nbf
+  pub iss_read : TextRead iss_name payload_members claims.iss
+  pub aud_read : AudienceRead aud_name payload_members claims.aud
+  -- the claims, against the clock and the server's settings
+  pub not_expired : (e : ℕ) → claims.exp ≡ Some e → now < e + config.leeway
+  pub not_too_early : (n : ℕ) → claims.nbf ≡ Some n → n ≤ now + config.leeway
+  pub issuer_expected : (want : List ℕ) → config.expected_iss ≡ Some want → claims.iss ≡ Some want
+  pub audience_expected : (want : List ℕ) → config.expected_aud ≡ Some want →
+    (got : List (List ℕ)) × (claims.aud ≡ Some got) × OneOf want got
+  pub no_audience_expected : config.expected_aud ≡ None → claims.aud ≡ None
+
+abbrev pub AcceptedIffValid : Type 0
+AcceptedIffValid = (token : List ℕ) (config : Config) (now : ℕ) (claims : Claims) →
+  Accepted token config now claims ↔ IsValid token config now claims
+
+-- ---- One spelling
+
+-- Base64url without padding (RFC 4648 §5), the other way: from bytes to text. Only this part uses it.
+abbrev pub letter : ℕ → ℕ
+letter s =
+  cond (ltb s 26) (s + 65)
+  (cond (ltb s 52) (s + 71)
+  (cond (ltb s 62) (s - 4)
+  (cond (eqb s 62) 45 95)))
+
+abbrev pub b64_encode : List ℕ → List ℕ
+b64_encode [] = []
+b64_encode (x ∷ []) = [ letter (x / 4), letter (x % 4 * 16) ]
+b64_encode (x ∷ y ∷ []) = [ letter (x / 4), letter (x % 4 * 16 + y / 16), letter (y % 16 * 4) ]
+b64_encode (x ∷ y ∷ z ∷ rest) =
+  letter (x / 4) ∷ letter (x % 4 * 16 + y / 16) ∷ letter (y % 16 * 4 + z / 64) ∷ letter (z % 64)
+    ∷ b64_encode rest
+
+-- A text that is accepted is the encoding of its bytes, so there is no other text for them.
+abbrev pub DecodedIsEncoded : Type 0
+DecodedIsEncoded = (a x : List ℕ) → b64_decode a ≡ Some x → a ≡ b64_encode x
+
+-- Two base64url texts that stand for the same bytes are the same text.
+abbrev pub EncodingUnique : Type 0
+EncodingUnique = (a b x : List ℕ) → b64_decode a ≡ Some x → b64_decode b ≡ Some x → a ≡ b
+
+-- So a signature can't be written again in another way: under one key, two accepted tokens
+-- with the same header and payload texts are the same token.
+abbrev pub SignatureNotMalleable : Type 0
+SignatureNotMalleable = (token₁ token₂ : List ℕ) (config₁ config₂ : Config) (now₁ now₂ : ℕ)
+    (c₁ c₂ : Claims) (t₁ t₂ : Pieces) →
+  Accepted token₁ config₁ now₁ c₁ → Accepted token₂ config₂ now₂ c₂ →
+  pieces token₁ ≡ Some t₁ → pieces token₂ ≡ Some t₂ →
+  config₁.key ≡ config₂.key → t₁.header ≡ t₂.header → t₁.payload ≡ t₂.payload →
+  token₁ ≡ token₂

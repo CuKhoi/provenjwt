@@ -1,0 +1,242 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+-- `json_object` refuses a key that stands twice, so in its members `lookup` is membership.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, ltb, not, refl, true, ℕ,
+    ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?
+from std.List use append_assoc, map
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.jwt_spec.specs.Bytes use and_then, bind, is_empty, same
+from Rattle.jwt_spec.specs.Json use
+    View, after_byte, comma_or_close, finish, has_key, json_fuel, json_members, json_nat, json_object,
+    json_other, json_string, json_strings, json_value, lookup, skip_ws, text_at, utf8_valid
+from Rattle.jwt_theorems.specs.Lemmas.Basics use
+    bind_some, check_some, false_true, none_some, one_first, one_later, one_none, refused_if, same_complete,
+    same_sound, some_inj
+from Rattle.jwt_theorems.specs.Statements use LookupIsAbsence, LookupIsMembership, OneOf
+
+abbrev Members : Type 0
+Members = List (List ℕ × View)
+
+-- ---- The two ways of a test
+
+pub cond_some : {A : Type 0} (b : Bool) (x y : Option A) (a : A) → cond b x y ≡ Some a →
+  ((b ≡ true) × (x ≡ Some a)) ⊎ ((b ≡ false) × (y ≡ Some a))
+cond_some true x y a e = inl (refl, e)
+cond_some false x y a e = inr (refl, e)
+
+pub split_test : (b : Bool) → (b ≡ true) ⊎ (b ≡ false)
+split_test true = inl refl
+split_test false = inr refl
+
+and_then_some : {A X : Type 0} (o : Option (A × List ℕ)) (k : A → List ℕ → Option X) (x : X) →
+  and_then o k ≡ Some x → (r : A × List ℕ) × (o ≡ Some r) × (k r.0 r.1 ≡ Some x)
+and_then_some None k x e = absurd (none_some e)
+and_then_some (Some r) k x e = (r, refl, e)
+
+-- ---- `lookup` and `has_key`
+
+pub lookup_sound : (members : Members) (key : List ℕ) (v : View) →
+  lookup key members ≡ Some v → OneOf (key, v) members
+lookup_sound [] key v e = absurd (none_some e)
+lookup_sound (m ∷ rest) key v e = elim (cond_some (same m.0 key) (Some m.1) (lookup key rest) v e) [
+    | inl here ↦
+        (zero, λ i. Some (same_sound m.0 key here.0 i, some_inj {a = m.1} {b = v} here.1 i))
+    | inr later ↦ one_later (lookup_sound rest key v later.1)
+  ]
+
+lookup_hit : (m : List ℕ × View) (rest : Members) (key : List ℕ) →
+  same m.0 key ≡ true → lookup key (m ∷ rest) ≡ Some m.1
+lookup_hit m rest key s = ap (λ (b : Bool). cond b (Some m.1) (lookup key rest)) s
+
+lookup_miss : (m : List ℕ × View) (rest : Members) (key : List ℕ) →
+  same m.0 key ≡ false → lookup key (m ∷ rest) ≡ lookup key rest
+lookup_miss m rest key s = ap (λ (b : Bool). cond b (Some m.1) (lookup key rest)) s
+
+lookup_finds : (members : Members) (key : List ℕ) (v : View) →
+  OneOf (key, v) members → (w : View) × (lookup key members ≡ Some w)
+lookup_finds [] key v one = absurd (one_none one)
+lookup_finds (m ∷ rest) key v one = elim (split_test (same m.0 key)) [
+    | inl s ↦ (m.1, lookup_hit m rest key s)
+    | inr s ↦ elim (one_first one) [
+        | inl here ↦
+            absurd (false_true (sym s ∙ same_complete m.0 key (ap (λ (p : List ℕ × View). p.0) here)))
+        | inr later ↦
+            let found = lookup_finds rest key v later in
+            (found.0, lookup_miss m rest key s ∙ found.1)
+      ]
+  ]
+
+pub lookup_is_absence : LookupIsAbsence
+lookup_is_absence members key =
+  (λ none v one. none_some (sym none ∙ (lookup_finds members key v one).1),
+    λ never. refused_if (lookup key members) λ v e. never v (lookup_sound members key v e))
+
+pub no_key : (members : Members) (key : List ℕ) → has_key key members ≡ false → lookup key members ≡ None
+no_key [] key e = refl
+no_key (m ∷ rest) key e = elim (split_test (same m.0 key)) [
+    | inl s ↦ absurd (false_true (sym e ∙ ap (λ (b : Bool). b || has_key key rest) s))
+    | inr s ↦
+        lookup_miss m rest key s
+          ∙ no_key rest key (sym (ap (λ (b : Bool). b || has_key key rest) s) ∙ e)
+  ]
+
+pub key_missing : (members : Members) (key : List ℕ) → lookup key members ≡ None → has_key key members ≡ false
+key_missing [] key e = refl
+key_missing (m ∷ rest) key e = elim (split_test (same m.0 key)) [
+    | inl s ↦ absurd (none_some (sym e ∙ lookup_hit m rest key s))
+    | inr s ↦
+        ap (λ (b : Bool). b || has_key key rest) s
+          ∙ key_missing rest key (sym (lookup_miss m rest key s) ∙ e)
+  ]
+
+-- ---- No key stands twice
+
+abbrev Distinct : Members → Type 0
+Distinct [] = ⊤
+Distinct (m ∷ rest) = (lookup m.0 rest ≡ None) × Distinct rest
+
+add_other : (seen : Members) (key other : List ℕ) (v : View) →
+  same key other ≡ false → lookup other seen ≡ None → lookup other (seen ++ [ (key, v) ]) ≡ None
+add_other [] key other v differ e = ap (λ (b : Bool). cond b (Some v) None) differ
+add_other (m ∷ rest) key other v differ e = elim (split_test (same m.0 other)) [
+    | inl s ↦ absurd (none_some (sym e ∙ lookup_hit m rest other s))
+    | inr s ↦
+        lookup_miss m (rest ++ [ (key, v) ]) other s
+          ∙ add_other rest key other v differ (sym (lookup_miss m rest other s) ∙ e)
+  ]
+
+distinct_add : (seen : Members) (key : List ℕ) (v : View) →
+  Distinct seen → lookup key seen ≡ None → Distinct (seen ++ [ (key, v) ])
+distinct_add [] key v d e = (refl, tt)
+distinct_add (m ∷ rest) key v d e = elim (split_test (same m.0 key)) [
+    | inl s ↦ absurd (none_some (sym e ∙ lookup_hit m rest key s))
+    | inr s ↦ elim (split_test (same key m.0)) [
+        | inl t ↦ absurd (false_true (sym s ∙ same_complete m.0 key (sym (same_sound key m.0 t))))
+        | inr t ↦
+            (add_other rest key m.0 v t d.0, distinct_add rest key v d.1 (sym (lookup_miss m rest key s) ∙ e))
+      ]
+  ]
+
+-- The body of `json_members`, after the whitespace.
+abbrev after_value : ℕ → ℕ → Members → List ℕ → View → List ℕ → Option (Members × List ℕ)
+after_value fuel depth seen key v s3 =
+  and_then (comma_or_close 125 s3) λ more s4.
+  cond more
+    (json_members fuel depth false (seen ++ [ (key, v) ]) s4)
+    (Some (seen ++ [ (key, v) ], s4))
+
+abbrev after_key : ℕ → ℕ → Members → List ℕ → List ℕ → Option (Members × List ℕ)
+after_key fuel depth seen key s1 =
+  cond (has_key key seen) None
+    (bind (after_byte 58 s1) λ s2.
+      and_then (json_value fuel depth s2) λ v s3. after_value fuel depth seen key v s3)
+
+abbrev member : ℕ → ℕ → Bool → Members → List ℕ → Option (Members × List ℕ)
+member fuel depth first seen [] = None
+member fuel depth first seen (c ∷ rest) =
+  cond (first && eqb c 125) (Some (seen, rest))
+    (cond (eqb c 34) (and_then (text_at rest) λ key s1. after_key fuel depth seen key s1) None)
+
+members_unfold : (fuel depth : ℕ) (first : Bool) (seen : Members) (s : List ℕ) →
+  json_members (suc fuel) depth first seen s ≡ member fuel depth first seen (skip_ws s)
+members_unfold fuel depth first seen s = go (skip_ws s)
+  where
+    go : (t : List ℕ) → elim t [
+        | [] ↦ None
+        | c ∷ rest ↦ member fuel depth first seen (c ∷ rest)
+      ] ≡ member fuel depth first seen t
+    go [] = refl
+    go (c ∷ rest) = refl
+
+-- What a recursive call keeps, at one unit of fuel less.
+abbrev Keeps : ℕ → ℕ → Type 0
+Keeps fuel depth = (seen : Members) (s : List ℕ) (r : Members × List ℕ) →
+  Distinct seen → json_members fuel depth false seen s ≡ Some r → Distinct r.0
+
+abbrev first_of_pair : Option (Members × List ℕ) → Members → Members
+first_of_pair None other = other
+first_of_pair (Some r) other = r.0
+
+moved : (x : Members) (s : List ℕ) (r : Members × List ℕ) → Some (x, s) ≡ Some r → Distinct x → Distinct r.0
+moved x s r e d = subst Distinct (ap (λ (o : Option (Members × List ℕ)). first_of_pair o x) e) d
+
+value_keeps : (fuel depth : ℕ) (seen : Members) (key : List ℕ) (v : View) (s : List ℕ) (r : Members × List ℕ) →
+  Keeps fuel depth → Distinct (seen ++ [ (key, v) ]) →
+  after_value fuel depth seen key v s ≡ Some r → Distinct r.0
+value_keeps fuel depth seen key v s r ih d e =
+  let sign = and_then_some (comma_or_close 125 s) _ r e in
+  elim (cond_some sign.0.0 _ _ r sign.2) [
+    | inl more ↦ ih (seen ++ [ (key, v) ]) sign.0.1 r d more.1
+    | inr done ↦ moved (seen ++ [ (key, v) ]) sign.0.1 r done.1 d
+  ]
+
+key_keeps : (fuel depth : ℕ) (seen : Members) (key : List ℕ) (s : List ℕ) (r : Members × List ℕ) →
+  Keeps fuel depth → Distinct seen → after_key fuel depth seen key s ≡ Some r → Distinct r.0
+key_keeps fuel depth seen key s r ih d e = elim (cond_some (has_key key seen) _ _ r e) [
+    | inl twice ↦ absurd (none_some twice.1)
+    | inr new ↦
+        let colon = bind_some (after_byte 58 s) _ r new.1 in
+        let value = and_then_some (json_value fuel depth colon.0) _ r colon.2 in
+        value_keeps fuel depth seen key value.0.0 value.0.1 r ih
+          (distinct_add seen key value.0.0 d (no_key seen key new.0)) value.2
+  ]
+
+member_keeps : (fuel depth : ℕ) (first : Bool) (seen : Members) (s : List ℕ) (r : Members × List ℕ) →
+  Keeps fuel depth → Distinct seen → member fuel depth first seen s ≡ Some r → Distinct r.0
+member_keeps fuel depth first seen [] r ih d e = absurd (none_some e)
+member_keeps fuel depth first seen (c ∷ rest) r ih d e = elim (cond_some (first && eqb c 125) _ _ r e) [
+    | inl closed ↦ moved seen rest r closed.1 d
+    | inr open_still ↦ elim (cond_some (eqb c 34) _ _ r open_still.1) [
+        | inl quote ↦
+            let key = and_then_some (text_at rest) _ r quote.1 in
+            key_keeps fuel depth seen key.0.0 key.0.1 r ih d key.2
+        | inr other ↦ absurd (none_some other.1)
+      ]
+  ]
+
+members_distinct : (fuel depth : ℕ) (first : Bool) (seen : Members) (s : List ℕ) (r : Members × List ℕ) →
+  Distinct seen → json_members fuel depth first seen s ≡ Some r → Distinct r.0
+members_distinct zero depth first seen s r d e = absurd (none_some e)
+members_distinct (suc fuel) depth first seen s r d e =
+  member_keeps fuel depth first seen (skip_ws s) r
+    (λ seen' s' r' d' e'. members_distinct fuel depth false seen' s' r' d' e')
+    d (sym (members_unfold fuel depth first seen s) ∙ e)
+
+finish_some : (o : Option (Members × List ℕ)) (members : Members) →
+  finish o ≡ Some members → (r : Members × List ℕ) × (o ≡ Some r) × (r.0 ≡ members)
+finish_some None members e = absurd (none_some e)
+finish_some (Some r) members e = elim (cond_some (is_empty (skip_ws r.1)) _ _ members e) [
+    | inl end ↦ (r, refl, some_inj end.1)
+    | inr more ↦ absurd (none_some more.1)
+  ]
+
+object_distinct : (text : List ℕ) (members : Members) → json_object text ≡ Some members → Distinct members
+object_distinct text members e =
+  let valid = check_some (utf8_valid text) _ members e in
+  let brace = bind_some (after_byte 123 text) _ members valid.1 in
+  let whole = finish_some (json_members (json_fuel text) 1 true [] brace.0) members brace.2 in
+  subst Distinct whole.2 (members_distinct (json_fuel text) 1 true [] brace.0 whole.0 tt whole.1)
+
+lookup_complete : (members : Members) (key : List ℕ) (v : View) →
+  Distinct members → OneOf (key, v) members → lookup key members ≡ Some v
+lookup_complete [] key v d one = absurd (one_none one)
+lookup_complete (m ∷ rest) key v d one = elim (one_first one) [
+    | inl here ↦
+        lookup_hit m rest key (same_complete m.0 key (ap (λ (p : List ℕ × View). p.0) here))
+          ∙ ap (λ (p : List ℕ × View). Some p.1) here
+    | inr later ↦ elim (split_test (same m.0 key)) [
+        | inl s ↦
+            absurd (none_some
+              (sym (subst (λ (k : List ℕ). lookup k rest ≡ None) (same_sound m.0 key s) d.0)
+                ∙ (lookup_finds rest key v later).1))
+        | inr s ↦ lookup_miss m rest key s ∙ lookup_complete rest key v d.1 later
+      ]
+  ]
+
+pub lookup_is_membership : LookupIsMembership
+lookup_is_membership text members e key v =
+  (lookup_sound members key v, lookup_complete members key v (object_distinct text members e))

@@ -1,0 +1,46 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from RattleGenerated.Prelude use length, ◌-◌, ◌≡◌, ◌≤◌
+from Rattle.jwt_scan.crate.given use
+    after_word-given, number-all_digits-given, number-digits-given, skip_ws-given, text-text_at-given,
+    utf8_valid-given
+from Rattle.jwt_spec.specs.Bytes use prepend
+use Rattle.jwt_spec.specs.Json as json
+
+-- Each loop has the spec of what is left stand for the spec of the whole input.
+
+abbrev pub utf8_valid {𝓁} : utf8_valid-given {𝓁, _}
+utf8_valid = record {
+  loop-b = λ now. json.utf8_from now.owed now.low now.high now.b-iterator ≡ json.utf8_valid now.s.now;
+}
+
+abbrev pub skip_ws {𝓁} : skip_ws-given {𝓁, _}
+skip_ws = record {
+  loop-rest = λ now. json.skip_ws now.rest.now ≡ json.skip_ws now.args.s.now
+      × length now.rest.now ≤ length now.args.s.now;
+  loop-rest-measure = λ now. length now.rest;
+}
+
+abbrev pub after_word {𝓁} : after_word-given {𝓁, _}
+after_word = record {
+  loop-w = λ now. json.after_word now.w-iterator now.rest.now ≡ json.after_word now.word.now now.s.now;
+}
+
+abbrev pub number-digits {𝓁} : number-digits-given {𝓁, _}
+number-digits = record {
+  loop-rest = λ now. (json.digits now.rest.now).1 ≡ (json.digits now.args.s.now).1;
+  loop-rest-measure = λ now. length now.rest;
+}
+
+abbrev pub number-all_digits {𝓁} : number-all_digits-given {𝓁, _}
+number-all_digits = record {
+  loop-c = λ now. json.all_digits now.c-iterator ≡ json.all_digits now.s.now;
+}
+
+abbrev pub text-text_at {𝓁} : text-text_at-given {𝓁, _}
+text-text_at = record {
+  loop-rest = λ now. prepend now.out (json.text_at now.rest.now) ≡ json.text_at now.args.s.now
+      × length now.rest.now ≤ length now.args.s.now;
+  loop-rest-measure = λ now. length now.rest;
+}

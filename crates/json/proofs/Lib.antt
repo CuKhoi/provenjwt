@@ -1,0 +1,188 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub mod Steps
+
+use Rattle.jwt_json.crate.needs as needs
+from RattleGenerated.Prelude use
+    None, Some, [], false, inl, inr, length, true, ◌++◌, ◌+◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.jwt_json.crate.proofs.Steps use
+    items_bad, items_last, items_more, items_start, items_then, items_turn, members_bad, members_last,
+    members_more, members_start, members_then, members_turn, strings_last, value_turn
+from Rattle.jwt_json.specs use array_of
+from Rattle.jwt_spec.specs.Json use comma_or_close, json_fuel, json_items, json_members
+from std.List use append-nil, append_assoc
+from std.Path use ap, sym, ◌∙◌
+
+pub ruleset default_tactic = (auto, append-nil, append_assoc)
+
+-- ---- The whole text
+
+pub parse_object-returns-else-members_at {𝓁} : needs.parse_object-returns-else-members_at-goal {𝓁}
+parse_object-returns-else-members_at known =
+    let gives = known.members_at-members.ensures.reads (json_fuel known.args.text.now) grind_qf in
+    grind_qf
+
+pub parse_object-returns-then-len-ne0 {𝓁} : needs.parse_object-returns-then-len-ne0-goal {𝓁}
+parse_object-returns-then-len-ne0 known =
+    let gives = known.members_at-members.ensures.reads (json_fuel known.args.text.now) grind_qf in
+    grind_qf
+
+pub parse_object-returns {𝓁} : needs.parse_object-returns-goal {𝓁}
+parse_object-returns known =
+    let gives = known.members_at-members.ensures.reads (json_fuel known.args.text.now) grind_qf in
+    grind_qf
+
+-- ---- Members
+
+pub members_at-more-init {𝓁} : needs.members_at-more-init-goal {𝓁}
+members_at-more-init known = (omega, λ fuel enough.
+    (fuel, enough,
+      members_start fuel known.args.depth known.args.s.now enough grind_qf
+        ∙ ap (λ seen. json_members fuel known.args.depth false seen known.args.s.now)
+            (sym known.new-seen.ensures.value)))
+
+pub members_at-returns-else-member_at-clause-reads {𝓁} :
+    needs.members_at-returns-else-member_at-clause-reads-goal {𝓁}
+members_at-returns-else-member_at-clause-reads known fuel enough =
+    let (left, room, same) = known.more.invariant.1 fuel enough in
+    let (next, _, turn) = members_turn left _ known.more.seen _ _
+          (rw known.deref.ensures.value at known.member_at-member.ensures.reads) room in
+    same ∙ turn ∙ ap (members_then next known.args.depth known.more.seen) known.in-None-member_at.is
+
+pub members_at-returns-else-comma_or_close-clause-reads {𝓁} :
+    needs.members_at-returns-else-comma_or_close-clause-reads-goal {𝓁}
+members_at-returns-else-comma_or_close-clause-reads known fuel enough =
+    let found = known.in-Some-member_at.field-0 in
+    let (left, room, same) = known.more.invariant.1 fuel enough in
+    let (next, _, turn) = members_turn left _ known.more.seen _ _
+          (rw known.deref.ensures.value at known.member_at-member.ensures.reads) room in
+    let comma : comma_or_close 125 found.1.now ≡ None =
+          grind_qf only (known.comma_or_close-more.ensures.reads, known.in-None-comma_or_close.is) in
+    same ∙ turn ∙ ap (members_then next known.args.depth known.more.seen) known.in-Some-member_at.is
+      ∙ members_bad next known.args.depth known.more.seen found.0 found.1.now comma
+
+pub members_at-returns-then-not-more-clause-reads {𝓁} :
+    needs.members_at-returns-then-not-more-clause-reads-goal {𝓁}
+members_at-returns-then-not-more-clause-reads known fuel enough =
+    let found = known.in-Some-member_at.field-0 in
+    let after = known.in-Some-comma_or_close.field-0.1.now in
+    let (left, room, same) = known.more.invariant.1 fuel enough in
+    let (next, _, turn) = members_turn left _ known.more.seen _ _
+          (rw known.deref.ensures.value at known.member_at-member.ensures.reads) room in
+    let comma : comma_or_close 125 found.1.now ≡ Some (false, after) =
+          grind_qf only (known.comma_or_close-more.ensures.reads, known.in-Some-comma_or_close.is,
+            known.if-not-more.is) in
+    same ∙ turn ∙ ap (members_then next known.args.depth known.more.seen) known.in-Some-member_at.is
+      ∙ members_last next known.args.depth known.more.seen _ found.0 found.1.now after comma
+          known.push.ensures.value
+
+pub members_at-more-preserved {𝓁} : needs.members_at-more-preserved-goal {𝓁}
+members_at-more-preserved known =
+    let found = known.in-Some-member_at.field-0 in
+    let after = known.in-Some-comma_or_close.field-0.1.now in
+    let less : length after < length known.more.rest.now = grind_qf in
+    let comma : comma_or_close 125 found.1.now ≡ Some (true, after) =
+          grind_qf only (known.comma_or_close-more.ensures.reads, known.in-Some-comma_or_close.is,
+            known.if-not-more.is) in
+    (omega (less, known.more.invariant.0), λ fuel enough.
+      let (left, room, same) = known.more.invariant.1 fuel enough in
+      let (next, is, turn) = members_turn left _ known.more.seen _ _
+          (rw known.deref.ensures.value at known.member_at-member.ensures.reads) room in
+      (next, omega only (less, room, is),
+        same ∙ turn ∙ ap (members_then next known.args.depth known.more.seen) known.in-Some-member_at.is
+          ∙ members_more next known.args.depth known.more.seen _ found.0 found.1.now after comma
+              known.push.ensures.value))
+
+-- ---- Items
+
+pub items_at-more-init {𝓁} : needs.items_at-more-init-goal {𝓁}
+items_at-more-init known = (omega, λ fuel enough.
+    (fuel, [], enough, grind_qf, items_start fuel known.args.depth known.args.s.now enough grind_qf))
+
+pub items_at-returns-else-value_at-clause-reads {𝓁} :
+    needs.items_at-returns-else-value_at-clause-reads-goal {𝓁}
+items_at-returns-else-value_at-clause-reads known fuel enough =
+    let (left, items, room, texts, same) = known.more.invariant.1 fuel enough in
+    let (next, _, turn) = items_turn left _ items _ _ known.value_at-item.ensures.reads room in
+    ap array_of (same ∙ turn ∙ ap (items_then next known.args.depth items) known.in-None-value_at.is)
+
+pub items_at-returns-else-comma_or_close-clause-reads {𝓁} :
+    needs.items_at-returns-else-comma_or_close-clause-reads-goal {𝓁}
+items_at-returns-else-comma_or_close-clause-reads known fuel enough =
+    let found = known.in-Some-value_at.field-0 in
+    let (left, items, room, texts, same) = known.more.invariant.1 fuel enough in
+    let (next, _, turn) = items_turn left _ items _ _ known.value_at-item.ensures.reads room in
+    let comma : comma_or_close 93 found.1.now ≡ None =
+          grind_qf only (known.comma_or_close-more.ensures.reads, known.in-None-comma_or_close.is) in
+    ap array_of (same ∙ turn ∙ ap (items_then next known.args.depth items) known.in-Some-value_at.is
+      ∙ items_bad next known.args.depth items found.0 found.1.now comma)
+
+pub items_at-returns-then-not-more-clause-reads {𝓁} :
+    needs.items_at-returns-then-not-more-clause-reads-goal {𝓁}
+items_at-returns-then-not-more-clause-reads known fuel enough =
+    let found = known.in-Some-value_at.field-0 in
+    let after = known.in-Some-comma_or_close.field-0.1.now in
+    let (left, items, room, texts, same) = known.more.invariant.1 fuel enough in
+    let (next, _, turn) = items_turn left _ items _ _ known.value_at-item.ensures.reads room in
+    let comma : comma_or_close 93 found.1.now ≡ Some (false, after) =
+          grind_qf only (known.comma_or_close-more.ensures.reads, known.in-Some-comma_or_close.is,
+            known.if-not-more.is) in
+    ap array_of (same ∙ turn ∙ ap (items_then next known.args.depth items) known.in-Some-value_at.is
+      ∙ items_last next known.args.depth items found.0 found.1.now after comma)
+      ∙ ap (λ view. Some (view, after))
+          (known.array_view.ensures.value (items ++ [ found.0 ])
+            (known.add_item-texts.ensures.value items texts))
+
+pub items_at-more-preserved {𝓁} : needs.items_at-more-preserved-goal {𝓁}
+items_at-more-preserved known =
+    let found = known.in-Some-value_at.field-0 in
+    let after = known.in-Some-comma_or_close.field-0.1.now in
+    let less : length after < length known.more.rest.now = grind_qf in
+    let comma : comma_or_close 93 found.1.now ≡ Some (true, after) =
+          grind_qf only (known.comma_or_close-more.ensures.reads, known.in-Some-comma_or_close.is,
+            known.if-not-more.is) in
+    (omega (less, known.more.invariant.0), λ fuel enough.
+      let (left, items, room, texts, same) = known.more.invariant.1 fuel enough in
+      let (next, is, turn) = items_turn left _ items _ _ known.value_at-item.ensures.reads room in
+      (next, items ++ [ found.0 ], omega only (less, room, is),
+        known.add_item-texts.ensures.value items texts,
+        same ∙ turn ∙ ap (items_then next known.args.depth items) known.in-Some-value_at.is
+          ∙ items_more next known.args.depth items found.0 found.1.now after comma))
+
+pub add_item-returns {𝓁} : needs.add_item-returns-goal {𝓁}
+add_item-returns known items is =
+    strings_last items known.args.item ∙ elim known.after-match.branch [
+      | inl way ↦ grind_qf
+      | inr way ↦ grind_qf
+    ]
+
+-- ---- Values
+
+pub value_at-returns-then-c-eq123-clause-reads {𝓁} :
+    needs.value_at-returns-then-c-eq123-clause-reads-goal {𝓁}
+value_at-returns-then-c-eq123-clause-reads known fuel enough =
+    let (next, _, room, turn) =
+          value_turn fuel known.args.depth known.element-token.value known.args.s.now
+            known.middle-rest.result.now enough grind_qf grind_qf in
+    let gives = known.object_value.ensures.reads next omega in
+    grind_qf
+
+pub value_at-returns-then-c-eq91-clause-reads {𝓁} :
+    needs.value_at-returns-then-c-eq91-clause-reads-goal {𝓁}
+value_at-returns-then-c-eq91-clause-reads known fuel enough =
+    let (next, _, room, turn) =
+          value_turn fuel known.args.depth known.element-token.value known.args.s.now
+            known.middle-rest.result.now enough grind_qf grind_qf in
+    let gives = known.array_value.ensures.reads next room in
+    grind_qf
+
+pub value_at-returns-then-c-eq34-clause-reads {𝓁} :
+    needs.value_at-returns-then-c-eq34-clause-reads-goal {𝓁}
+value_at-returns-then-c-eq34-clause-reads known fuel enough =
+    let (next, _, room, turn) =
+          value_turn fuel known.args.depth known.element-token.value known.args.s.now
+            known.middle-rest.result.now enough grind_qf grind_qf in
+    let gives = known.string_value.ensures.reads in
+    grind_qf

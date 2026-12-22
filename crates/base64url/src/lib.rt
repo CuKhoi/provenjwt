@@ -1,0 +1,82 @@
+//! Strict, unpadded base64url (RFC 4648 section 5, RFC 7515 section 2).
+
+#![targets("x86_64-linux")]
+
+ghost { from Rattle.jwt_spec.specs.Base64url use b64_decode, sextet as sextet_of };
+
+/// The six bits that a character stands for.
+#[total]
+fn sextet(c: u8) -> Option<u8>
+    ensures { result ≡ sextet_of c }
+{
+    if c >= b'A' && c <= b'Z' {
+        Some(c - 65)
+    } else if c >= b'a' && c <= b'z' {
+        Some(c - 71)
+    } else if c >= b'0' && c <= b'9' {
+        Some(c + 4)
+    } else if c == b'-' {
+        Some(62)
+    } else if c == b'_' {
+        Some(63)
+    } else {
+        None
+    }
+}
+
+/// The bytes that `text` stands for. `None` for padding, any byte outside the alphabet, an
+/// impossible length, or unused bits that aren't zero, so that no two texts decode to the same bytes.
+#[total]
+pub fn decode(text: &[u8]) -> Option<Vec<u8>>
+    ensures { result ≡ b64_decode text.now }
+{
+    let mut out = Vec::with_capacity(text.len() / 4 * 3 + 2);
+    let mut rest = text;
+    'quads: while let [a, b, c, d, more @ ..] = rest {
+        let a = sextet(*a)?;
+        let b = sextet(*b)?;
+        let c = sextet(*c)?;
+        let d = sextet(*d)?;
+        out.push(a * 4 + b / 16);
+        out.push(b % 16 * 16 + c / 4);
+        out.push(c % 4 * 64 + d);
+        rest = more;
+    }
+    match rest {
+        [] => Some(out),
+        [a, b] => {
+            let a = sextet(*a)?;
+            let b = sextet(*b)?;
+            if b % 16 != 0 {
+                return None;
+            }
+            out.push(a * 4 + b / 16);
+            Some(out)
+        }
+        [a, b, c] => {
+            let a = sextet(*a)?;
+            let b = sextet(*b)?;
+            let c = sextet(*c)?;
+            if c % 4 != 0 {
+                return None;
+            }
+            out.push(a * 4 + b / 16);
+            out.push(b % 16 * 16 + c / 4);
+            Some(out)
+        }
+        // One character is left, which is less than a byte.
+        _ => None,
+    }
+}
+
+#[test]
+fn accepts_only_canonical_text() {
+    assert!(decode(b"") == Some(Vec::new()));
+    assert!(decode(b"-_8") == Some(vec![251, 255]));
+    assert!(decode(b"Zm9vYg") == Some(vec![102, 111, 111, 98]));
+    // Unused bits, padding, the other alphabet, an impossible length.
+    assert!(decode(b"Zm9vYh").is_none());
+    assert!(decode(b"Zg==").is_none());
+    assert!(decode(b"+/8").is_none());
+    assert!(decode(b"Zm9vY").is_none());
+}

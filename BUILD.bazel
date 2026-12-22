@@ -7,6 +7,10 @@ load("@rattle//bazel:rules.bzl", "rattle_library")
 rattle_library(
     name = "provenjwt",
     deps = [
+        "//crates/base64url:jwt_base64url",
+        "//crates/bytes:jwt_bytes",
+        "//crates/json:jwt_json",
+        "//crates/policy:jwt_policy",
         "//crates/spec:jwt_spec",
         "//third_party/rattle-seeds/hmac",
         "@rattle//library/std",

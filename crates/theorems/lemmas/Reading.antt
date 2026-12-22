@@ -1,0 +1,212 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+-- How the claims are read from the payload, and what the server's tests on them say. Both ways.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, ltb, not, refl, true, ℕ,
+    ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?
+from std.List use append_assoc, map
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.jwt_spec.specs.Bytes use bind, contains
+from Rattle.jwt_spec.specs.Json use View, json_nat, json_other, json_string, json_strings, lookup
+from Rattle.jwt_spec.specs.Payload use
+    Claims, as_audience, as_text, as_time, aud_name, claims_of, exp_name, iss_name, nbf_name, optional
+from Rattle.jwt_spec.specs.Policy use Config, aud_ok, claims_ok, exp_ok, iss_ok, nbf_ok
+from Rattle.jwt_theorems.specs.Lemmas.Basics use
+    and_true, bind_go, bind_some, contains_complete, contains_sound, false_true, none_some, same_complete,
+    same_sound, some_inj, true_and
+from Rattle.jwt_theorems.specs.Lemmas.Keys use cond_some
+from Rattle.jwt_theorems.specs.Statements use AudienceRead, OneOf, TextRead, TimeRead
+
+-- ---- One claim
+
+abbrev TimeOf : Option View → Option ℕ → Type 0
+TimeOf found got =
+  ((found ≡ None) × (got ≡ None))
+    ⊎ ((n : ℕ) × (found ≡ Some (json_nat n)) × (n < 2 ^ 64) × (got ≡ Some n))
+
+abbrev TextOf : Option View → Option (List ℕ) → Type 0
+TextOf found got =
+  ((found ≡ None) × (got ≡ None))
+    ⊎ ((t : List ℕ) × (found ≡ Some (json_string t)) × (got ≡ Some t))
+
+abbrev AudienceOf : Option View → Option (List (List ℕ)) → Type 0
+AudienceOf found got =
+  ((found ≡ None) × (got ≡ None))
+    ⊎ ((t : List ℕ) × (found ≡ Some (json_string t)) × (got ≡ Some [ t ]))
+    ⊎ ((ts : List (List ℕ)) × (found ≡ Some (json_strings ts)) × (got ≡ Some ts))
+
+time_of : (found : Option View) (got : Option ℕ) → optional as_time found ≡ Some got → TimeOf found got
+time_of None got e = inl (refl, sym (some_inj e))
+time_of (Some v) got e = go v (bind_some (as_time v) _ got e)
+  where
+    go : (v : View) → (n : ℕ) × (as_time v ≡ Some n) × (Some (Some n) ≡ Some got) → TimeOf (Some v) got
+    go (json_nat m) r = elim (cond_some (ltb m (2 ^ 64)) (Some m) None r.0 r.1) [
+        | inl small ↦ inr (m, refl, grind_qf only (small.0), sym (some_inj r.2) ∙ sym small.1)
+        | inr big ↦ absurd (none_some big.1)
+      ]
+    go (json_string t) r = absurd (none_some r.1)
+    go (json_strings ts) r = absurd (none_some r.1)
+    go json_other r = absurd (none_some r.1)
+
+time_back : (found : Option View) (got : Option ℕ) → TimeOf found got → optional as_time found ≡ Some got
+time_back found got (inl r) =
+  subst (λ (o : Option View). optional as_time o ≡ Some got) (sym r.0) (ap (λ (g : Option ℕ). Some g) (sym r.1))
+time_back found got (inr r) =
+  subst (λ (o : Option View). optional as_time o ≡ Some got) (sym r.1)
+    (bind_go (as_time (json_nat r.0)) (λ x. Some (Some x)) got r.0 small (ap (λ (g : Option ℕ). Some g) (sym r.3)))
+  where
+    test : ltb r.0 (2 ^ 64) ≡ true
+    test = grind_qf only (r.2)
+    small : as_time (json_nat r.0) ≡ Some r.0
+    small = ap (λ (b : Bool). cond b (Some r.0) None) test
+
+text_of : (found : Option View) (got : Option (List ℕ)) → optional as_text found ≡ Some got → TextOf found got
+text_of None got e = inl (refl, sym (some_inj e))
+text_of (Some (json_string t)) got e = inr (t, refl, sym (some_inj e))
+text_of (Some (json_strings ts)) got e = absurd (none_some e)
+text_of (Some (json_nat n)) got e = absurd (none_some e)
+text_of (Some json_other) got e = absurd (none_some e)
+
+text_back : (found : Option View) (got : Option (List ℕ)) → TextOf found got → optional as_text found ≡ Some got
+text_back found got (inl r) =
+  subst (λ (o : Option View). optional as_text o ≡ Some got) (sym r.0)
+    (ap (λ (g : Option (List ℕ)). Some g) (sym r.1))
+text_back found got (inr r) =
+  subst (λ (o : Option View). optional as_text o ≡ Some got) (sym r.1)
+    (ap (λ (g : Option (List ℕ)). Some g) (sym r.2))
+
+audience_of : (found : Option View) (got : Option (List (List ℕ))) →
+  optional as_audience found ≡ Some got → AudienceOf found got
+audience_of None got e = inl (refl, sym (some_inj e))
+audience_of (Some (json_string t)) got e = inr (inl (t, refl, sym (some_inj e)))
+audience_of (Some (json_strings ts)) got e = inr (inr (ts, refl, sym (some_inj e)))
+audience_of (Some (json_nat n)) got e = absurd (none_some e)
+audience_of (Some json_other) got e = absurd (none_some e)
+
+audience_back : (found : Option View) (got : Option (List (List ℕ))) →
+  AudienceOf found got → optional as_audience found ≡ Some got
+audience_back found got (inl r) =
+  subst (λ (o : Option View). optional as_audience o ≡ Some got) (sym r.0)
+    (ap (λ (g : Option (List (List ℕ))). Some g) (sym r.1))
+audience_back found got (inr (inl r)) =
+  subst (λ (o : Option View). optional as_audience o ≡ Some got) (sym r.1)
+    (ap (λ (g : Option (List (List ℕ))). Some g) (sym r.2))
+audience_back found got (inr (inr r)) =
+  subst (λ (o : Option View). optional as_audience o ≡ Some got) (sym r.1)
+    (ap (λ (g : Option (List (List ℕ))). Some g) (sym r.2))
+
+-- ---- All four
+
+abbrev pub ReadFrom : List ℕ → List (List ℕ × View) → Claims → Type 0
+ReadFrom text members c =
+  (text ≡ c.payload)
+    × TimeRead exp_name members c.exp × TimeRead nbf_name members c.nbf
+    × TextRead iss_name members c.iss × AudienceRead aud_name members c.aud
+
+pub claims_read : (text : List ℕ) (members : List (List ℕ × View)) (c : Claims) →
+  claims_of text members ≡ Some c → ReadFrom text members c
+claims_read text members c e =
+  let exp = bind_some (optional as_time (lookup exp_name members)) _ c e in
+  let nbf = bind_some (optional as_time (lookup nbf_name members)) _ c exp.2 in
+  let iss = bind_some (optional as_text (lookup iss_name members)) _ c nbf.2 in
+  let aud = bind_some (optional as_audience (lookup aud_name members)) _ c iss.2 in
+  let same_claims = some_inj aud.2 in
+  subst (ReadFrom text members) same_claims
+    (refl, time_of _ exp.0 exp.1, time_of _ nbf.0 nbf.1, text_of _ iss.0 iss.1, audience_of _ aud.0 aud.1)
+
+pub claims_back : (members : List (List ℕ × View)) (c : Claims) →
+  ReadFrom c.payload members c → claims_of c.payload members ≡ Some c
+claims_back members c (same_text, exp, nbf, iss, aud) =
+  bind_go (optional as_time (lookup exp_name members)) _ c c.exp (time_back _ c.exp exp)
+    (bind_go (optional as_time (lookup nbf_name members)) _ c c.nbf (time_back _ c.nbf nbf)
+      (bind_go (optional as_text (lookup iss_name members)) _ c c.iss (text_back _ c.iss iss)
+        (bind_go (optional as_audience (lookup aud_name members)) _ c c.aud (audience_back _ c.aud aud) refl)))
+
+-- ---- The server's tests
+
+exp_holds : (now leeway : ℕ) (got : Option ℕ) → exp_ok now leeway got ≡ true →
+  (e : ℕ) → got ≡ Some e → now < e + leeway
+exp_holds now leeway None ok e same = absurd (none_some same)
+exp_holds now leeway (Some x) ok e same = grind_qf only (ok, some_inj same)
+
+exp_back : (now leeway : ℕ) (got : Option ℕ) → ((e : ℕ) → got ≡ Some e → now < e + leeway) →
+  exp_ok now leeway got ≡ true
+exp_back now leeway None holds = refl
+exp_back now leeway (Some x) holds = grind_qf only (holds x refl)
+
+nbf_holds : (now leeway : ℕ) (got : Option ℕ) → nbf_ok now leeway got ≡ true →
+  (n : ℕ) → got ≡ Some n → n ≤ now + leeway
+nbf_holds now leeway None ok n same = absurd (none_some same)
+nbf_holds now leeway (Some x) ok n same = grind_qf only (ok, some_inj same)
+
+nbf_back : (now leeway : ℕ) (got : Option ℕ) → ((n : ℕ) → got ≡ Some n → n ≤ now + leeway) →
+  nbf_ok now leeway got ≡ true
+nbf_back now leeway None holds = refl
+nbf_back now leeway (Some x) holds = grind_qf only (holds x refl)
+
+iss_holds : (expected got : Option (List ℕ)) → iss_ok expected got ≡ true →
+  (want : List ℕ) → expected ≡ Some want → got ≡ Some want
+iss_holds None got ok want e = absurd (none_some e)
+iss_holds (Some w) None ok want e = absurd (false_true ok)
+iss_holds (Some w) (Some g) ok want e = ap (λ (x : List ℕ). Some x) (sym (same_sound w g ok) ∙ some_inj e)
+
+iss_back : (expected got : Option (List ℕ)) →
+  ((want : List ℕ) → expected ≡ Some want → got ≡ Some want) → iss_ok expected got ≡ true
+iss_back None got holds = refl
+iss_back (Some w) None holds = absurd (none_some (holds w refl))
+iss_back (Some w) (Some g) holds = same_complete w g (sym (some_inj (holds w refl)))
+
+abbrev AudienceHolds : Option (List ℕ) → Option (List (List ℕ)) → Type 0
+AudienceHolds expected aud =
+  ((want : List ℕ) → expected ≡ Some want → (got : List (List ℕ)) × (aud ≡ Some got) × OneOf want got)
+    × (expected ≡ None → aud ≡ None)
+
+aud_holds : (expected : Option (List ℕ)) (aud : Option (List (List ℕ))) →
+  aud_ok expected aud ≡ true → AudienceHolds expected aud
+aud_holds None None ok = (λ want e. absurd (none_some e), λ e. refl)
+aud_holds None (Some g) ok = absurd (false_true ok)
+aud_holds (Some w) None ok = absurd (false_true ok)
+aud_holds (Some w) (Some g) ok =
+  (λ want e. (g, refl, subst (λ (x : List ℕ). OneOf x g) (some_inj e) (contains_sound g w ok)),
+    λ e. absurd (none_some (sym e)))
+
+aud_back : (expected : Option (List ℕ)) (aud : Option (List (List ℕ))) →
+  AudienceHolds expected aud → aud_ok expected aud ≡ true
+aud_back None None holds = refl
+aud_back None (Some g) holds = absurd (none_some (sym (holds.1 refl)))
+aud_back (Some w) None holds = absurd (none_some (holds.0 w refl).1)
+aud_back (Some w) (Some g) holds =
+  let one = holds.0 w refl in
+  contains_complete g w (subst (λ (x : List (List ℕ)). OneOf w x) (sym (some_inj one.1)) one.2)
+
+abbrev pub ClaimsHold : Config → ℕ → Claims → Type 0
+ClaimsHold config now c =
+  ((e : ℕ) → c.exp ≡ Some e → now < e + config.leeway)
+    × ((n : ℕ) → c.nbf ≡ Some n → n ≤ now + config.leeway)
+    × ((want : List ℕ) → config.expected_iss ≡ Some want → c.iss ≡ Some want)
+    × ((want : List ℕ) → config.expected_aud ≡ Some want →
+        (got : List (List ℕ)) × (c.aud ≡ Some got) × OneOf want got)
+    × (config.expected_aud ≡ None → c.aud ≡ None)
+
+pub claims_hold : (config : Config) (now : ℕ) (c : Claims) →
+  claims_ok config now c ≡ true → ClaimsHold config now c
+claims_hold config now c ok =
+  let three = and_true _ (aud_ok config.expected_aud c.aud) ok in
+  let two = and_true _ (iss_ok config.expected_iss c.iss) three.0 in
+  let one = and_true (exp_ok now config.leeway c.exp) (nbf_ok now config.leeway c.nbf) two.0 in
+  let aud = aud_holds config.expected_aud c.aud three.1 in
+  (exp_holds now config.leeway c.exp one.0, nbf_holds now config.leeway c.nbf one.1,
+    iss_holds config.expected_iss c.iss two.1, aud.0, aud.1)
+
+pub claims_ok_back : (config : Config) (now : ℕ) (c : Claims) →
+  ClaimsHold config now c → claims_ok config now c ≡ true
+claims_ok_back config now c (exp, nbf, iss, aud, no_aud) =
+  true_and _ (aud_ok config.expected_aud c.aud)
+    (true_and _ (iss_ok config.expected_iss c.iss)
+      (true_and (exp_ok now config.leeway c.exp) (nbf_ok now config.leeway c.nbf)
+        (exp_back now config.leeway c.exp exp) (nbf_back now config.leeway c.nbf nbf))
+      (iss_back config.expected_iss c.iss iss))
+    (aud_back config.expected_aud c.aud (aud, no_aud))

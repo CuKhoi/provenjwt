@@ -1,0 +1,81 @@
+-- Cutting a token at its dots.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.jwt_spec.specs.Jws use onto_first, parts, three
+from native.List use drop_of_length-le, take-append-drop, take_left, take_of_length-le
+
+-- Put bytes in front of the first part.
+abbrev pub glue : List ℕ → List (List ℕ) → List (List ℕ)
+glue front [] = front ∷ []
+glue front (part ∷ others) = (front ++ part) ∷ others
+
+pub glue-nil : (s : List ℕ) → glue [] (parts s) ≡ parts s
+glue-nil [] = refl
+glue-nil (c ∷ rest) = first (eqb c 46) (parts rest)
+  where
+    first : (dot : Bool) (others : List (List ℕ))
+        → glue [] (cond dot ([] ∷ others) (onto_first c others)) ≡ cond dot ([] ∷ others) (onto_first c others)
+    first true _ = refl
+    first false [] = refl
+    first false (_ ∷ _) = refl
+
+glue-onto : (front : List ℕ) (c : ℕ) (others : List (List ℕ))
+    → glue front (onto_first c others) ≡ glue (front ++ [ c ]) others
+glue-onto front c [] = refl
+glue-onto front c (part ∷ others) = ap (λ it. it ∷ others) (sym (append_assoc front [ c ] part))
+
+-- A byte that is no dot moves from the rest to the front.
+pub glue-step : (front : List ℕ) (c : ℕ) (rest : List ℕ) → eqb c 46 ≡ false
+    → glue front (parts (c ∷ rest)) ≡ glue (front ++ [ c ]) (parts rest)
+glue-step front c rest other =
+    ap (λ dot. glue front (cond dot ([] ∷ parts rest) (onto_first c (parts rest)))) other
+    ∙ glue-onto front c (parts rest)
+
+pub glue-dot : (front : List ℕ) (c : ℕ) (rest : List ℕ) → eqb c 46 ≡ true
+    → glue front (parts (c ∷ rest)) ≡ front ∷ parts rest
+glue-dot front c rest dot =
+    ap (λ is. glue front (cond is ([] ∷ parts rest) (onto_first c (parts rest)))) dot
+    ∙ ap (λ it. it ∷ parts rest) (append-nil front)
+
+pub glue-end : (s : List ℕ) (i : ℕ) → length s ≤ i → glue (take i s) (parts (drop i s)) ≡ s ∷ []
+glue-end s i ends =
+    ap (λ it. glue (take i s) (parts it)) (drop_of_length-le s ends)
+    ∙ ap (λ it. it ∷ []) (append-nil (take i s) ∙ take_of_length-le s ends)
+
+pub joined-at : (s : List ℕ) (i : ℕ) (c : ℕ) → drop i s ≡ c ∷ drop (i + 1) s
+    → s ≡ take i s ++ [ c ] ++ drop (i + 1) s
+joined-at s i c at =
+    sym (take-append-drop i s) ∙ ap (λ it. take i s ++ it) at ∙ sym (append_assoc (take i s) [ c ] (drop (i + 1) s))
+
+-- Three parts and then at least one more are too many.
+pub too-many : (h p a s : List ℕ) → three (h ∷ p ∷ a ∷ parts s) ≡ None
+too-many h p a [] = refl
+too-many h p a (c ∷ rest) = go (eqb c 46) (parts rest)
+  where
+    go : (dot : Bool) (others : List (List ℕ))
+        → three (h ∷ p ∷ a ∷ cond dot ([] ∷ others) (onto_first c others)) ≡ None
+    go true _ = refl
+    go false [] = refl
+    go false (_ ∷ _) = refl
+
+pub input-is : (token h rest p s : List ℕ) → token ≡ h ++ [ 46 ] ++ rest → rest ≡ p ++ [ 46 ] ++ s
+    → take (length h + 1 + length p) token ≡ h ++ [ 46 ] ++ p
+input-is token h rest p s first second =
+    let front : List ℕ = h ++ [ 46 ] ++ p in
+    let whole : token ≡ front ++ ([ 46 ] ++ s) =
+      first ∙ ap (λ it. h ++ [ 46 ] ++ it) (second ∙ append_assoc p [ 46 ] s)
+      ∙ sym (append_assoc (h ++ [ 46 ]) p ([ 46 ] ++ s)) in
+    let long : length h + 1 + length p ≡ length front = grind (lengths) in
+    ap (λ it. take it token) long ∙ ap (take (length front)) whole ∙ take_left front ([ 46 ] ++ s)

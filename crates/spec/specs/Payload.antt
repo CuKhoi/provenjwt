@@ -1,4 +1,4 @@
--- TYPE-CHECKED: AnTT accepts this file (Rattle 3237c1496bb7, 2026-12-22). No contract or proof uses it yet.
+-- TYPE-CHECKED: AnTT accepts this file (Rattle 3237c1496bb7, 2026-12-22), and the code is proved against it.
 -- SPDX-License-Identifier: Apache-2.0
 
 -- The registered claims that the verifier reads (RFC 7519 §4.1), and what it returns.

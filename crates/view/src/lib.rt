@@ -1,0 +1,30 @@
+//! A JSON value as claims see it.
+
+#![targets("x86_64-linux")]
+
+use core::marker::Model;
+
+ghost { from Rattle.jwt_spec.specs.Json use decimal, json_nat, json_other, json_string, json_strings };
+ghost { use Rattle.jwt_spec.specs.Json as json };
+
+/// Contracts see it as the specification's `View`.
+#[derive(Drop)]
+#[total]
+pub enum View {
+    /// A string, decoded.
+    Str(Vec<u8>),
+    /// An array of strings, each decoded. Also the empty array.
+    Strs(Vec<Vec<u8>>),
+    /// The decimal digits of a natural number of any size, so nothing is rounded or refused here.
+    Nat(Vec<u8>),
+    /// Any other value. No claim needs to know which.
+    Other,
+}
+
+impl Model for View {
+    ghost Value = { json.View };
+    ghost Str = { λ text. json_string text };
+    ghost Strs = { λ texts. json_strings texts };
+    ghost Nat = { λ digits. json_nat (decimal 0 digits) };
+    ghost Other = { json_other };
+}

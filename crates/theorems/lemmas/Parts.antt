@@ -1,0 +1,153 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+-- `parts` cuts a token at its dots, and joining the parts with dots gives the token back.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, ltb, not, refl, true, ℕ,
+    ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.Decide use ℕ_discrete
+from native.List use get_elem?
+from std.List use append_assoc, map
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.jwt_spec.specs.Jws use Pieces, onto_first, parts, pieces, three
+from Rattle.jwt_theorems.specs.Lemmas.Basics use none_some, one_first, one_later, one_none, some_inj
+from Rattle.jwt_theorems.specs.Statements use NoDot, OneOf, PiecesOfToken
+
+no_dot_nil : NoDot []
+no_dot_nil = one_none
+
+no_dot_cons : (c : ℕ) (part : List ℕ) → c ≢ 46 → NoDot part → NoDot (c ∷ part)
+no_dot_cons c part other rest one = elim (one_first one) [ inl here ↦ other here | inr later ↦ rest later ]
+
+no_dot_tail : (c : ℕ) (part : List ℕ) → NoDot (c ∷ part) → NoDot part
+no_dot_tail c part none one = none (one_later one)
+
+no_dot_head : (c : ℕ) (part : List ℕ) → NoDot (c ∷ part) → c ≢ 46
+no_dot_head c part none e = none (zero, ap {B = Option ℕ} Some e)
+
+parts_other : (c : ℕ) (rest : List ℕ) → c ≢ 46 → parts (c ∷ rest) ≡ onto_first c (parts rest)
+parts_other c rest other = grind_qf only (other)
+
+parts_last : (part : List ℕ) → NoDot part → parts part ≡ [ part ]
+parts_last [] none = refl
+parts_last (c ∷ part) none =
+  parts_other c part (no_dot_head c part none)
+    ∙ ap (onto_first c) (parts_last part (no_dot_tail c part none))
+
+parts_dot : (part rest : List ℕ) → NoDot part → parts (part ++ 46 ∷ rest) ≡ part ∷ parts rest
+parts_dot [] rest none = refl
+parts_dot (c ∷ part) rest none =
+  parts_other c (part ++ 46 ∷ rest) (no_dot_head c part none)
+    ∙ ap (onto_first c) (parts_dot part rest (no_dot_tail c part none))
+
+-- What the first part and the others say of the token.
+abbrev Cut : List ℕ → List ℕ → List (List ℕ) → Type 0
+Cut token first others =
+  NoDot first
+    × (((others ≡ []) × (token ≡ first))
+      ⊎ ((rest : List ℕ) × (parts rest ≡ others) × (token ≡ first ++ 46 ∷ rest)))
+
+cons_head : {A : Type 0} {x y : A} {xs ys : List A} → x ∷ xs ≡ y ∷ ys → x ≡ y
+cons_head {A} {x} {y} {xs} {ys} e = cc
+
+cons_tail : {A : Type 0} {x y : A} {xs ys : List A} → x ∷ xs ≡ y ∷ ys → xs ≡ ys
+cons_tail {A} {x} {y} {xs} {ys} e = cc
+
+nil_cons : {A : Type 0} {x : A} {xs : List A} → [] ≡ x ∷ xs → ⊥
+nil_cons e = cc
+
+-- One byte in front of a token that is cut already.
+cut_step : (c : ℕ) (rest first : List ℕ) (others : List (List ℕ)) (found : List (List ℕ)) →
+  c ≢ 46 → ((f : List ℕ) (o : List (List ℕ)) → found ≡ f ∷ o → Cut rest f o) →
+  onto_first c found ≡ first ∷ others → found ≢ [] → Cut (c ∷ rest) first others
+cut_step c rest first others [] other ih e some = absurd (some refl)
+cut_step c rest first others (f ∷ o) other ih e some =
+  subst (λ (x : List ℕ). Cut (c ∷ rest) x others) (cons_head e)
+    (subst (λ (x : List (List ℕ)). Cut (c ∷ rest) (c ∷ f) x) (cons_tail e)
+      (no_dot_cons c f other (ih f o refl).0,
+        elim (ih f o refl).1 [
+          | inl last ↦ inl (last.0, ap (λ (x : List ℕ). c ∷ x) last.1)
+          | inr more ↦ inr (more.0, more.1, ap (λ (x : List ℕ). c ∷ x) more.2)
+        ]))
+
+first_not_nil : (c : ℕ) (found : List (List ℕ)) → onto_first c found ≢ []
+first_not_nil c [] e = nil_cons (sym e)
+first_not_nil c (f ∷ o) e = nil_cons (sym e)
+
+parts_not_nil : (token : List ℕ) → parts token ≢ []
+parts_not_nil [] e = nil_cons (sym e)
+parts_not_nil (c ∷ rest) e = elim (ℕ_discrete c 46) [
+    | yes dot ↦ nil_cons (sym (subst (λ (x : ℕ). parts (x ∷ rest) ≡ []) dot e))
+    | no other ↦ first_not_nil c (parts rest) (sym (parts_other c rest other) ∙ e)
+  ]
+
+cut_dot : (rest first : List ℕ) (others : List (List ℕ)) →
+  [] ∷ parts rest ≡ first ∷ others → Cut (46 ∷ rest) first others
+cut_dot rest first others e =
+  subst (λ (x : List ℕ). Cut (46 ∷ rest) x others) (cons_head e)
+    (no_dot_nil, inr (rest, cons_tail e, refl))
+
+cut : (token first : List ℕ) (others : List (List ℕ)) → parts token ≡ first ∷ others → Cut token first others
+cut [] first others e =
+  subst (λ (x : List ℕ). Cut [] x others) (cons_head e) (no_dot_nil, inl (sym (cons_tail e), refl))
+cut (c ∷ rest) first others e = elim (ℕ_discrete c 46) [
+    | yes dot ↦
+        subst (λ (x : ℕ). Cut (x ∷ rest) first others) (sym dot)
+          (cut_dot rest first others (subst (λ (x : ℕ). parts (x ∷ rest) ≡ first ∷ others) dot e))
+    | no other ↦
+        cut_step c rest first others (parts rest) other (cut rest)
+          (sym (parts_other c rest other) ∙ e) (parts_not_nil rest)
+  ]
+
+three_some : (found : List (List ℕ)) (t : Pieces) →
+  three found ≡ Some t → found ≡ t.header ∷ t.payload ∷ t.signature ∷ []
+three_some [] t e = absurd (none_some e)
+three_some (h ∷ []) t e = absurd (none_some e)
+three_some (h ∷ p ∷ []) t e = absurd (none_some e)
+three_some (h ∷ p ∷ s ∷ []) t e =
+  ap (λ (x : Pieces). x.header ∷ x.payload ∷ x.signature ∷ []) (some_inj e)
+three_some (h ∷ p ∷ s ∷ x ∷ more) t e = absurd (none_some e)
+
+abbrev Joined : List ℕ → Pieces → Type 0
+Joined token t =
+  (token ≡ t.header ++ [ 46 ] ++ t.payload ++ [ 46 ] ++ t.signature)
+    × NoDot t.header × NoDot t.payload × NoDot t.signature
+
+-- `++` groups to the left, and `cut` finds the parts from the right.
+grouped : (h p s : List ℕ) → h ++ [ 46 ] ++ p ++ [ 46 ] ++ s ≡ h ++ 46 ∷ (p ++ 46 ∷ s)
+grouped h p s = simp append_assoc
+
+-- The last of three parts, the middle one, and the first.
+join_last : (s : List ℕ) (token : List ℕ) → Cut token s [] → (token ≡ s) × NoDot s
+join_last s token (none, inl last) = (last.1, none)
+join_last s token (none, inr more) = absurd (parts_not_nil more.0 more.1)
+
+join_more : (p next : List ℕ) (others : List (List ℕ)) (token : List ℕ) → Cut token p (next ∷ others) →
+  NoDot p × ((rest : List ℕ) × Cut rest next others × (token ≡ p ++ 46 ∷ rest))
+join_more p next others token (none, inl last) = absurd (nil_cons (sym last.0))
+join_more p next others token (none, inr more) = (none, (more.0, cut more.0 next others more.1, more.2))
+
+joined : (token : List ℕ) (t : Pieces) → pieces token ≡ Some t → Joined token t
+joined token t e =
+  let one = join_more t.header t.payload [ t.signature ] token
+    (cut token t.header (t.payload ∷ t.signature ∷ []) (three_some (parts token) t e)) in
+  let two = join_more t.payload t.signature [] one.1.0 one.1.1 in
+  let last = join_last t.signature two.1.0 two.1.1 in
+  (one.1.2
+      ∙ ap (λ (x : List ℕ). t.header ++ 46 ∷ x)
+          (two.1.2 ∙ ap (λ (x : List ℕ). t.payload ++ 46 ∷ x) last.0)
+      ∙ sym (grouped t.header t.payload t.signature),
+    one.0, two.0, last.1)
+
+cut_back : (token : List ℕ) (t : Pieces) → Joined token t → pieces token ≡ Some t
+cut_back token t (whole, h, p, s) =
+  ap (λ (x : List ℕ). three (parts x)) (whole ∙ grouped t.header t.payload t.signature)
+    ∙ ap three
+        (parts_dot t.header (t.payload ++ 46 ∷ t.signature) h
+          ∙ ap (λ (x : List (List ℕ)). t.header ∷ x)
+              (parts_dot t.payload t.signature p
+                ∙ ap (λ (x : List (List ℕ)). t.payload ∷ x) (parts_last t.signature s)))
+
+pub pieces_of_token : PiecesOfToken
+pieces_of_token token t = (joined token t, cut_back token t)

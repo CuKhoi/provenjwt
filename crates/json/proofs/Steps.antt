@@ -1,0 +1,310 @@
+-- One step of the specification's `json_members`, `json_items` and `json_value`, as the code takes it.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, length, refl, true, ℕ, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌<◌,
+    ◌||◌, ◌∷◌, ◌≡◌, ◌≤◌
+from RattleOwnership.References use RefValue
+from std.Path use ap, sym, ◌∙◌
+from Rattle.jwt_json.specs use
+    Gives, array_from, array_of, literal_from, member, number_from, object_from, string_from
+from Rattle.jwt_spec.specs.Bytes use and_then, bind, is_digit
+from Rattle.jwt_spec.specs.Json use
+    View, after_byte, comma_or_close, has_key, is_space, json_items, json_members, json_nat, json_other, json_string,
+    json_strings, json_value, skip_ws, strings_of, text_at
+
+-- ---- Whitespace
+
+pub skip_twice : (s : List ℕ) → skip_ws (skip_ws s) ≡ skip_ws s
+skip_twice [] = refl
+skip_twice (c ∷ rest) = pick (is_space c) refl (skip_twice rest)
+  where
+    pick : (test : Bool) → is_space c ≡ test → skip_ws (skip_ws rest) ≡ skip_ws rest
+        → skip_ws (cond test (skip_ws rest) (c ∷ rest)) ≡ cond test (skip_ws rest) (c ∷ rest)
+    pick true _ again = again
+    pick false is _ = ap (λ it. cond it (skip_ws rest) (c ∷ rest)) is
+
+-- ---- Members
+
+-- Reading a member and going on with `K` is one chain of steps in the specification.
+with_value : {A : Type 0} (K : List ℕ × View → List ℕ → Option A) (key : List ℕ)
+    (found : Option (View × List ℕ))
+    → and_then (and_then found λ value s3. Some ((key, value), s3)) K
+      ≡ and_then found λ value s3. K (key, value) s3
+with_value _ _ None = refl
+with_value _ _ (Some _) = refl
+
+with_colon : {A : Type 0} (K : List ℕ × View → List ℕ → Option A) (V : List ℕ → Option (View × List ℕ))
+    (key : List ℕ) (twice : Bool) (found : Option (List ℕ))
+    → and_then (cond twice None (bind found λ s2. and_then (V s2) λ value s3. Some ((key, value), s3))) K
+      ≡ cond twice None (bind found λ s2. and_then (V s2) λ value s3. K (key, value) s3)
+with_colon _ _ _ true _ = refl
+with_colon _ _ _ false None = refl
+with_colon K V key false (Some s2) = with_value K key (V s2)
+
+with_key : {A : Type 0} (K : List ℕ × View → List ℕ → Option A) (V : List ℕ → Option (View × List ℕ))
+    (seen : List (List ℕ × View)) (found : Option (List ℕ × List ℕ))
+    → and_then
+        (and_then found λ key s1.
+          cond (has_key key seen) None
+            (bind (after_byte 58 s1) λ s2. and_then (V s2) λ value s3. Some ((key, value), s3)))
+        K
+      ≡ and_then found λ key s1.
+          cond (has_key key seen) None
+            (bind (after_byte 58 s1) λ s2. and_then (V s2) λ value s3. K (key, value) s3)
+with_key _ _ _ None = refl
+with_key K V seen (Some r) = with_colon K V r.0 (has_key r.0 seen) (after_byte 58 r.1)
+
+-- What the specification does after a member, and after an item.
+abbrev pub members_after : ℕ → ℕ → List (List ℕ × View)
+    → List ℕ × View → List ℕ → Option (List (List ℕ × View) × List ℕ)
+members_after fuel depth seen found after =
+  and_then (comma_or_close 125 after) λ more s4.
+  cond more (json_members fuel depth false (seen ++ [ found ]) s4) (Some (seen ++ [ found ], s4))
+
+abbrev pub items_after : ℕ → ℕ → List View → View → List ℕ → Option (List View × List ℕ)
+items_after fuel depth items item after =
+  and_then (comma_or_close 93 after) λ more s2.
+  cond more (json_items fuel depth false (items ++ [ item ]) s2) (Some (items ++ [ item ], s2))
+
+pub members_step : (fuel depth : ℕ) (seen : List (List ℕ × View)) (s : List ℕ)
+    → json_members (suc fuel) depth false seen s
+      ≡ and_then (member fuel depth seen s) λ found after.
+        and_then (comma_or_close 125 after) λ more s4.
+        cond more
+          (json_members fuel depth false (seen ++ [ found ]) s4)
+          (Some (seen ++ [ found ], s4))
+members_step fuel depth seen s = go (skip_ws s)
+  where
+    go : (t : List ℕ)
+        → (elim t [
+            | [] ↦ None
+            | c ∷ rest ↦
+                cond (false && eqb c 125) (Some (seen, rest))
+                (cond (eqb c 34)
+                  (and_then (text_at rest) λ key s1.
+                    cond (has_key key seen) None
+                      (bind (after_byte 58 s1) λ s2.
+                        and_then (json_value fuel depth s2) λ value s3. (members_after fuel depth seen) (key, value) s3))
+                  None)
+          ])
+          ≡ and_then
+              (bind (elim t [ [] ↦ None | c ∷ rest ↦ cond (eqb c 34) (Some rest) None ]) λ rest.
+                and_then (text_at rest) λ key s1.
+                cond (has_key key seen) None
+                  (bind (after_byte 58 s1) λ s2.
+                    and_then (json_value fuel depth s2) λ value s3. Some ((key, value), s3)))
+              (members_after fuel depth seen)
+    go [] = refl
+    go (c ∷ rest) = pick (eqb c 34)
+      where
+        pick : (test : Bool)
+            → (cond test
+                (and_then (text_at rest) λ key s1.
+                  cond (has_key key seen) None
+                    (bind (after_byte 58 s1) λ s2.
+                      and_then (json_value fuel depth s2) λ value s3. (members_after fuel depth seen) (key, value) s3))
+                None)
+              ≡ and_then
+                  (bind (cond test (Some rest) None) λ rest.
+                    and_then (text_at rest) λ key s1.
+                    cond (has_key key seen) None
+                      (bind (after_byte 58 s1) λ s2.
+                        and_then (json_value fuel depth s2) λ value s3. Some ((key, value), s3)))
+                  (members_after fuel depth seen)
+        pick true = sym (with_key (members_after fuel depth seen) (json_value fuel depth) seen (text_at rest))
+        pick false = refl
+
+-- `first` only matters if the closing byte comes at once.
+pub members_first : (fuel depth : ℕ) (s : List ℕ)
+    → json_members (suc fuel) depth true [] s
+      ≡ elim (after_byte 125 s) [
+          | None ↦ json_members (suc fuel) depth false [] s
+          | Some rest ↦ Some ([], rest)
+        ]
+members_first fuel depth s = grind_qf
+
+-- ---- Items
+
+pub value_skips : (fuel depth : ℕ) (s : List ℕ) → json_value fuel depth (skip_ws s) ≡ json_value fuel depth s
+value_skips zero _ _ = refl
+value_skips (suc fuel) depth s = rw (skip_twice s) refl
+
+value_empty : (fuel depth : ℕ) (s : List ℕ) → skip_ws s ≡ [] → json_value fuel depth s ≡ None
+value_empty zero _ _ _ = refl
+value_empty (suc fuel) depth s is = rw is refl
+
+pub items_step : (fuel depth : ℕ) (items : List View) (s : List ℕ)
+    → json_items (suc fuel) depth false items s
+      ≡ and_then (json_value fuel depth s) λ item after.
+        and_then (comma_or_close 93 after) λ more s2.
+        cond more
+          (json_items fuel depth false (items ++ [ item ]) s2)
+          (Some (items ++ [ item ], s2))
+items_step fuel depth items s = go (skip_ws s) refl
+  where
+    go : (t : List ℕ) → skip_ws s ≡ t
+        → (elim t [
+            | [] ↦ None
+            | c ∷ rest ↦
+                cond (false && eqb c 93) (Some (items, rest)) (and_then (json_value fuel depth (c ∷ rest)) (items_after fuel depth items))
+          ])
+          ≡ and_then (json_value fuel depth s) (items_after fuel depth items)
+    go [] is = sym (ap (λ found. and_then found (items_after fuel depth items)) (value_empty fuel depth s is))
+    go (c ∷ rest) is =
+        ap (λ found. and_then found (items_after fuel depth items))
+          (sym (ap (json_value fuel depth) is) ∙ value_skips fuel depth s)
+
+pub items_first : (fuel depth : ℕ) (s : List ℕ)
+    → json_items (suc fuel) depth true [] s
+      ≡ elim (after_byte 93 s) [
+          | None ↦ json_items (suc fuel) depth false [] s
+          | Some rest ↦ Some ([], rest)
+        ]
+items_first fuel depth s = grind_qf
+
+-- ---- Values
+
+pub value_step : (fuel depth c : ℕ) (s rest : List ℕ) → skip_ws s ≡ c ∷ rest
+    → json_value (suc fuel) depth s
+      ≡ cond (eqb c 123) (object_from fuel depth rest)
+        (cond (eqb c 91) (array_from fuel depth rest)
+        (cond (eqb c 34) (string_from rest)
+        (cond (eqb c 45 || is_digit c) (number_from (c ∷ rest)) (literal_from (c ∷ rest)))))
+value_step fuel depth c s rest is = rw is refl
+
+-- ---- An array of strings
+
+abbrev pub text_of : View → Option (List ℕ)
+text_of (json_string t) = Some t
+text_of _ = None
+
+abbrev pub more_texts : Option (List (List ℕ)) → Option (List ℕ) → Option (List (List ℕ))
+more_texts texts last = bind texts λ all. bind last λ text. Some (all ++ [ text ])
+
+in_front : (t : List ℕ) (texts : Option (List (List ℕ))) (last : Option (List ℕ))
+    → bind (more_texts texts last) (λ all. Some (t ∷ all))
+      ≡ more_texts (bind texts λ all. Some (t ∷ all)) last
+in_front _ None _ = refl
+in_front _ (Some _) None = refl
+in_front _ (Some _) (Some _) = refl
+
+pub strings_last : (items : List View) (item : View)
+    → strings_of (items ++ [ item ]) ≡ more_texts (strings_of items) (text_of item)
+strings_last [] (json_string _) = refl
+strings_last [] (json_strings _) = refl
+strings_last [] (json_nat _) = refl
+strings_last [] json_other = refl
+strings_last (json_string t ∷ rest) item =
+    ap (λ found. bind found λ all. Some (t ∷ all)) (strings_last rest item)
+    ∙ in_front t (strings_of rest) (text_of item)
+strings_last (json_strings _ ∷ _) _ = refl
+strings_last (json_nat _ ∷ _) _ = refl
+strings_last (json_other ∷ _) _ = refl
+
+-- ---- The same steps, with what the code's functions gave
+
+abbrev pub members_then : ℕ → ℕ → List (List ℕ × View)
+    → Option ((List ℕ × View) × RefValue (List ℕ)) → Option (List (List ℕ × View) × List ℕ)
+members_then _ _ _ None = None
+members_then fuel depth seen (Some r) = members_after fuel depth seen r.0 r.1.now
+
+abbrev pub items_then : ℕ → ℕ → List View
+    → Option (View × RefValue (List ℕ)) → Option (List View × List ℕ)
+items_then _ _ _ None = None
+items_then fuel depth items (Some r) = items_after fuel depth items r.0 r.1.now
+
+-- Enough fuel is never zero.
+pub members_turn : (left depth : ℕ) (seen : List (List ℕ × View)) (s : List ℕ)
+    (found : Option ((List ℕ × View) × RefValue (List ℕ)))
+    → ((fuel : ℕ) → 2 * length s ≤ fuel → Gives (member fuel depth seen s) found)
+    → 2 * length s < left
+    → (fuel : ℕ) × (left ≡ suc fuel)
+      × (json_members left depth false seen s
+        ≡ members_then fuel depth seen found)
+members_turn zero _ _ _ _ _ room = absurd omega
+members_turn (suc fuel) depth seen s None gives room =
+    (fuel, refl, members_step fuel depth seen s
+      ∙ ap (λ it. and_then it (members_after fuel depth seen)) (gives fuel omega))
+members_turn (suc fuel) depth seen s (Some r) gives room =
+    (fuel, refl, members_step fuel depth seen s
+      ∙ ap (λ it. and_then it (members_after fuel depth seen)) (gives fuel omega))
+
+pub items_turn : (left depth : ℕ) (items : List View) (s : List ℕ)
+    (found : Option (View × RefValue (List ℕ)))
+    → ((fuel : ℕ) → 2 * length s < fuel → Gives (json_value fuel depth s) found)
+    → 2 * length s + 1 < left
+    → (fuel : ℕ) × (left ≡ suc fuel)
+      × (json_items left depth false items s
+        ≡ items_then fuel depth items found)
+items_turn zero _ _ _ _ _ room = absurd omega
+items_turn (suc fuel) depth items s None gives room =
+    (fuel, refl, items_step fuel depth items s
+      ∙ ap (λ it. and_then it (items_after fuel depth items)) (gives fuel omega))
+items_turn (suc fuel) depth items s (Some r) gives room =
+    (fuel, refl, items_step fuel depth items s
+      ∙ ap (λ it. and_then it (items_after fuel depth items)) (gives fuel omega))
+
+pub value_turn : (left depth c : ℕ) (s rest : List ℕ) → 2 * length s < left → skip_ws s ≡ c ∷ rest
+    → length (skip_ws s) ≤ length s
+    → (fuel : ℕ) × (left ≡ suc fuel) × (2 * length rest + 1 < fuel)
+      × (json_value left depth s
+        ≡ cond (eqb c 123) (object_from fuel depth rest)
+          (cond (eqb c 91) (array_from fuel depth rest)
+          (cond (eqb c 34) (string_from rest)
+          (cond (eqb c 45 || is_digit c) (number_from (c ∷ rest)) (literal_from (c ∷ rest))))))
+value_turn zero _ _ _ _ room _ _ = absurd omega
+value_turn (suc fuel) depth c s rest room is less =
+    let shorter : length (skip_ws s) ≡ suc (length rest) = ap length is in
+    (fuel, refl, omega, value_step fuel depth c s rest is)
+
+pub members_start : (fuel depth : ℕ) (s : List ℕ) → 2 * length s < fuel → after_byte 125 s ≡ None
+    → json_members fuel depth true [] s ≡ json_members fuel depth false [] s
+members_start zero _ _ room _ = absurd omega
+members_start (suc fuel) depth s _ none =
+    members_first fuel depth s ∙ ap (λ closed. elim closed [
+      | None ↦ json_members (suc fuel) depth false [] s
+      | Some rest ↦ Some ([], rest)
+    ]) none
+
+pub items_start : (fuel depth : ℕ) (s : List ℕ) → 2 * length s + 1 < fuel → after_byte 93 s ≡ None
+    → json_items fuel depth true [] s ≡ json_items fuel depth false [] s
+items_start zero _ _ room _ = absurd omega
+items_start (suc fuel) depth s _ none =
+    items_first fuel depth s ∙ ap (λ closed. elim closed [
+      | None ↦ json_items (suc fuel) depth false [] s
+      | Some rest ↦ Some ([], rest)
+    ]) none
+
+-- After a member or an item: a wrong byte, the closing one, or ','.
+
+pub members_bad : (fuel depth : ℕ) (seen : List (List ℕ × View)) (found : List ℕ × View) (s : List ℕ)
+    → comma_or_close 125 s ≡ None → members_after fuel depth seen found s ≡ None
+members_bad _ _ _ _ _ is = rw is refl
+
+pub members_last : (fuel depth : ℕ) (seen new : List (List ℕ × View)) (found : List ℕ × View)
+    (s next : List ℕ)
+    → comma_or_close 125 s ≡ Some (false, next) → new ≡ seen ++ [ found ]
+    → members_after fuel depth seen found s ≡ Some (new, next)
+members_last _ _ _ _ _ _ next is new = rw is (ap (λ all. Some (all, next)) (sym new))
+
+pub members_more : (fuel depth : ℕ) (seen new : List (List ℕ × View)) (found : List ℕ × View)
+    (s next : List ℕ)
+    → comma_or_close 125 s ≡ Some (true, next) → new ≡ seen ++ [ found ]
+    → members_after fuel depth seen found s ≡ json_members fuel depth false new next
+members_more fuel depth _ _ _ _ next is new =
+    rw is (ap (λ all. json_members fuel depth false all next) (sym new))
+
+pub items_bad : (fuel depth : ℕ) (items : List View) (item : View) (s : List ℕ)
+    → comma_or_close 93 s ≡ None → items_after fuel depth items item s ≡ None
+items_bad _ _ _ _ _ is = rw is refl
+
+pub items_last : (fuel depth : ℕ) (items : List View) (item : View) (s next : List ℕ)
+    → comma_or_close 93 s ≡ Some (false, next)
+    → items_after fuel depth items item s ≡ Some (items ++ [ item ], next)
+items_last _ _ _ _ _ _ is = rw is refl
+
+pub items_more : (fuel depth : ℕ) (items : List View) (item : View) (s next : List ℕ)
+    → comma_or_close 93 s ≡ Some (true, next)
+    → items_after fuel depth items item s ≡ json_items fuel depth false (items ++ [ item ]) next
+items_more _ _ _ _ _ _ is = rw is refl

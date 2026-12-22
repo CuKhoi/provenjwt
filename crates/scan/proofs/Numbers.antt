@@ -1,0 +1,175 @@
+-- The spec's number scanners split their input: the text, then the rest.
+
+from Prim.Native.Nat use suc
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, drop, eqb, false, length, refl, take, true, ℕ,
+    ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≤◌
+from native.List use drop_left, length-append, take_left
+from std.List use append_assoc
+from std.Path use ap, sym, ◌∙◌
+from Rattle.jwt_spec.specs.Bytes use and_then, is_digit, is_empty, prepend
+from Rattle.jwt_spec.specs.Json use
+    digits, exponent, exponent_digits, fraction, int_part, number_text, some_digits, unsigned_number
+
+-- What a scanner found, if anything, is all of `s`.
+abbrev Splits : List ℕ → Option (List ℕ × List ℕ) → Type 0
+Splits s found = (r : List ℕ × List ℕ) → found ≡ Some r → r.0 ++ r.1 ≡ s
+
+digits_split : (s : List ℕ) → (digits s).0 ++ (digits s).1 ≡ s
+digits_split [] = refl
+digits_split (c ∷ rest) = pick (is_digit c) (digits rest) (digits_split rest)
+  where
+    joined : List ℕ × List ℕ → List ℕ
+    joined r = r.0 ++ r.1
+
+    pick : (test : Bool) (r : List ℕ × List ℕ) → joined r ≡ rest
+        → joined (cond test (c ∷ r.0, r.1) ([], c ∷ rest)) ≡ c ∷ rest
+    pick true _ is = ap (c ∷◌) is
+    pick false _ _ = refl
+
+nothing : (s : List ℕ) → Splits s None
+nothing _ _ e = absurd (cc only e)
+
+found : (s t rest : List ℕ) → t ++ rest ≡ s → Splits s (Some (t, rest))
+found s t rest is r e =
+    let front : t ≡ r.0 = cc only e in
+    let back : rest ≡ r.1 = cc only e in
+    ap (◌++ r.1) (sym front) ∙ ap (t ++◌) (sym back) ∙ is
+
+one_more : (c : ℕ) (s : List ℕ) (it : Option (List ℕ × List ℕ)) → Splits s it → Splits (c ∷ s) (prepend [ c ] it)
+one_more c s None _ = nothing (c ∷ s)
+one_more c s (Some r) is = found (c ∷ s) (c ∷ r.0) r.1 (ap (c ∷◌) (is r refl))
+
+choose : (s : List ℕ) (test : Bool) (one other : Option (List ℕ × List ℕ))
+    → Splits s one → Splits s other → Splits s (cond test one other)
+choose _ true _ _ is _ = is
+choose _ false _ _ _ is = is
+
+some_digits_split : (s : List ℕ) → Splits s (some_digits s)
+some_digits_split s =
+    choose s (is_empty (digits s).0) None (Some (digits s)) (nothing s)
+      (found s (digits s).0 (digits s).1 (digits_split s))
+
+int_split : (s : List ℕ) → Splits s (int_part s)
+int_split [] = nothing []
+int_split (c ∷ rest) =
+    choose (c ∷ rest) (eqb c 48) _ _ (found (c ∷ rest) [ c ] rest refl)
+      (choose (c ∷ rest) (is_digit c) _ _
+        (one_more c rest (Some (digits rest)) (found rest (digits rest).0 (digits rest).1 (digits_split rest)))
+        (nothing (c ∷ rest)))
+
+fraction_split : (s : List ℕ) → Splits s (fraction s)
+fraction_split [] = found [] [] [] refl
+fraction_split (c ∷ rest) =
+    choose (c ∷ rest) (eqb c 46) _ _ (one_more c rest (some_digits rest) (some_digits_split rest))
+      (found (c ∷ rest) [] (c ∷ rest) refl)
+
+exponent_digits_split : (s : List ℕ) → Splits s (exponent_digits s)
+exponent_digits_split [] = nothing []
+exponent_digits_split (c ∷ rest) =
+    choose (c ∷ rest) (eqb c 43 || eqb c 45) _ _ (one_more c rest (some_digits rest) (some_digits_split rest))
+      (some_digits_split (c ∷ rest))
+
+exponent_split : (s : List ℕ) → Splits s (exponent s)
+exponent_split [] = found [] [] [] refl
+exponent_split (c ∷ rest) =
+    choose (c ∷ rest) (eqb c 101 || eqb c 69) _ _
+      (one_more c rest (exponent_digits rest) (exponent_digits_split rest))
+      (found (c ∷ rest) [] (c ∷ rest) refl)
+
+unsigned_split : (s : List ℕ) → Splits s (unsigned_number s)
+unsigned_split s = first (int_part s) (int_split s)
+  where
+    last : (i f s1 s2 : List ℕ) (it : Option (List ℕ × List ℕ)) → i ++ s1 ≡ s → f ++ s2 ≡ s1 → Splits s2 it
+        → Splits s (and_then it λ e s3. Some (i ++ f ++ e, s3))
+    last _ _ _ _ None _ _ _ = nothing s
+    last i f s1 s2 (Some r) p q is =
+        found s (i ++ f ++ r.0) r.1
+          (append_assoc (i ++ f) r.0 r.1 ∙ ap (i ++ f ++◌) (is r refl) ∙ append_assoc i f s2 ∙ ap (i ++◌) q ∙ p)
+
+    middle : (i s1 : List ℕ) (it : Option (List ℕ × List ℕ)) → i ++ s1 ≡ s → Splits s1 it
+        → Splits s (and_then it λ f s2. and_then (exponent s2) λ e s3. Some (i ++ f ++ e, s3))
+    middle _ _ None _ _ = nothing s
+    middle i s1 (Some r) p is = last i r.0 s1 r.1 (exponent r.1) p (is r refl) (exponent_split r.1)
+
+    first : (it : Option (List ℕ × List ℕ)) → Splits s it
+        → Splits s (and_then it λ i s1. and_then (fraction s1) λ f s2. and_then (exponent s2) λ e s3.
+            Some (i ++ f ++ e, s3))
+    first None _ = nothing s
+    first (Some r) is = middle r.0 r.1 (fraction r.1) (is r refl) (fraction_split r.1)
+
+number_split : (s : List ℕ) → Splits s (number_text s)
+number_split [] = nothing []
+number_split (c ∷ rest) =
+    choose (c ∷ rest) (eqb c 45) _ _ (one_more c rest (unsigned_number rest) (unsigned_split rest))
+      (unsigned_split (c ∷ rest))
+
+-- ---- A number has at least one byte
+
+abbrev Reads : Option (List ℕ × List ℕ) → Type 0
+Reads found = (r : List ℕ × List ℕ) → found ≡ Some r → 1 ≤ length r.0
+
+starts : (c : ℕ) (it : Option (List ℕ × List ℕ)) → Reads (prepend [ c ] it)
+starts _ None _ e = absurd (cc only e)
+starts c (Some it) r e =
+    let text : c ∷ it.0 ≡ r.0 = cc only e in
+    let same_length : suc (length it.0) ≡ length r.0 = ap length text in
+    omega only same_length
+
+either : (test : Bool) (one other : Option (List ℕ × List ℕ)) → Reads one → Reads other → Reads (cond test one other)
+either true _ _ is _ = is
+either false _ _ _ is = is
+
+int_reads : (s : List ℕ) → Reads (int_part s)
+int_reads [] _ e = absurd (cc only e)
+int_reads (c ∷ rest) r e =
+    either (eqb c 48) _ _ (starts c (Some ([], rest)))
+      (either (is_digit c) _ _ (starts c (Some (digits rest))) (λ _ e. absurd (cc only e))) r e
+
+unsigned_reads : (s : List ℕ) → Reads (unsigned_number s)
+unsigned_reads s = first (int_part s) (int_reads s)
+  where
+    last : (i f : List ℕ) (it : Option (List ℕ × List ℕ)) → 1 ≤ length i
+        → Reads (and_then it λ e s3. Some (i ++ f ++ e, s3))
+    last _ _ None _ _ e = absurd (cc only e)
+    last i f (Some it) some_i r e =
+        let text : i ++ f ++ it.0 ≡ r.0 = cc only e in
+        let whole : length (i ++ f) + length it.0 ≡ length r.0 =
+              sym (length-append (i ++ f) it.0) ∙ ap length text in
+        let front : length (i ++ f) ≡ length i + length f = length-append i f in
+        omega only (whole, front, some_i)
+
+    middle : (i : List ℕ) (it : Option (List ℕ × List ℕ)) → 1 ≤ length i
+        → Reads (and_then it λ f s2. and_then (exponent s2) λ e s3. Some (i ++ f ++ e, s3))
+    middle _ None _ _ e = absurd (cc only e)
+    middle i (Some it) some_i r e = last i it.0 (exponent it.1) some_i r e
+
+    first : (it : Option (List ℕ × List ℕ)) → Reads it
+        → Reads (and_then it λ i s1. and_then (fraction s1) λ f s2. and_then (exponent s2) λ e s3.
+            Some (i ++ f ++ e, s3))
+    first None _ _ e = absurd (cc only e)
+    first (Some it) is r e = middle it.0 (fraction it.1) (is it refl) r e
+
+number_reads : (s : List ℕ) → Reads (number_text s)
+number_reads [] _ e = absurd (cc only e)
+number_reads (c ∷ rest) r e =
+    either (eqb c 45) _ _ (starts c (unsigned_number rest)) (unsigned_reads (c ∷ rest)) r e
+
+-- ---- What `number_text` in src/number.rt relies on
+
+pub number_shorter : (s t rest : List ℕ) → number_text s ≡ Some (t, rest) → length rest < length s
+number_shorter s t rest e =
+    let some_t : 1 ≤ length t = number_reads s (t, rest) e in
+    let whole : length t + length rest ≡ length s =
+          sym (length-append t rest) ∙ ap length (number_split s (t, rest) e) in
+    omega only (some_t, whole)
+
+-- Cutting the input where the rest starts gives the text and the rest.
+pub number_cut : (s t rest : List ℕ) (n : ℕ) → n + length rest ≡ length s → number_text s ≡ Some (t, rest)
+    → (take n s ≡ t) × (drop n s ≡ rest)
+number_cut s t rest n size e =
+    let split : t ++ rest ≡ s = number_split s (t, rest) e in
+    let whole : length t + length rest ≡ length s = sym (length-append t rest) ∙ ap length split in
+    let same_n : n ≡ length t = omega only (size, whole) in
+    ( ap (λ k. take k s) same_n ∙ ap (take (length t)) (sym split) ∙ take_left t rest
+    , ap (λ k. drop k s) same_n ∙ ap (drop (length t)) (sym split) ∙ drop_left t rest)

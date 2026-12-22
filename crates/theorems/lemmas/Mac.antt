@@ -1,0 +1,36 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+-- An HMAC-SHA256 has 32 bytes. So the spec's test of the signature's length adds nothing to its
+-- equality with the HMAC, and `IsValid` needs no rule for it.
+
+from Prim.Native.Nat use suc, zero, ℕ
+from Rattle.hmac.specs use hmac_sha256_spec
+from Rattle.sha256.specs use
+    sha256_compress_words_spec, sha256_finalize_rem, sha256_loop_fuel, sha256_spec, words8_be_bytes
+from native.Bool use ltb
+from native.List use drop, length, take
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Path use refl, ◌≡◌
+
+words_32 : (h a b c d : List ℕ) → length (words8_be_bytes (sha256_compress_words_spec h a b c d)) ≡ 32
+unfolding sha256_compress_words_spec
+words_32 h a b c d = refl
+
+either : (b : Bool) (x y : List ℕ) → length x ≡ 32 → length y ≡ 32 → length (cond b x y) ≡ 32
+either true x y p q = p
+either false x y p q = q
+
+finalize_32 : (h rem : List ℕ) (total : ℕ) → length (sha256_finalize_rem h rem total) ≡ 32
+unfolding sha256_finalize_rem
+finalize_32 h rem total = either _ _ _ (words_32 _ _ _ _ _) (words_32 _ _ _ _ _)
+
+loop_32 : (fuel : ℕ) (h rem : List ℕ) (total : ℕ) → length (sha256_loop_fuel fuel h rem total) ≡ 32
+unfolding sha256_loop_fuel
+loop_32 zero h rem total = finalize_32 h rem total
+loop_32 (suc fuel) h rem total =
+  either _ _ _ (finalize_32 h rem total) (loop_32 fuel _ (drop 64 rem) total)
+
+pub mac_32 : (key input : List ℕ) → length (hmac_sha256_spec key input) ≡ 32
+unfolding hmac_sha256_spec
+mac_32 key input = loop_32 _ _ _ _

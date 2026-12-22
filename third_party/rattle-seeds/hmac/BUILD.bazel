@@ -1,4 +1,4 @@
-# UNBUILT: not yet checked with bazel. The source here is vendored unchanged; see ../README.md.
+# The source here is vendored unchanged; see ../README.md.
 
 load("@rattle//bazel:rules.bzl", "rattle_library")
 

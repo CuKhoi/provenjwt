@@ -1,0 +1,7 @@
+-- This crate has no code, so no goals. The theorems are proved in lemmas/, and not here,
+-- because other crates can import only from specs/ and lemmas/.
+
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic

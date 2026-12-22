@@ -1,0 +1,156 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.core.specs.Lemmas.Unsafe.Elements use is_nil
+from Rattle.jwt_base64url.crate.invariants use onto
+from Rattle.jwt_base64url.crate.needs use decode-quads-preserved-goal, decode-returns-goal
+from Rattle.jwt_spec.specs.Base64url use b64_decode, groups, sextet, sextets
+from Rattle.jwt_spec.specs.Bytes use bind
+from native.List use drop_of_length-le
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+
+pub ruleset default_tactic = auto
+
+-- ---- The spec, a group of characters at a time
+
+-- The sextets are variables first, so that rewriting them opens every `bind`.
+quad_bind : (a b c d : Option ℕ) (more : Option (List ℕ)) {p q r s : ℕ} →
+  a ≡ Some p → b ≡ Some q → c ≡ Some r → d ≡ Some s →
+  bind (bind a λ a. bind (bind b λ b. bind (bind c λ c. bind (bind d λ d. bind more λ more.
+    Some (d ∷ more)) λ more. Some (c ∷ more)) λ more. Some (b ∷ more)) λ more. Some (a ∷ more)) groups ≡
+  onto [ p * 4 + q / 16, (q % 16) * 16 + r / 4, (r % 4) * 64 + s ] (bind more groups)
+quad_bind a b c d None is_a is_b is_c is_d = rw (is_a, is_b, is_c, is_d) refl
+quad_bind a b c d (Some more) is_a is_b is_c is_d = rw (is_a, is_b, is_c, is_d) refl
+
+pub quad : (a b c d : ℕ) (more : List ℕ) {p q r s : ℕ} →
+  sextet a ≡ Some p → sextet b ≡ Some q → sextet c ≡ Some r → sextet d ≡ Some s →
+  b64_decode (a ∷ b ∷ c ∷ d ∷ more) ≡
+  onto [ p * 4 + q / 16, (q % 16) * 16 + r / 4, (r % 4) * 64 + s ] (b64_decode more)
+quad a b c d more = quad_bind (sextet a) (sextet b) (sextet c) (sextet d) (sextets more)
+
+three_bind : (a b c : Option ℕ) {p q r : ℕ} → a ≡ Some p → b ≡ Some q → c ≡ Some r →
+  bind (bind a λ a. bind (bind b λ b. bind (bind c λ c. Some (c ∷ [])) λ more. Some (b ∷ more)) λ more.
+    Some (a ∷ more)) groups ≡
+  cond (eqb (r % 4) 0) (Some [ p * 4 + q / 16, (q % 16) * 16 + r / 4 ]) None
+three_bind a b c is_a is_b is_c = rw (is_a, is_b, is_c) refl
+
+two_bind : (a b : Option ℕ) {p q : ℕ} → a ≡ Some p → b ≡ Some q →
+  bind (bind a λ a. bind (bind b λ b. Some (b ∷ [])) λ more. Some (a ∷ more)) groups ≡
+  cond (eqb (q % 16) 0) (Some [ p * 4 + q / 16 ]) None
+two_bind a b is_a is_b = rw (is_a, is_b) refl
+
+one_bind : (a : Option ℕ) → bind (bind a λ a. Some (a ∷ [])) groups ≡ None
+one_bind None = refl
+one_bind (Some a) = refl
+
+-- A length that no byte string has
+pub one : (rest : List ℕ) → length rest < 4 → length rest ≢ 0 → length rest ≢ 2 → length rest ≢ 3 →
+  b64_decode rest ≡ None
+one [] short not0 not2 not3 = absurd (not0 refl)
+one (a ∷ []) short not0 not2 not3 = one_bind (sextet a)
+one (a ∷ b ∷ []) short not0 not2 not3 = absurd (not2 refl)
+one (a ∷ b ∷ c ∷ []) short not0 not2 not3 = absurd (not3 refl)
+one (a ∷ b ∷ c ∷ d ∷ rest) short not0 not2 not3 = absurd omega
+
+-- ---- Bytes that are out already
+
+onto_onto : (xs ys : List ℕ) (d : Option (List ℕ)) → onto xs (onto ys d) ≡ onto (xs ++ ys) d
+onto_onto xs ys None = refl
+onto_onto xs ys (Some more) = ap Some (sym (append_assoc xs ys more))
+
+pushed : {new old start : List ℕ} {x : ℕ} → new ≡ old ++ [ x ] → old ≡ start → new ≡ start ++ [ x ]
+pushed {x} last before = last ∙ ap (λ xs. xs ++ [ x ]) before
+
+pub quad_out : (out rest : List ℕ) (a b c d : ℕ) (more : List ℕ) {p q r s : ℕ} →
+  rest ≡ a ∷ b ∷ c ∷ d ∷ more →
+  sextet a ≡ Some p → sextet b ≡ Some q → sextet c ≡ Some r → sextet d ≡ Some s →
+  onto out (b64_decode rest) ≡
+  onto (((out ++ [ p * 4 + q / 16 ]) ++ [ (q % 16) * 16 + r / 4 ]) ++ [ (r % 4) * 64 + s ]) (b64_decode more)
+quad_out out rest a b c d more {p} {q} {r} {s} is is_a is_b is_c is_d =
+  ap (λ xs. onto out (b64_decode xs)) is ∙ ap (onto out) (quad a b c d more is_a is_b is_c is_d) ∙
+  onto_onto out _ (b64_decode more) ∙ ap (λ xs. onto xs (b64_decode more)) (sym joined)
+  where
+    joined : ((out ++ [ p * 4 + q / 16 ]) ++ [ (q % 16) * 16 + r / 4 ]) ++ [ (r % 4) * 64 + s ] ≡
+      out ++ [ p * 4 + q / 16, (q % 16) * 16 + r / 4, (r % 4) * 64 + s ]
+    joined = append_assoc (out ++ [ p * 4 + q / 16 ]) _ _ ∙ append_assoc out _ _
+
+pub three_out : (out rest : List ℕ) (a b c : ℕ) {p q r : ℕ} → rest ≡ a ∷ b ∷ c ∷ [] →
+  sextet a ≡ Some p → sextet b ≡ Some q → sextet c ≡ Some r → r % 4 ≡ 0 →
+  onto out (b64_decode rest) ≡ Some ((out ++ [ p * 4 + q / 16 ]) ++ [ (q % 16) * 16 + r / 4 ])
+three_out out rest a b c {p} {q} {r} is is_a is_b is_c unused =
+  ap (λ xs. onto out (b64_decode xs)) is ∙
+  ap (onto out) (three_bind (sextet a) (sextet b) (sextet c) is_a is_b is_c) ∙
+  ap (λ n. onto out (cond (eqb n 0) (Some [ p * 4 + q / 16, (q % 16) * 16 + r / 4 ]) None)) unused ∙
+  ap Some (sym (append_assoc out _ _))
+
+pub two_out : (out rest : List ℕ) (a b : ℕ) {p q : ℕ} → rest ≡ a ∷ b ∷ [] →
+  sextet a ≡ Some p → sextet b ≡ Some q → q % 16 ≡ 0 →
+  onto out (b64_decode rest) ≡ Some (out ++ [ p * 4 + q / 16 ])
+two_out out rest a b {p} {q} is is_a is_b unused =
+  ap (λ xs. onto out (b64_decode xs)) is ∙ ap (onto out) (two_bind (sextet a) (sextet b) is_a is_b) ∙
+  ap (λ n. onto out (cond (eqb n 0) (Some [ p * 4 + q / 16 ]) None)) unused
+
+-- ---- `decode`
+
+pub decode-quads-preserved {𝓁} : decode-quads-preserved-goal {𝓁}
+decode-quads-preserved known =
+  known.quads.invariant ∙
+  quad_out known.quads.out known.quads.rest.now known.element-rest.value known.element-rest-2.value
+    known.element-rest-3.value known.element-rest-4.value known.middle-more.result.now
+    (known.element-rest.starts ∙
+      ap (λ xs. known.element-rest.value ∷ xs) (known.element-rest-2.starts ∙
+      ap (λ xs. known.element-rest-2.value ∷ xs) (known.element-rest-3.starts ∙
+      ap (λ xs. known.element-rest-3.value ∷ xs) (known.element-rest-4.starts ∙
+      ap (λ xs. known.element-rest-4.value ∷ xs) known.middle-more.ensures.rest))))
+    (sym known.sextet-a.ensures.value ∙ known.in_ok-a.is)
+    (sym known.sextet-b.ensures.value ∙ known.in_ok-b.is)
+    (sym known.sextet-c.ensures.value ∙ known.in_ok-c.is)
+    (sym known.sextet-d.ensures.value ∙ known.in_ok-d.is) ∙
+  ap (λ out. onto out (b64_decode known.middle-more.result.now)) (sym (
+    pushed known.push-then-len-ge4-2.ensures.value
+      (pushed known.push-then-len-ge4.ensures.value known.push.ensures.value)))
+
+pub decode-returns {𝓁} : decode-returns-goal {𝓁}
+decode-returns known = elim known.after-if-len-eq0.branch [
+    inl way ↦ way.value-is ∙ sym (known.quads.invariant ∙
+      ap (λ xs. onto known.quads.out (b64_decode xs)) (is_nil _ way.if-len-eq0.is) ∙
+      ap Some (append-nil known.quads.out))
+  | inr (inl way) ↦ way.value-is ∙ ap Some way.push-then-len-eq2.ensures.value ∙
+      sym (known.quads.invariant ∙
+      two_out known.quads.out known.quads.rest.now way.element-rest.value way.element-rest-2.value
+        (way.element-rest.starts ∙ ap (λ xs. way.element-rest.value ∷ xs) (way.element-rest-2.starts ∙
+          ap (λ xs. way.element-rest-2.value ∷ xs)
+            (drop_of_length-le known.quads.rest.now {i = 2} (omega only way.if-len-eq2.is))))
+        (sym way.sextet-a-then-len-eq2.ensures.value ∙ way.in_ok-a-2.is)
+        (sym way.sextet-b-then-len-eq2.ensures.value ∙ way.in_ok-b-2.is)
+        way.if-b-ne0.is)
+  | inr (inr (inl way)) ↦ way.value-is ∙
+      ap Some (pushed way.push-then-len-eq3-2.ensures.value way.push-then-len-eq3.ensures.value) ∙
+      sym (known.quads.invariant ∙
+      three_out known.quads.out known.quads.rest.now way.element-rest.value way.element-rest-2.value
+        way.element-rest-3.value
+        (way.element-rest.starts ∙ ap (λ xs. way.element-rest.value ∷ xs) (way.element-rest-2.starts ∙
+          ap (λ xs. way.element-rest-2.value ∷ xs) (way.element-rest-3.starts ∙
+          ap (λ xs. way.element-rest-3.value ∷ xs)
+            (drop_of_length-le known.quads.rest.now {i = 3} (omega only way.if-len-eq3.is)))))
+        (sym way.sextet-a-then-len-eq3.ensures.value ∙ way.in_ok-a-3.is)
+        (sym way.sextet-b-then-len-eq3.ensures.value ∙ way.in_ok-b-3.is)
+        (sym way.sextet-c-then-len-eq3.ensures.value ∙ way.in_ok-c-2.is)
+        way.if-c-ne0.is)
+  | inr (inr (inr way)) ↦ way.value-is ∙ sym (known.quads.invariant ∙
+      ap (onto known.quads.out) (one known.quads.rest.now known.if-len-ge4.is way.if-len-eq0.is
+        way.if-len-eq2.is way.if-len-eq3.is))
+  ]

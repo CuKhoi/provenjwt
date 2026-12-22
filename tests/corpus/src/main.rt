@@ -1,0 +1,93 @@
+//! Runs `verify` on one token of attacks/tokens.jsonl. See run.py for the input.
+//! This crate is proved safe, and has no contracts.
+
+#![targets("x86_64-linux")]
+
+use core::str;
+use jwt_base64url::decode;
+use provenjwt::{Config, verify};
+use std::io::{self, Errno};
+
+const INPUT: u32 = 0;
+
+const ACCEPTED: u8 = 0;
+const REFUSED: u8 = 1;
+const BAD_INPUT: u8 = 2;
+
+#[unconfined]
+fn main() -> u8 {
+    let Ok(text) = read_input() else { return BAD_INPUT };
+    match run(&text) {
+        Some(true) => ACCEPTED,
+        Some(false) => REFUSED,
+        None => BAD_INPUT,
+    }
+}
+
+#[unconfined]
+fn read_input() -> Result<Vec<u8>, Errno> {
+    let mut text = Vec::new();
+    let mut buffer = [0; 4096];
+    loop {
+        let count = io::read(INPUT, &mut buffer)?;
+        if count == 0 {
+            return Ok(text);
+        }
+        text.extend_from_slice(&buffer[..count]);
+    }
+}
+
+/// `None` if the input is not what run.py writes.
+fn run(text: &[u8]) -> Option<bool> {
+    let (token, rest) = cut(text, b'\n');
+    let (key, rest) = cut(rest, b'\n');
+    let (algs, rest) = cut(rest, b'\n');
+    let (iss, rest) = cut(rest, b'\n');
+    let (aud, rest) = cut(rest, b'\n');
+    let (leeway, now) = cut(rest, b'\n');
+    let token = decode(token)?;
+    let config = Config {
+        key: decode(key)?,
+        allowed_algs: names(algs)?,
+        expected_iss: optional(iss)?,
+        expected_aud: optional(aud)?,
+        leeway: number(leeway)?,
+    };
+    let now = number(now)?;
+    Some(verify(&token, &config, now).is_ok())
+}
+
+/// What stands before and after the first `at`.
+fn cut(s: &[u8], at: u8) -> (&[u8], &[u8]) {
+    let mut i = 0;
+    while i < s.len() {
+        if s[i] == at {
+            return (s.split_at(i).0, s.split_at(i + 1).1);
+        }
+        i += 1;
+    }
+    (s, s.split_at(s.len()).1)
+}
+
+/// Each name ends with ','.
+fn names(mut list: &[u8]) -> Option<Vec<Vec<u8>>> {
+    let mut all = Vec::new();
+    while list.len() > 0 {
+        let (name, rest) = cut(list, b',');
+        all.push(decode(name)?);
+        list = rest;
+    }
+    Some(all)
+}
+
+/// Empty for none, or '=' and the text.
+fn optional(field: &[u8]) -> Option<Option<Vec<u8>>> {
+    match field {
+        [] => Some(None),
+        [_, text @ ..] => Some(Some(decode(text)?)),
+    }
+}
+
+fn number(digits: &[u8]) -> Option<u64> {
+    str::from_utf8(digits).ok()?.parse::<u64>().ok()
+}

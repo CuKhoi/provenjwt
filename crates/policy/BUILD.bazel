@@ -1,0 +1,13 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+package(default_visibility = ["//visibility:public"])
+
+rattle_library(
+    name = "jwt_policy",
+    deps = [
+        "//crates/bytes:jwt_bytes",
+        "//crates/spec:jwt_spec",
+        "//crates/view:jwt_view",
+        "@rattle//library/std",
+    ],
+)

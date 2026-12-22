@@ -1,6 +1,6 @@
 # Đặc tả provenjwt, giai đoạn 1 (tiếng Việt)
 
-> **ĐÃ KIỂM KIỂU (TYPE-CHECKED), 2026-12-22.** AnTT chấp nhận cả 8 file trong `specs/` (Rattle 3237c149). Nghĩa là đặc tả viết đúng cú pháp và đúng kiểu; chưa có code hay chứng minh nào dùng tới nó, nên chưa nói được gì về việc code đúng.
+> **ĐÃ CHỨNG MINH, 2026-12-22.** Code `verify` được chứng minh bằng đúng `verify_spec` (Rattle 3237c149). Đặc tả nằm ở `crates/spec/specs/`, nội dung giữ nguyên như bản đã duyệt. Tài liệu này viết trước khi có code, nên vài chỗ còn nói về "bản nháp".
 
 ## 0. Đọc nhanh
 
@@ -52,14 +52,14 @@ Tôi cũng viết một bản sao Python của spec, dòng theo dòng (chỉ đ�
 
 | File | Nội dung |
 |---|---|
-| `specs/Lib.antt` | `verify_spec`, `ok_of`, và các bước có tên để định lý trỏ vào |
-| `specs/Bytes.antt` | Hàm nhỏ dùng chung: `bind`, `same`, `contains`… |
-| `specs/Base64url.antt` | Giải mã base64url nghiêm ngặt |
-| `specs/Json.antt` | Đọc một object JSON (RFC 8259) |
-| `specs/Hmac.antt` | Lấy `hmac_sha256_spec` từ crate `hmac` của rattle-seeds |
-| `specs/Jws.antt` | Cắt token, chuỗi được ký, kiểm chữ ký |
-| `specs/Payload.antt` | Bản ghi `Claims` và cách đọc claim |
-| `specs/Policy.antt` | Bản ghi `Config` và các phép kiểm của server |
+| `crates/spec/specs/Lib.antt` | `verify_spec`, `ok_of`, và các bước có tên để định lý trỏ vào |
+| `crates/spec/specs/Bytes.antt` | Hàm nhỏ dùng chung: `bind`, `same`, `contains`… |
+| `crates/spec/specs/Base64url.antt` | Giải mã base64url nghiêm ngặt |
+| `crates/spec/specs/Json.antt` | Đọc một object JSON (RFC 8259) |
+| `crates/spec/specs/Hmac.antt` | Lấy `hmac_sha256_spec` từ crate `hmac` của rattle-seeds |
+| `crates/spec/specs/Jws.antt` | Cắt token, chuỗi được ký, kiểm chữ ký |
+| `crates/spec/specs/Payload.antt` | Bản ghi `Claims` và cách đọc claim |
+| `crates/spec/specs/Policy.antt` | Bản ghi `Config` và các phép kiểm của server |
 
 ---
 

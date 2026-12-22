@@ -1,0 +1,165 @@
+//! Numbers: -? (0 | [1-9][0-9]*) (. [0-9]+)? ([eE] [+-]? [0-9]+)?
+//!
+//! The inner scanners return only the rest. The text is what `number_text` cuts off at the end,
+//! which is right because each spec function splits its input (proofs/Numbers.antt).
+
+ghost { use Rattle.jwt_spec.specs.Json as json };
+ghost { from Rattle.jwt_spec.specs.Bytes use is_digit as digit_byte };
+
+#[total]
+fn is_digit(c: u8) -> bool
+    ensures { result ≡ digit_byte c }
+{
+    c >= b'0' && c <= b'9'
+}
+
+/// What follows the longest run of digits.
+#[total]
+fn digits(s: &[u8]) -> &[u8]
+    ensures { result.now ≡ (json.digits s.now).1 }
+{
+    let mut rest = s;
+    while let [first, after @ ..] = rest {
+        if !is_digit(*first) {
+            break;
+        }
+        rest = after;
+    }
+    rest
+}
+
+/// At least one digit.
+#[total]
+fn some_digits(s: &[u8]) -> Option<&[u8]>
+    ensures {
+        elim result [ None ↦ json.some_digits s.now ≡ None
+                    | Some rest ↦ (t : List ℕ) × (json.some_digits s.now ≡ Some (t, rest.now)) ]
+    }
+{
+    match s {
+        [first, after @ ..] => if is_digit(*first) { Some(digits(after)) } else { None },
+        [] => None,
+    }
+}
+
+/// `0`, or a digit 1-9 and more digits.
+#[total]
+fn int_part(s: &[u8]) -> Option<&[u8]>
+    ensures {
+        elim result [ None ↦ json.int_part s.now ≡ None
+                    | Some rest ↦ (t : List ℕ) × (json.int_part s.now ≡ Some (t, rest.now)) ]
+    }
+{
+    match s {
+        [first, after @ ..] => {
+            if *first == b'0' {
+                Some(after)
+            } else if is_digit(*first) {
+                Some(digits(after))
+            } else {
+                None
+            }
+        }
+        [] => None,
+    }
+}
+
+/// Nothing, or `.` and at least one digit.
+#[total]
+fn fraction(s: &[u8]) -> Option<&[u8]>
+    ensures {
+        elim result [ None ↦ json.fraction s.now ≡ None
+                    | Some rest ↦ (t : List ℕ) × (json.fraction s.now ≡ Some (t, rest.now)) ]
+    }
+{
+    match s {
+        [first, after @ ..] => if *first == b'.' { some_digits(after) } else { Some(s) },
+        [] => Some(s),
+    }
+}
+
+/// After `e` or `E`: an optional sign and at least one digit.
+#[total]
+fn exponent_digits(s: &[u8]) -> Option<&[u8]>
+    ensures {
+        elim result [ None ↦ json.exponent_digits s.now ≡ None
+                    | Some rest ↦ (t : List ℕ) × (json.exponent_digits s.now ≡ Some (t, rest.now)) ]
+    }
+{
+    match s {
+        [first, after @ ..] => {
+            if *first == b'+' || *first == b'-' { some_digits(after) } else { some_digits(s) }
+        }
+        [] => None,
+    }
+}
+
+/// Nothing, or `e` / `E` and the exponent's digits.
+#[total]
+fn exponent(s: &[u8]) -> Option<&[u8]>
+    ensures {
+        elim result [ None ↦ json.exponent s.now ≡ None
+                    | Some rest ↦ (t : List ℕ) × (json.exponent s.now ≡ Some (t, rest.now)) ]
+    }
+{
+    match s {
+        [first, after @ ..] => {
+            if *first == b'e' || *first == b'E' { exponent_digits(after) } else { Some(s) }
+        }
+        [] => Some(s),
+    }
+}
+
+#[total]
+fn unsigned_number(s: &[u8]) -> Option<&[u8]>
+    ensures {
+        elim result [ None ↦ json.unsigned_number s.now ≡ None
+                    | Some rest ↦ (t : List ℕ) × (json.unsigned_number s.now ≡ Some (t, rest.now)) ]
+    }
+{
+    let Some(s1) = int_part(s) else { return None };
+    let Some(s2) = fraction(s1) else { return None };
+    exponent(s2)
+}
+
+/// What follows a number.
+#[total]
+fn after_number(s: &[u8]) -> Option<&[u8]>
+    ensures {
+        elim result [ None ↦ json.number_text s.now ≡ None
+                    | Some rest ↦ (t : List ℕ) × (json.number_text s.now ≡ Some (t, rest.now)) ]
+    }
+{
+    match s {
+        [first, after @ ..] => {
+            if *first == b'-' { unsigned_number(after) } else { unsigned_number(s) }
+        }
+        [] => None,
+    }
+}
+
+/// A number's text, as it stands in the input, and what follows it.
+#[total]
+pub fn number_text(s: &[u8]) -> Option<(&[u8], &[u8])>
+    ensures reads {
+        elim result [ None ↦ json.number_text s.now ≡ None
+                    | Some r ↦ json.number_text s.now ≡ Some (r.0.now, r.1.now) ]
+    }
+    ensures shorter { elim result [ None ↦ ⊤ | Some r ↦ length r.1.now < length s.now ] }
+{
+    let Some(rest) = after_number(s) else { return None };
+    Some(s.split_at(s.len() - rest.len()))
+}
+
+/// Whether every byte is a digit.
+#[total]
+pub fn all_digits(s: &[u8]) -> bool
+    ensures { result ≡ json.all_digits s.now }
+{
+    for &c in s {
+        if !is_digit(c) {
+            return false;
+        }
+    }
+    true
+}

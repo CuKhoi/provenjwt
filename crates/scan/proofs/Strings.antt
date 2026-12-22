@@ -1,0 +1,179 @@
+-- Laws of the spec's string scanner. The main one: any fuel above the input's length gives the same.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, length, ltb, refl, true, ℕ,
+    ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌
+from std.List use append_assoc
+from std.Path use ap, sym, ◌∙◌
+from Rattle.jwt_spec.specs.Bytes use and_then, bind, in_range, prepend
+from Rattle.jwt_spec.specs.Json use
+    escape, hex, hex4, low_surrogate, simple_escape, string_body, text_at, unicode_escape, utf8_encode
+
+pub prepend_twice : (xs ys : List ℕ) (found : Option (List ℕ × List ℕ))
+    → prepend xs (prepend ys found) ≡ prepend (xs ++ ys) found
+prepend_twice xs ys None = refl
+prepend_twice xs ys (Some r) = ap (λ zs. Some (zs, r.1)) (sym (append_assoc xs ys r.0))
+
+-- ---- An escape reads at least one byte
+
+four : (w x y z : Option ℕ) (rest : List ℕ) (r : ℕ × List ℕ)
+    → (bind w λ a. bind x λ b. bind y λ c. bind z λ d. Some (a * 4096 + b * 256 + c * 16 + d, rest)) ≡ Some r
+    → r.1 ≡ rest
+four None _ _ _ _ _ e = absurd (cc only e)
+four (Some _) None _ _ _ _ e = absurd (cc only e)
+four (Some _) (Some _) None _ _ _ e = absurd (cc only e)
+four (Some _) (Some _) (Some _) None _ _ e = absurd (cc only e)
+four (Some _) (Some _) (Some _) (Some _) _ _ e = grind_qf only e
+
+hex4_shorter : (s : List ℕ) (r : ℕ × List ℕ) → hex4 s ≡ Some r → length r.1 < length s
+hex4_shorter [] _ e = absurd (cc only e)
+hex4_shorter (_ ∷ []) _ e = absurd (cc only e)
+hex4_shorter (_ ∷ _ ∷ []) _ e = absurd (cc only e)
+hex4_shorter (_ ∷ _ ∷ _ ∷ []) _ e = absurd (cc only e)
+hex4_shorter (a ∷ b ∷ c ∷ d ∷ rest) r e =
+    let same_rest : r.1 ≡ rest = four (hex a) (hex b) (hex c) (hex d) rest r e in
+    let same_length : length r.1 ≡ length rest = ap length same_rest in
+    omega only same_length
+
+-- What follows four hex digits is left as it is, or refused.
+low_shorter : (high : ℕ) (found : Option (ℕ × List ℕ)) (n : ℕ) (r : List ℕ × List ℕ)
+    → ((it : ℕ × List ℕ) → found ≡ Some it → length it.1 < n)
+    → (and_then found λ low after.
+        cond (in_range 0xDC00 0xDFFF low)
+          (Some (utf8_encode (0x10000 + (high - 0xD800) * 0x400 + (low - 0xDC00)), after))
+          None) ≡ Some r
+    → length r.1 < n
+low_shorter _ None _ _ _ e = absurd (cc only e)
+low_shorter high (Some it) n r less e = pick (in_range 0xDC00 0xDFFF it.0) _ e
+  where
+    pick : (test : Bool) (t : List ℕ) → cond test (Some (t, it.1)) None ≡ Some r → length r.1 < n
+    pick true t e = grind_qf only (less it refl, e)
+    pick false t e = absurd (cc only e)
+
+low_surrogate_shorter : (high : ℕ) (s : List ℕ) (r : List ℕ × List ℕ)
+    → low_surrogate high s ≡ Some r → length r.1 < length s
+low_surrogate_shorter _ [] _ e = absurd (cc only e)
+low_surrogate_shorter _ (_ ∷ []) _ e = absurd (cc only e)
+low_surrogate_shorter high (a ∷ b ∷ rest) r e = pick (eqb a 92 && eqb b 117) _ refl e
+  where
+    pick : (test : Bool) (found : Option (List ℕ × List ℕ))
+        → found ≡ (and_then (hex4 rest) λ low after.
+            cond (in_range 0xDC00 0xDFFF low)
+              (Some (utf8_encode (0x10000 + (high - 0xD800) * 0x400 + (low - 0xDC00)), after))
+              None)
+        → cond test found None ≡ Some r → length r.1 < suc (suc (length rest))
+    pick true found is e =
+        let less : length r.1 < length rest =
+              low_shorter high (hex4 rest) (length rest) r (hex4_shorter rest) (sym is ∙ e) in
+        omega only less
+    pick false _ _ e = absurd (cc only e)
+
+unicode_shorter : (found : Option (ℕ × List ℕ)) (n : ℕ) (r : List ℕ × List ℕ)
+    → ((it : ℕ × List ℕ) → found ≡ Some it → length it.1 < n)
+    → (and_then found λ u after.
+        cond (in_range 0xD800 0xDBFF u) (low_surrogate u after)
+        (cond (in_range 0xDC00 0xDFFF u) None
+        (cond (eqb u 0) None (Some (utf8_encode u, after))))) ≡ Some r
+    → length r.1 < n
+unicode_shorter None _ _ _ e = absurd (cc only e)
+unicode_shorter (Some it) n r less e =
+    pick (in_range 0xD800 0xDBFF it.0) (in_range 0xDC00 0xDFFF it.0) (eqb it.0 0) _ e
+  where
+    pick : (one two three : Bool) (t : List ℕ)
+        → cond one (low_surrogate it.0 it.1) (cond two None (cond three None (Some (t, it.1)))) ≡ Some r
+        → length r.1 < n
+    pick true _ _ _ e =
+        let left : length r.1 < length it.1 = low_surrogate_shorter it.0 it.1 r e in
+        let read : length it.1 < n = less it refl in
+        omega only (left, read)
+    pick false true _ _ e = absurd (cc only e)
+    pick false false true _ e = absurd (cc only e)
+    pick false false false _ e = grind_qf only (less it refl, e)
+
+escape_shorter : (s : List ℕ) (r : List ℕ × List ℕ) → escape s ≡ Some r → length r.1 < length s
+escape_shorter [] _ e = absurd (cc only e)
+escape_shorter (c ∷ rest) r e = pick (eqb c 117) (simple_escape c) e
+  where
+    pick : (test : Bool) (letter : Option ℕ)
+        → cond test (unicode_escape rest) (bind letter λ b. Some ([ b ], rest)) ≡ Some r
+        → length r.1 < suc (length rest)
+    pick true _ e =
+        let less : length r.1 < length rest = unicode_shorter (hex4 rest) (length rest) r (hex4_shorter rest) e in
+        omega only less
+    pick false None e = absurd (cc only e)
+    pick false (Some b) e = grind_qf only e
+
+-- ---- Fuel
+
+both : {A B C : Type 0} (h : A → B → C) {a b : A} {x y : B} → a ≡ b → x ≡ y → h a x ≡ h b y
+both h {a} {b} {x} {y} p q = ap (λ v. h v x) p ∙ ap (h b) q
+
+after_escape : (f g n : ℕ) (found : Option (List ℕ × List ℕ))
+    → ((r : List ℕ × List ℕ) → found ≡ Some r → length r.1 < n)
+    → ((s : List ℕ) → length s < n → string_body f s ≡ string_body g s)
+    → (and_then found λ out after. prepend out (string_body f after))
+        ≡ (and_then found λ out after. prepend out (string_body g after))
+after_escape _ _ _ None _ _ = refl
+after_escape _ _ _ (Some r) less same_body = ap (prepend r.0) (same_body r.1 (less r refl))
+
+pub enough_fuel : (f g : ℕ) (s : List ℕ) → length s < f → length s < g → string_body f s ≡ string_body g s
+enough_fuel zero _ _ less _ = absurd (omega only less)
+enough_fuel (suc _) zero _ _ less = absurd (omega only less)
+enough_fuel (suc _) (suc _) [] _ _ = refl
+enough_fuel (suc f) (suc g) (c ∷ rest) lf lg =
+    both (λ one other.
+        cond (eqb c 34) (Some ([], rest)) (cond (eqb c 92) one (cond (ltb c 32) None other)))
+      (after_escape f g (length rest) (escape rest) (escape_shorter rest)
+        (λ s less. enough_fuel f g s (omega only (less, lf)) (omega only (less, lg))))
+      (ap (prepend [ c ]) (enough_fuel f g rest (omega only lf) (omega only lg)))
+
+-- ---- One turn of the loop
+
+pub text_plain : (c : ℕ) (rest : List ℕ) → c ≢ 34 → c ≢ 92 → 32 ≤ c
+    → text_at (c ∷ rest) ≡ prepend [ c ] (text_at rest)
+text_plain c rest h1 h2 h3 =
+    let e1 : eqb c 34 ≡ false = grind only h1 in
+    let e2 : eqb c 92 ≡ false = grind only h2 in
+    let e3 : ltb c 32 ≡ false = grind only h3 in
+    grind_qf only (e1, e2, e3)
+
+pub text_escape : (rest t after : List ℕ) → escape rest ≡ Some (t, after)
+    → text_at (92 ∷ rest) ≡ prepend t (text_at after)
+text_escape rest t after e =
+    ap (λ found. and_then found λ out left. prepend out (string_body (suc (length rest)) left)) e
+    ∙ ap (prepend t)
+        (let less : length after < length rest = escape_shorter rest (t, after) e in
+        enough_fuel (suc (length rest)) (suc (length after)) after (omega only less) omega)
+
+-- `out` is what the loop has so far, and `s` is a byte `c` and then `rest`.
+pub turn_escape : (out s : List ℕ) (c : ℕ) (rest t after : List ℕ) → s ≡ c ∷ rest → c ≡ 92
+    → escape rest ≡ Some (t, after) → prepend (out ++ t) (text_at after) ≡ prepend out (text_at s)
+turn_escape out s c rest t after is is92 e =
+    sym (prepend_twice out t (text_at after))
+    ∙ ap (prepend out)
+        (sym (text_escape rest t after e) ∙ ap (λ b. text_at (b ∷ rest)) (sym is92) ∙ ap text_at (sym is))
+
+pub turn_plain : (out s : List ℕ) (c : ℕ) (rest : List ℕ) → s ≡ c ∷ rest → c ≢ 34 → c ≢ 92 → 32 ≤ c
+    → prepend (out ++ [ c ]) (text_at rest) ≡ prepend out (text_at s)
+turn_plain out s c rest is h1 h2 h3 =
+    sym (prepend_twice out [ c ] (text_at rest))
+    ∙ ap (prepend out) (sym (text_plain c rest h1 h2 h3) ∙ ap text_at (sym is))
+
+pub unicode_plain : (s : List ℕ) (u : ℕ) (after : List ℕ) → hex4 s ≡ Some (u, after)
+    → in_range 0xD800 0xDBFF u ≡ false → in_range 0xDC00 0xDFFF u ≡ false → eqb u 0 ≡ false
+    → unicode_escape s ≡ Some (utf8_encode u, after)
+unicode_plain s u after e h1 h2 h3 =
+    ap (λ found. and_then found λ u after.
+        cond (in_range 0xD800 0xDBFF u) (low_surrogate u after)
+        (cond (in_range 0xDC00 0xDFFF u) None
+        (cond (eqb u 0) None (Some (utf8_encode u, after))))) e
+    ∙ pick (in_range 0xD800 0xDBFF u) (in_range 0xDC00 0xDFFF u) (eqb u 0) h1 h2 h3 (Some (utf8_encode u, after))
+  where
+    pick : (one two three : Bool) → one ≡ false → two ≡ false → three ≡ false
+        → (good : Option (List ℕ × List ℕ))
+        → cond one (low_surrogate u after) (cond two None (cond three None good)) ≡ good
+    pick one two three e1 e2 e3 good =
+        ap (λ t. cond t (low_surrogate u after) (cond two None (cond three None good))) e1
+        ∙ ap (λ t. cond t None (cond three None good)) e2
+        ∙ ap (λ t. cond t None good) e3

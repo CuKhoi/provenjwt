@@ -1,0 +1,37 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.jwt_bytes.crate.given use same_bytes-given, same_secret-given
+from Rattle.jwt_spec.specs.Bytes use same
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+
+-- What is left to compare decides the whole.
+abbrev pub same_bytes {𝓁} : same_bytes-given {𝓁, _}
+same_bytes = record {
+  loop-i = λ now. (now.i ≤ length now.a.now) × (length now.a.now ≡ length now.b.now) ×
+    (now.a ≡ now.args.a) × (now.b ≡ now.args.b) ×
+    (same now.args.a.now now.args.b.now ≡ same (drop now.i now.a.now) (drop now.i now.b.now));
+  loop-i-measure = λ now. length now.a - now.i;
+}
+
+-- The same, and `diff` is 0 as long as no byte differed.
+abbrev pub same_secret {𝓁} : same_secret-given {𝓁, _}
+same_secret = record {
+  loop-i = λ now. (now.i ≤ length now.a.now) × (length now.a.now ≡ length now.b.now) ×
+    (now.a ≡ now.args.a) × (now.b ≡ now.args.b) ×
+    (same now.args.a.now now.args.b.now ≡
+      (eqb now.diff 0 && same (drop now.i now.a.now) (drop now.i now.b.now)));
+  loop-i-measure = λ now. length now.a - now.i;
+}

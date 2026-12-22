@@ -1,0 +1,64 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from RattleGenerated.Prelude use List, [], false, length, true, ℕ, ◌*◌, ◌+◌, ◌++◌, ◌-◌, ◌<◌, ◌≡◌, ◌≤◌
+from RattleOwnership.References use RefValue
+from Rattle.jwt_json.crate.given use copy_of-given, has_key-given, items_at-given, members_at-given
+from Rattle.jwt_spec.specs.Json use View, json_items, json_members, strings_of
+use Rattle.jwt_spec.specs.Json as json
+
+-- The calls form a cycle: members or items, a member, a value, an object or array, and then members or
+-- items one level deeper. So a level counts 5, and the steps within one level count down from 4.
+
+abbrev levels : ℕ → ℕ
+levels depth = 5 * (33 - depth)
+
+abbrev pub members_at-size : ℕ → RefValue (List ℕ) → ℕ
+members_at-size depth _ = levels depth + 4
+
+abbrev pub items_at-size : ℕ → RefValue (List ℕ) → ℕ
+items_at-size depth _ = levels depth + 4
+
+abbrev pub member_at-size : ℕ → RefValue (List (List ℕ × View)) → RefValue (List ℕ) → ℕ
+member_at-size depth _ _ = levels depth + 3
+
+abbrev pub value_at-size : ℕ → RefValue (List ℕ) → ℕ
+value_at-size depth _ = levels depth + 2
+
+abbrev pub object_value-size : ℕ → RefValue (List ℕ) → ℕ
+object_value-size depth _ = levels depth + 1
+
+abbrev pub array_value-size : ℕ → RefValue (List ℕ) → ℕ
+array_value-size depth _ = levels depth + 1
+
+-- For any fuel that is enough for the whole, there is enough left for the rest.
+abbrev pub members_at {𝓁} : members_at-given {𝓁, _}
+members_at = record {
+  more = λ now.
+      (length now.rest.now ≤ length now.args.s.now)
+      × ((fuel : ℕ) → 2 * length now.args.s.now < fuel
+        → (left : ℕ) × (2 * length now.rest.now < left)
+          × (json_members fuel now.args.depth true [] now.args.s.now
+            ≡ json_members left now.args.depth false now.seen now.rest.now));
+  more-measure = λ now. length now.rest;
+}
+
+abbrev pub items_at {𝓁} : items_at-given {𝓁, _}
+items_at = record {
+  more = λ now.
+      (length now.rest.now ≤ length now.args.s.now)
+      × ((fuel : ℕ) → 2 * length now.args.s.now + 1 < fuel
+        → (left : ℕ) × (items : List View) × (2 * length now.rest.now + 1 < left)
+          × (strings_of items ≡ now.texts)
+          × (json_items fuel now.args.depth true [] now.args.s.now
+            ≡ json_items left now.args.depth false items now.rest.now));
+  more-measure = λ now. length now.rest;
+}
+
+abbrev pub has_key {𝓁} : has_key-given {𝓁, _}
+has_key = record {
+  loop-member = λ now. json.has_key now.key.now now.member-iterator ≡ json.has_key now.key.now now.members.now;
+}
+
+abbrev pub copy_of {𝓁} : copy_of-given {𝓁, _}
+copy_of = record { loop-b = λ now. now.copy ++ now.b-iterator ≡ now.bytes.now; }

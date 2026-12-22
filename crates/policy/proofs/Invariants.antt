@@ -1,0 +1,46 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.jwt_policy.crate.given use contains-given, cut-given, lookup-given, small_number-given
+from Rattle.jwt_policy.crate.proofs.Parts use glue
+from Rattle.jwt_spec.specs.Bytes use contains as contains_spec
+from Rattle.jwt_spec.specs.Json use decimal, lookup as lookup_spec
+from Rattle.jwt_spec.specs.Jws use parts
+
+abbrev pub cut {𝓁} : cut-given {𝓁, _}
+cut = record {
+  loop-i = λ now. (now.i ≤ length now.s.now)
+      × (parts now.s.now ≡ glue (take now.i now.s.now) (parts (drop now.i now.s.now)));
+  loop-i-measure = λ now. length now.s - now.i;
+}
+
+abbrev pub contains {𝓁} : contains-given {𝓁, _}
+contains = record {
+  loop-i = λ now. contains_spec now.list.now now.x.now ≡ contains_spec (drop now.i now.list.now) now.x.now;
+  loop-i-measure = λ now. length now.list - now.i;
+}
+
+abbrev pub lookup {𝓁} : lookup-given {𝓁, _}
+lookup = record {
+  loop-i = λ now.
+    lookup_spec now.key.now now.members.now ≡ lookup_spec now.key.now (drop now.i now.members.now);
+  loop-i-measure = λ now. length now.members - now.i;
+}
+
+abbrev pub small_number {𝓁} : small_number-given {𝓁, _}
+small_number = record {
+  loop-digit = λ now. decimal 0 now.digits.now ≡ decimal now.value now.digit-iterator;
+}

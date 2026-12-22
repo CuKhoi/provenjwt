@@ -4,14 +4,14 @@
 
 **Bộ kiểm tra JWT có các quy tắc bảo mật là định lý, không chỉ là test.**
 
-HS256 · JWS dạng compact · viết bằng [Rattle](https://github.com/anthropics/rattle), chứng minh tới tận mã máy x86-64
+HS256 · JWS dạng compact · viết bằng [Rattle](https://github.com/anthropics/rattle), chứng minh được AnTT kiểm tra
 
 [English](README.md)
 
 </div>
 
 > [!WARNING]
-> **Bản thử nghiệm nghiên cứu, chưa dùng cho production.** Chưa có chứng minh nào trong repo này được máy kiểm tra. Bản thân Rattle cũng là bản research preview và có [lỗ hổng đã biết](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md).
+> **Bản thử nghiệm nghiên cứu, chưa dùng cho production.** Chứng minh đã được máy kiểm tra, nhưng chưa có ai ngoài dự án đọc lại đặc tả và code. Bản thân Rattle cũng là bản research preview và có [lỗ hổng đã biết](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md).
 
 ## Vì sao làm dự án này
 
@@ -29,7 +29,9 @@ Ngoài ra còn các biến thể `"alg": "nOnE"`, `"NONE"`, lọt qua những b�
 
 Mỗi lỗi trên được vá bằng một bản sửa kèm một test. provenjwt làm khác: quy tắc được viết một lần thành đặc tả ngắn, rồi trình biên dịch **chứng minh** code tuân theo đặc tả với **mọi** chuỗi đầu vào.
 
-## Sẽ chứng minh những gì
+## Đã chứng minh những gì
+
+`verify` được chứng minh bằng đúng đặc tả [`verify_spec`](crates/spec/specs/Lib.antt) với mọi token, mọi cấu hình, mọi thời điểm. Các định lý dưới đây suy ra từ đó; phát biểu chính xác nằm ở [`Statements.antt`](crates/theorems/specs/Statements.antt).
 
 1. **Máy chủ quyết định thuật toán.** Nếu trả `Ok`, `alg` trong header phải nằm trong `config.allowed_algs` (so từng byte). Header không bao giờ đổi được thuật toán thật sự dùng.
 2. **Không bao giờ nhận `none`**, dù viết hoa thường kiểu gì. Token có chữ ký rỗng luôn bị từ chối.
@@ -47,7 +49,9 @@ Mỗi lỗi trên được vá bằng một bản sửa kèm một test. provenj
 - Hai crate `sha256` và `hmac` của bên thứ ba, từ [rattle-seeds](https://github.com/apenugon/rattle-seeds) (ghim commit `93962b78`). Đặc tả của chúng đã được [đối chiếu](docs/seeds-audit.md) với `hashlib` và RFC 4231 (318/318 đạt), và chứng minh của chúng đã build lại được trên máy mình: không báo axiom nào, đạt 7 test case của RFC 4231, và sửa 1 byte trong HMAC thì chứng minh thất bại.
 - So sánh thời gian hằng (constant time): Rattle không chứng minh được tính chất về thời gian.
 
-Không dùng axiom để lấp chứng minh. Không build `--unproved` rồi nói là đã chứng minh.
+Không dùng axiom nào, không module nào build bằng `--unproved`.
+
+Hợp đồng của `verify` là phát biểu trên MIR của Rattle. Chương trình dùng nó có kết luận riêng cho mã máy, và kết luận đó chỉ hứa những gì hàm `main` hứa. Loại lỗi trả về không nằm trong đặc tả: chỉ việc chấp nhận hay từ chối, và claims trả về, là được chứng minh.
 
 ## Tiến độ
 
@@ -55,9 +59,9 @@ Không dùng axiom để lấp chứng minh. Không build `--unproved` rồi nó
 |---|---|---|
 | 0 | Môi trường, build Rattle từ mã nguồn | 🟢 Đã build (stage 4 và 5 giống nhau từng byte) |
 | 1 | Đặc tả bằng AnTT | 🟢 Đã duyệt, AnTT kiểm kiểu đạt |
-| 2 | Cài đặt và chứng minh | ⚪ Chưa bắt đầu |
+| 2 | Cài đặt và chứng minh | 🟢 `verify` ≡ `verify_spec`, không axiom, luôn kết thúc; đúng 158/158 token |
 | 3 | Bộ token tấn công | 🟢 158 case, [kết quả bench](bench/results/RESULTS.md) |
-| 4 | Tài liệu | 🟡 Trang này |
+| 4 | Tài liệu | 🟢 Trang này |
 
 ## Bộ token tấn công
 

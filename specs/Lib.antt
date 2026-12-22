@@ -1,0 +1,27 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The specification of `verify` is not here: it is `verify_spec` in crates/spec/specs/Lib.antt.
+-- These are the contracts of the private steps in src/lib.rt. Each is a run of steps of `verify_pieces`.
+
+from RattleGenerated.Prelude use Bool, List, None, Option, Some, false, ℕ
+from Rattle.jwt_spec.specs use Claims
+from Rattle.jwt_spec.specs.Base64url use b64_decode
+from Rattle.jwt_spec.specs.Bytes use bind
+from Rattle.jwt_spec.specs.Json use json_object
+from Rattle.jwt_spec.specs.Jws use signature_ok
+from Rattle.jwt_spec.specs.Payload use claims_of
+from Rattle.jwt_spec.specs.Policy use header_ok
+
+-- Whether a value was found and passes the test.
+abbrev pub holds : {A : Type 0} → Option A → (A → Bool) → Bool
+holds None test = false
+holds (Some a) test = test a
+
+abbrev pub signature_accepted : List ℕ → List ℕ → List ℕ → Bool
+signature_accepted key input signature = holds (b64_decode signature) (signature_ok key input)
+
+abbrev pub header_accepted : List (List ℕ) → List ℕ → Bool
+header_accepted allowed header = holds (bind (b64_decode header) json_object) (header_ok allowed)
+
+abbrev pub claims_in : List ℕ → Option Claims
+claims_in payload = bind (b64_decode payload) λ text. bind (json_object text) (claims_of text)

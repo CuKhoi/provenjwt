@@ -1,0 +1,61 @@
+//! The proofs cover every input. These run a few, to see that the specification says what was meant.
+
+use crate::{all_digits, literal, number_text, text_at, utf8_valid};
+
+fn same(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    for i in 0..a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+    }
+    true
+}
+
+fn reads(s: &[u8], text: &[u8], rest: &[u8]) -> bool {
+    match text_at(s) {
+        Some((t, r)) => same(&t, text) && same(r, rest),
+        None => false,
+    }
+}
+
+#[test]
+fn strings() {
+    assert!(reads(b"abc\",", b"abc", b","));
+    assert!(reads(b"al\\u0067\"", b"alg", b""));
+    assert!(reads(b"\\ud83d\\uDE00\"", &[0xF0, 0x9F, 0x98, 0x80], b""));
+    assert!(reads(b"\\u20ac\\n\"", &[0xE2, 0x82, 0xAC, 10], b""));
+    assert!(text_at(b"abc").is_none());
+    assert!(text_at(b"\\u0000\"").is_none());
+    assert!(text_at(b"\\ud83d\"").is_none());
+    assert!(text_at(b"\\x\"").is_none());
+}
+
+fn number(s: &[u8], text: &[u8]) -> bool {
+    match number_text(s) {
+        Some((t, _)) => same(t, text),
+        None => false,
+    }
+}
+
+#[test]
+fn numbers() {
+    assert!(number(b"-12.50e+3,", b"-12.50e+3"));
+    assert!(number(b"012", b"0"));
+    assert!(number_text(b"1.").is_none());
+    assert!(number_text(b"-").is_none());
+    assert!(all_digits(b"120"));
+    assert!(!all_digits(b"1.0"));
+}
+
+#[test]
+fn words_and_utf8() {
+    assert!(matches!(literal(b"null]"), Some([b']'])));
+    assert!(literal(b"nul").is_none());
+    assert!(utf8_valid(&[0xE2, 0x82, 0xAC]));
+    assert!(!utf8_valid(&[0xC0, 0x80]));
+    assert!(!utf8_valid(&[0xED, 0xA0, 0x80]));
+    assert!(!utf8_valid(&[0xE2, 0x82]));
+}

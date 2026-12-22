@@ -1,0 +1,107 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+-- Strict base64url has one text for each byte string.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, ltb, not, refl, true, ℕ,
+    ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?
+from std.List use append_assoc, map
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.jwt_spec.specs.Base64url use b64_decode, groups, sextet, sextets
+from Rattle.jwt_theorems.specs.Lemmas.Basics use bind_some, none_some, some_inj
+from Rattle.jwt_theorems.specs.Lemmas.Keys use cond_some
+from Rattle.jwt_theorems.specs.Statements use DecodedIsEncoded, EncodingUnique, b64_encode, letter
+
+abbrev Small : List ℕ → Type 0
+Small [] = ⊤
+Small (s ∷ rest) = (s < 64) × Small rest
+
+sextet_letter : (c s : ℕ) → sextet c ≡ Some s → (c ≡ letter s) × (s < 64)
+sextet_letter c s e = grind_qf
+
+sextets_letters : (text out : List ℕ) → sextets text ≡ Some out → (text ≡ map letter out) × Small out
+sextets_letters [] out e = subst (λ (o : List ℕ). ([] ≡ map letter o) × Small o) (some_inj e) (refl, tt)
+sextets_letters (c ∷ rest) out e =
+  let one = bind_some (sextet c) _ out e in
+  let more = bind_some (sextets rest) _ out one.2 in
+  let first = sextet_letter c one.0 one.1 in
+  let others = sextets_letters rest more.0 more.1 in
+  subst (λ (o : List ℕ). (c ∷ rest ≡ map letter o) × Small o) (some_inj more.2)
+    ((λ i. first.0 i ∷ others.0 i), (first.1, others.1))
+
+-- The sextets of bytes, before they become letters.
+abbrev ungroup : List ℕ → List ℕ
+ungroup [] = []
+ungroup (x ∷ []) = [ x / 4, x % 4 * 16 ]
+ungroup (x ∷ y ∷ []) = [ x / 4, x % 4 * 16 + y / 16, y % 16 * 4 ]
+ungroup (x ∷ y ∷ z ∷ rest) =
+  (x / 4) ∷ (x % 4 * 16 + y / 16) ∷ (y % 16 * 4 + z / 64) ∷ (z % 64) ∷ ungroup rest
+
+letters_of : (bytes : List ℕ) → map letter (ungroup bytes) ≡ b64_encode bytes
+letters_of [] = refl
+letters_of (x ∷ []) = refl
+letters_of (x ∷ y ∷ []) = refl
+letters_of (x ∷ y ∷ z ∷ rest) =
+  ap (λ (r : List ℕ).
+      letter (x / 4) ∷ letter (x % 4 * 16 + y / 16) ∷ letter (y % 16 * 4 + z / 64) ∷ letter (z % 64) ∷ r)
+    (letters_of rest)
+
+-- One byte's worth of arithmetic at a time.
+first_back : (a b : ℕ) → b < 64 → a ≡ (a * 4 + b / 16) / 4
+first_back a b small = omega
+
+second_back : (a b c : ℕ) → b < 64 → c < 64 →
+  b ≡ (a * 4 + b / 16) % 4 * 16 + (b % 16 * 16 + c / 4) / 16
+second_back a b c p q = grind
+
+third_back : (b c d : ℕ) → c < 64 → d < 64 → c ≡ (b % 16 * 16 + c / 4) % 16 * 4 + (c % 4 * 64 + d) / 64
+third_back b c d p q = grind
+
+fourth_back : (c d : ℕ) → d < 64 → d ≡ (c % 4 * 64 + d) % 64
+fourth_back c d p = grind
+
+two_back : (a b : ℕ) → b < 64 → b % 16 ≡ 0 → b ≡ (a * 4 + b / 16) % 4 * 16
+two_back a b p z = grind
+
+three_back : (b c : ℕ) → c < 64 → c % 4 ≡ 0 → c ≡ (b % 16 * 16 + c / 4) % 16 * 4
+three_back b c p z = grind
+
+groups_back : (xs out : List ℕ) → Small xs → groups xs ≡ Some out → xs ≡ ungroup out
+groups_back [] out small e = ap ungroup (some_inj e)
+groups_back (a ∷ []) out small e = absurd (none_some e)
+groups_back (a ∷ b ∷ []) out small e = elim (cond_some (eqb (b % 16) 0) _ None out e) [
+    | inr bits ↦ absurd (none_some bits.1)
+    | inl zeros ↦
+        let z : b % 16 ≡ 0 = grind_qf only (zeros.0) in
+        let p = first_back a b small.1.0 in
+        let q = two_back a b small.1.0 z in
+        (λ i. [ p i, q i ]) ∙ ap ungroup (some_inj zeros.1)
+  ]
+groups_back (a ∷ b ∷ c ∷ []) out small e = elim (cond_some (eqb (c % 4) 0) _ None out e) [
+    | inr bits ↦ absurd (none_some bits.1)
+    | inl zeros ↦
+        let z : c % 4 ≡ 0 = grind_qf only (zeros.0) in
+        let p = first_back a b small.1.0 in
+        let q = second_back a b c small.1.0 small.1.1.0 in
+        let r = three_back b c small.1.1.0 z in
+        (λ i. [ p i, q i, r i ]) ∙ ap ungroup (some_inj zeros.1)
+  ]
+groups_back (a ∷ b ∷ c ∷ d ∷ rest) out small e =
+  let more = bind_some (groups rest) _ out e in
+  let p = first_back a b small.1.0 in
+  let q = second_back a b c small.1.0 small.1.1.0 in
+  let r = third_back b c d small.1.1.0 small.1.1.1.0 in
+  let s = fourth_back c d small.1.1.1.0 in
+  let t = groups_back rest more.0 small.1.1.1.1 more.1 in
+  (λ i. p i ∷ q i ∷ r i ∷ s i ∷ t i) ∙ ap ungroup (some_inj more.2)
+
+pub decoded_is_encoded : DecodedIsEncoded
+decoded_is_encoded a x e =
+  let mid = bind_some (sextets a) groups x e in
+  let letters = sextets_letters a mid.0 mid.1 in
+  letters.0 ∙ ap (map letter) (groups_back mid.0 x letters.1 mid.2) ∙ letters_of x
+
+pub encoding_unique : EncodingUnique
+encoding_unique a b x p q = decoded_is_encoded a x p ∙ sym (decoded_is_encoded b x q)

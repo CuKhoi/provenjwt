@@ -1,0 +1,288 @@
+//! One JSON object, read strictly.
+//!
+//! The recursion is on the depth, which is at most 32. Members and items are loops.
+//! The specification's functions take fuel. The contracts hold for any fuel above what the length asks for.
+
+#![targets("x86_64-linux")]
+
+use jwt_bytes::same_bytes;
+use jwt_scan::{
+    after_byte, all_digits, comma_or_close, literal, number_text, skip_ws, text_at, utf8_valid,
+};
+use jwt_view::View;
+
+ghost { use Rattle.jwt_spec.specs.Json as json };
+
+/// How many arrays and objects may nest. The top object is depth 1.
+const MAX_JSON_DEPTH: usize = 32;
+
+/// The members of the one object that the whole text is, in text order.
+#[total]
+pub fn parse_object(text: &[u8]) -> Option<Vec<(Vec<u8>, View)>>
+    ensures { result ≡ json.json_object text.now }
+{
+    if !utf8_valid(text) {
+        return None;
+    }
+    let Some(rest) = after_byte(b'{', text) else { return None };
+    let Some((members, after)) = members_at(1, rest) else { return None };
+    if skip_ws(after).len() != 0 {
+        return None;
+    }
+    Some(members)
+}
+
+// ---- Objects
+
+/// An object's members after `{`, up to and with its `}`.
+#[total]
+fn members_at(depth: usize, s: &[u8]) -> Option<(Vec<(Vec<u8>, View)>, &[u8])>
+    ensures reads {
+        (fuel : ℕ) → 2 * length s.now < fuel
+        → specs.Gives (json.json_members fuel depth true [] s.now) result
+    }
+    ensures shorter { elim result [ None ↦ ⊤ | Some r ↦ length r.1.now < length s.now ] }
+{
+    let mut seen = Vec::new();
+    if let Some(after) = after_byte(b'}', s) {
+        return Some((seen, after));
+    }
+    let mut rest = s;
+    'more: loop {
+        let Some((member, after)) = member_at(depth, &seen, rest) else { return None };
+        seen.push(member);
+        let Some((more, next)) = comma_or_close(b'}', after) else { return None };
+        if !more {
+            return Some((seen, next));
+        }
+        rest = next;
+    }
+}
+
+/// A key that is not in `seen`, `:` and a value.
+#[total]
+fn member_at<'a>(
+    depth: usize,
+    seen: &[(Vec<u8>, View)],
+    s: &'a [u8],
+) -> Option<((Vec<u8>, View), &'a [u8])>
+    ensures reads {
+        (fuel : ℕ) → 2 * length s.now ≤ fuel
+        → specs.Gives (specs.member fuel depth seen.now s.now) result
+    }
+    ensures shorter { elim result [ None ↦ ⊤ | Some r ↦ length r.1.now < length s.now ] }
+{
+    let Some(s0) = after_byte(b'"', s) else { return None };
+    let Some((key, s1)) = text_at(s0) else { return None };
+    if has_key(&key, seen) {
+        return None;
+    }
+    let Some(s2) = after_byte(b':', s1) else { return None };
+    let Some((value, s3)) = value_at(depth, s2) else { return None };
+    Some(((key, value), s3))
+}
+
+/// Whether one of the members has this key.
+#[total]
+fn has_key(key: &[u8], members: &[(Vec<u8>, View)]) -> bool
+    ensures { result ≡ json.has_key key.now members.now }
+{
+    for member in members {
+        if same_bytes(&member.0, key) {
+            return true;
+        }
+    }
+    false
+}
+
+// ---- Arrays
+
+/// An array after `[`, up to and with its `]`.
+#[total]
+fn items_at(depth: usize, s: &[u8]) -> Option<(View, &[u8])>
+    ensures reads {
+        (fuel : ℕ) → 2 * length s.now + 1 < fuel
+        → specs.Gives (specs.array_of (json.json_items fuel depth true [] s.now)) result
+    }
+    ensures shorter { elim result [ None ↦ ⊤ | Some r ↦ length r.1.now < length s.now ] }
+{
+    if let Some(after) = after_byte(b']', s) {
+        return Some((View::Strs(Vec::new()), after));
+    }
+    // The items so far, if all are strings.
+    let mut texts = Some(Vec::new());
+    let mut rest = s;
+    'more: loop {
+        let Some((item, after)) = value_at(depth, rest) else { return None };
+        texts = add_item(texts, item);
+        let Some((more, next)) = comma_or_close(b']', after) else { return None };
+        if !more {
+            return Some((array_view(texts), next));
+        }
+        rest = next;
+    }
+}
+
+/// The strings that an array's items are, after one more item.
+#[total]
+fn add_item(texts: Option<Vec<Vec<u8>>>, item: View) -> Option<Vec<Vec<u8>>>
+    ensures {
+        (items : List json.View) → json.strings_of items ≡ texts
+        → json.strings_of (items ++ [ item ]) ≡ result
+    }
+{
+    match (texts, item) {
+        (Some(mut all), View::Str(text)) => {
+            all.push(text);
+            Some(all)
+        }
+        _ => None,
+    }
+}
+
+#[total]
+fn array_view(texts: Option<Vec<Vec<u8>>>) -> View
+    ensures { (items : List json.View) → json.strings_of items ≡ texts → json.array_view items ≡ result }
+{
+    match texts {
+        Some(all) => View::Strs(all),
+        None => View::Other,
+    }
+}
+
+// ---- Values
+
+/// Any value, in an array or object of this depth.
+#[total]
+fn value_at(depth: usize, s: &[u8]) -> Option<(View, &[u8])>
+    ensures reads {
+        (fuel : ℕ) → 2 * length s.now < fuel
+        → specs.Gives (json.json_value fuel depth s.now) result
+    }
+    ensures shorter { elim result [ None ↦ ⊤ | Some r ↦ length r.1.now < length s.now ] }
+{
+    let token = skip_ws(s);
+    let [first, rest @ ..] = token else { return None };
+    let c = *first;
+    if c == b'{' {
+        return object_value(depth, rest);
+    }
+    if c == b'[' {
+        return array_value(depth, rest);
+    }
+    if c == b'"' {
+        return string_value(rest);
+    }
+    if c == b'-' || (c >= b'0' && c <= b'9') {
+        return number_value(token);
+    }
+    literal_value(token)
+}
+
+/// A nested object. It is checked in full, but no claim reads its members.
+#[total]
+fn object_value(depth: usize, rest: &[u8]) -> Option<(View, &[u8])>
+    ensures reads {
+        (fuel : ℕ) → 2 * length rest.now < fuel
+        → specs.Gives (specs.object_from fuel depth rest.now) result
+    }
+    ensures shorter { elim result [ None ↦ ⊤ | Some r ↦ length r.1.now < length rest.now ] }
+{
+    if depth >= MAX_JSON_DEPTH {
+        return None;
+    }
+    let Some((_, after)) = members_at(depth + 1, rest) else { return None };
+    Some((View::Other, after))
+}
+
+#[total]
+fn array_value(depth: usize, rest: &[u8]) -> Option<(View, &[u8])>
+    ensures reads {
+        (fuel : ℕ) → 2 * length rest.now + 1 < fuel
+        → specs.Gives (specs.array_from fuel depth rest.now) result
+    }
+    ensures shorter { elim result [ None ↦ ⊤ | Some r ↦ length r.1.now < length rest.now ] }
+{
+    if depth >= MAX_JSON_DEPTH {
+        return None;
+    }
+    items_at(depth + 1, rest)
+}
+
+#[total]
+fn string_value(rest: &[u8]) -> Option<(View, &[u8])>
+    ensures reads { specs.Gives (specs.string_from rest.now) result }
+    ensures shorter { elim result [ None ↦ ⊤ | Some r ↦ length r.1.now < length rest.now ] }
+{
+    let Some((text, after)) = text_at(rest) else { return None };
+    Some((View::Str(text), after))
+}
+
+#[total]
+fn number_value(s: &[u8]) -> Option<(View, &[u8])>
+    ensures reads { specs.Gives (specs.number_from s.now) result }
+    ensures shorter { elim result [ None ↦ ⊤ | Some r ↦ length r.1.now < length s.now ] }
+{
+    let Some((text, after)) = number_text(s) else { return None };
+    if !all_digits(text) {
+        return Some((View::Other, after));
+    }
+    Some((View::Nat(copy_of(text)), after))
+}
+
+#[total]
+fn literal_value(s: &[u8]) -> Option<(View, &[u8])>
+    ensures reads { specs.Gives (specs.literal_from s.now) result }
+    ensures shorter { elim result [ None ↦ ⊤ | Some r ↦ length r.1.now < length s.now ] }
+{
+    let Some(after) = literal(s) else { return None };
+    Some((View::Other, after))
+}
+
+#[total]
+fn copy_of(bytes: &[u8]) -> Vec<u8>
+    ensures { result ≡ bytes.now }
+{
+    let mut copy = Vec::new();
+    for &b in bytes {
+        copy.push(b);
+    }
+    copy
+}
+
+// ---- The contract says all of this. The tests check that the specification means it.
+
+/// `{"a":[[..]]}`, nested `depth` deep with the object itself.
+#[cfg(test)]
+fn nested(depth: usize) -> Vec<u8> {
+    let mut text = Vec::new();
+    text.extend_from_slice(b"{\"a\":");
+    for _ in 1..depth {
+        text.push(b'[');
+    }
+    for _ in 1..depth {
+        text.push(b']');
+    }
+    text.push(b'}');
+    text
+}
+
+#[test]
+fn takes_strict_objects() {
+    assert!(parse_object(b" { } ").is_some());
+    assert!(parse_object(b"{\"a\":[1,-2.5e3,{\"b\":null}],\"c\":[]}").is_some());
+    assert!(parse_object(&nested(32)).is_some());
+}
+
+#[test]
+fn refuses_the_rest() {
+    assert!(parse_object(b"").is_none());
+    assert!(parse_object(b"[]").is_none());
+    assert!(parse_object(b"{} x").is_none());
+    assert!(parse_object(b"{\"a\":1,}").is_none());
+    assert!(parse_object(b"{\"a\":[1,]}").is_none());
+    assert!(parse_object(b"{\"a\":01}").is_none());
+    assert!(parse_object(b"{\"a\":1,\"\\u0061\":2}").is_none());
+    assert!(parse_object(b"{\"x\":[{\"a\":1,\"a\":2}]}").is_none());
+    assert!(parse_object(&nested(33)).is_none());
+}

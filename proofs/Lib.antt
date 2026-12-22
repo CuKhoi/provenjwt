@@ -1,5 +1,3 @@
--- PLACEHOLDER: provenjwt has no goals yet.
-
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 

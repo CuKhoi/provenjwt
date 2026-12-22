@@ -1,4 +1,94 @@
 from RattleGenerated.Prelude use ThisTarget
 mod proofs ⦃this_target : ThisTarget⦄ where
 
-pub from Rattle.core.specs.Lemmas.Auto use auto as default_tactic
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.jwt_bytes.crate.needs use
+    same_bytes-loop-i-preserved-goal, same_bytes-returns-goal, same_bytes-returns-then-a-b-goal,
+    same_bytes-returns-then-len-len-goal, same_secret-loop-i-preserved-goal, same_secret-returns-goal,
+    same_secret-returns-then-len-len-goal
+from Rattle.jwt_spec.specs.Bytes use same
+from native.Bits use bit_or-zero, bit_or_assoc, bit_or_self, bit_xor-eq-zero_iff, zero-bit_or
+from native.List use drop_of_length-le
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, Err, List, None, Ok, Option, Result, Some, [], bit_and, bit_or, bit_xor, cond, drop, eqb, false,
+    inl, inr, leb, length, ltb, max, min, not, pos, refl, take, true, ℕ, ℤ, ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌*ℤ◌, ◌++◌,
+    ◌+◌, ◌+ℤ◌, ◌-◌, ◌-ℤ◌, ◌/◌, ◌<◌, ◌<ℤ◌, ◌>◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌≥◌, ◌⊎◌
+from Rattle.core.specs.Lemmas.Unsafe.Elements use
+    at_back, at_bound, at_front, at_set, at_set_other, at_set_same, at_take, drop_next, has_some,
+    swap_permutes, take_next
+from native.List use
+    elements, get_elem?, get_elem?-eq-get_or, get_elem?-eq-none, get_or, lengths, replicate, set
+from std.List use Perm, append-nil, append_assoc, map, reverse
+use std.List.Perm
+from std.Path use ap, subst, sym, ◌∙◌
+
+pub ruleset default_tactic = auto
+
+-- ---- Comparing lists
+
+pub lengths_differ : (xs ys : List ℕ) → length xs ≢ length ys → same xs ys ≡ false
+lengths_differ [] [] differ = absurd (differ refl)
+lengths_differ [] (y ∷ ys) differ = refl
+lengths_differ (x ∷ xs) [] differ = refl
+lengths_differ (x ∷ xs) (y ∷ ys) differ =
+  grind_qf (lengths_differ xs ys (λ e. differ (ap suc e)))
+
+-- Comparing from `i` is comparing the two bytes there, then the rest.
+pub same_next : (xs ys : List ℕ) (i : ℕ) {x y : ℕ} → get_elem? xs i ≡ Some x → get_elem? ys i ≡ Some y →
+  same (drop i xs) (drop i ys) ≡ (eqb x y && same (drop (i + 1) xs) (drop (i + 1) ys))
+same_next xs ys i at_x at_y = rw (drop_next xs i at_x, drop_next ys i at_y) refl
+
+pub same_end : (xs ys : List ℕ) (i : ℕ) → length xs ≤ i → length ys ≤ i → same (drop i xs) (drop i ys) ≡ true
+same_end xs ys i end_x end_y = rw (drop_of_length-le xs end_x, drop_of_length-le ys end_y) refl
+
+-- ---- Bits
+
+pub left_zero : (a b : ℕ) → bit_or a b ≡ 0 → a ≡ 0
+left_zero a b zero_or =
+  sym (bit_or-zero a) ∙ ap (bit_or a) (sym zero_or) ∙ sym (bit_or_assoc a a b) ∙
+  ap (λ c. bit_or c b) (bit_or_self a) ∙ zero_or
+
+pub or_xor_zero : (d x y : ℕ) → eqb (bit_or d (bit_xor x y)) 0 ≡ (eqb d 0 && eqb x y)
+or_xor_zero d x y = grind_qf (left_zero d (bit_xor x y), zero_left, both, bit_xor-eq-zero_iff x y)
+  where
+    zero_left : d ≡ 0 → bit_or d (bit_xor x y) ≡ bit_xor x y
+    zero_left e = rw e (zero-bit_or (bit_xor x y))
+    both : d ≡ 0 → x ≡ y → bit_or d (bit_xor x y) ≡ 0
+    both e same_byte = zero_left e ∙ (bit_xor-eq-zero_iff x y).1 same_byte
+
+-- ---- `same_bytes`
+
+pub same_bytes-returns-then-len-len {𝓁} : same_bytes-returns-then-len-len-goal {𝓁}
+same_bytes-returns-then-len-len known =
+  sym (lengths_differ _ _ λ e. known.if-len-len.is (known.len.ensures.value ∙ e ∙ sym known.len-2.ensures.value))
+
+pub same_bytes-returns-then-a-b {𝓁} : same_bytes-returns-then-a-b-goal {𝓁}
+same_bytes-returns-then-a-b known =
+  grind_qf (known.loop-i.invariant,
+    same_next known.args.a.now known.args.b.now known.loop-i.i known.element-a.is known.element-b.is)
+
+pub same_bytes-loop-i-preserved {𝓁} : same_bytes-loop-i-preserved-goal {𝓁}
+same_bytes-loop-i-preserved known =
+  grind_qf (known.loop-i.invariant,
+    same_next known.args.a.now known.args.b.now known.loop-i.i known.element-a.is known.element-b.is)
+
+pub same_bytes-returns {𝓁} : same_bytes-returns-goal {𝓁}
+same_bytes-returns known =
+  grind_qf (known.loop-i.invariant, same_end known.args.a.now known.args.b.now known.loop-i.i)
+
+-- ---- `same_secret`
+
+pub same_secret-returns-then-len-len {𝓁} : same_secret-returns-then-len-len-goal {𝓁}
+same_secret-returns-then-len-len known =
+  sym (lengths_differ _ _ λ e. known.if-len-len.is (known.len.ensures.value ∙ e ∙ sym known.len-2.ensures.value))
+
+pub same_secret-loop-i-preserved {𝓁} : same_secret-loop-i-preserved-goal {𝓁}
+same_secret-loop-i-preserved known =
+  grind_qf (known.loop-i.invariant,
+    same_next known.args.a.now known.args.b.now known.loop-i.i known.element-a.is known.element-b.is,
+    or_xor_zero known.loop-i.diff known.element-a.value known.element-b.value)
+
+pub same_secret-returns {𝓁} : same_secret-returns-goal {𝓁}
+same_secret-returns known =
+  grind_qf (known.loop-i.invariant, same_end known.args.a.now known.args.b.now known.loop-i.i)

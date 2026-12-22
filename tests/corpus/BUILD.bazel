@@ -1,0 +1,11 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+# Verifies one token, for run.py. Proved, so its verdict covers `verify` down to machine code.
+rattle_binary(
+    name = "corpus",
+    deps = [
+        "//:provenjwt",
+        "//crates/base64url:jwt_base64url",
+        "@rattle//library/std",
+    ],
+)

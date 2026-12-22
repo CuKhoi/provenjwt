@@ -1,0 +1,99 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+-- `Option`, `Bool` and the byte tests `same` and `contains`.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, ltb, not, refl, true, ℕ,
+    ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?
+from std.List use append_assoc, map
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.jwt_spec.specs.Bytes use bind, check, contains, same
+from Rattle.jwt_theorems.specs.Statements use OneOf
+
+pub none_some : {A : Type 0} {a : A} → None ≡ Some a → ⊥
+none_some e = cc
+
+pub some_inj : {A : Type 0} {a b : A} → Some a ≡ Some b → a ≡ b
+some_inj {A} {a} {b} e = cc
+
+pub false_true : false ≡ true → ⊥
+false_true e = cc
+
+pub and_true : (a b : Bool) → a && b ≡ true → (a ≡ true) × (b ≡ true)
+and_true true b e = (refl, e)
+and_true false b e = absurd (false_true e)
+
+pub true_and : (a b : Bool) → a ≡ true → b ≡ true → a && b ≡ true
+true_and true b p q = q
+true_and false b p q = p
+
+pub or_true : (a b : Bool) → a || b ≡ true → (a ≡ true) ⊎ (b ≡ true)
+or_true true b e = inl refl
+or_true false b e = inr e
+
+-- A chain of `bind`s that ends in `Some` went on at every step.
+pub bind_some : {A B : Type 0} (x : Option A) (k : A → Option B) (b : B) →
+  bind x k ≡ Some b → (a : A) × (x ≡ Some a) × (k a ≡ Some b)
+bind_some None k b e = absurd (none_some e)
+bind_some (Some a) k b e = (a, refl, e)
+
+pub bind_go : {A B : Type 0} (x : Option A) (k : A → Option B) (b : B) (a : A) →
+  x ≡ Some a → k a ≡ Some b → bind x k ≡ Some b
+bind_go x k b a e next = subst (λ (y : Option _). bind y k ≡ Some b) (sym e) next
+
+pub check_some : {B : Type 0} (ok : Bool) (k : ⊤ → Option B) (b : B) →
+  bind (check ok) k ≡ Some b → (ok ≡ true) × (k tt ≡ Some b)
+check_some true k b e = (refl, e)
+check_some false k b e = absurd (none_some e)
+
+pub check_go : {B : Type 0} (ok : Bool) (k : ⊤ → Option B) (b : B) →
+  ok ≡ true → k tt ≡ Some b → bind (check ok) k ≡ Some b
+check_go true k b e next = next
+check_go false k b e next = absurd (false_true e)
+
+pub refused_if : {A : Type 0} (x : Option A) → ((a : A) → x ≡ Some a → ⊥) → x ≡ None
+refused_if None never = refl
+refused_if (Some a) never = absurd (never a refl)
+
+pub same_sound : (a b : List ℕ) → same a b ≡ true → a ≡ b
+same_sound [] [] e = refl
+same_sound [] (y ∷ ys) e = absurd (false_true e)
+same_sound (x ∷ xs) [] e = absurd (false_true e)
+same_sound (x ∷ xs) (y ∷ ys) e =
+  let both = and_true (eqb x y) (same xs ys) e in
+  let heads : x ≡ y = grind_qf only (both.0) in
+  let tails = same_sound xs ys both.1 in
+  λ i. heads i ∷ tails i
+
+pub same_refl : (a : List ℕ) → same a a ≡ true
+same_refl [] = refl
+same_refl (x ∷ xs) = true_and (eqb x x) (same xs xs) grind_qf (same_refl xs)
+
+pub same_complete : (a b : List ℕ) → a ≡ b → same a b ≡ true
+same_complete a b e = subst (λ (c : List ℕ). same a c ≡ true) e (same_refl a)
+
+pub one_later : {A : Type 0} {x y : A} {ys : List A} → OneOf x ys → OneOf x (y ∷ ys)
+one_later (i, e) = (suc i, e)
+
+pub one_first : {A : Type 0} {x y : A} {ys : List A} → OneOf x (y ∷ ys) → (y ≡ x) ⊎ OneOf x ys
+one_first (zero, e) = inl (some_inj e)
+one_first (suc i, e) = inr (i, e)
+
+pub one_none : {A : Type 0} {x : A} → OneOf x [] → ⊥
+one_none (i, e) = none_some e
+
+pub contains_sound : (list : List (List ℕ)) (x : List ℕ) → contains list x ≡ true → OneOf x list
+contains_sound [] x e = absurd (false_true e)
+contains_sound (y ∷ ys) x e = elim (or_true (same y x) (contains ys x) e) [
+    | inl here ↦ (zero, ap {B = Option (List ℕ)} Some (same_sound y x here))
+    | inr later ↦ one_later (contains_sound ys x later)
+  ]
+
+pub contains_complete : (list : List (List ℕ)) (x : List ℕ) → OneOf x list → contains list x ≡ true
+contains_complete [] x one = absurd (one_none one)
+contains_complete (y ∷ ys) x one = elim (one_first one) [
+    | inl here ↦ grind_qf only (same_complete y x here)
+    | inr later ↦ grind_qf only (contains_complete ys x later)
+  ]

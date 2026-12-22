@@ -4,20 +4,20 @@
 
 **A JWT verifier whose security rules are theorems, not tests.**
 
-HS256 · compact JWS · written in [Rattle](https://github.com/anthropics/rattle), proved down to x86-64 machine code
+HS256 · compact JWS · written in [Rattle](https://github.com/anthropics/rattle), with proofs checked by AnTT
 
 ![status](https://img.shields.io/badge/status-research%20preview-orange)
-![proofs](https://img.shields.io/badge/proofs-not%20yet%20checked-lightgrey)
+![proofs](https://img.shields.io/badge/proofs-machine%20checked-success)
 ![corpus](https://img.shields.io/badge/attack%20corpus-158%20cases-success)
 ![license](https://img.shields.io/badge/license-Apache--2.0-blue)
 ![platform](https://img.shields.io/badge/platform-x86--64%20Linux-informational)
 
-[Why](#why) · [What will be proved](#what-will-be-proved) · [Trusted base](#what-is-not-proved-trusted-base) · [Status](#status) · [Attack corpus](#attack-corpus) · [Tiếng Việt](README.vi.md)
+[Why](#why) · [What is proved](#what-is-proved) · [Trusted base](#what-is-not-proved-trusted-base) · [Status](#status) · [Attack corpus](#attack-corpus) · [Tiếng Việt](README.vi.md)
 
 </div>
 
 > [!WARNING]
-> **Research preview. Do not use in production.** No proof in this repository has been machine-checked yet. Rattle itself is a research preview with [known holes](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md).
+> **Research preview. Do not use in production.** The proofs are machine-checked, but no one outside the project has reviewed the specification or the code. Rattle itself is a research preview with [known holes](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md).
 
 ---
 
@@ -58,9 +58,9 @@ flowchart LR
 
 The MAC is **always** HMAC-SHA256 with `config.key`. The header's `alg` is checked against the server's allow list, but it never chooses the algorithm.
 
-## What will be proved
+## What is proved
 
-`verify(token, config, now) -> Result<Claims, Error>` will carry a contract that the compiler checks. In plain words:
+`verify(token, config, now) -> Result<Claims, Error>` is proved equal to a short specification, [`verify_spec`](crates/spec/specs/Lib.antt), for every token, configuration and time. The theorems below follow from it. Their exact statements are in [`Statements.antt`](crates/theorems/specs/Statements.antt). In plain words:
 
 | # | Theorem |
 |---|---|
@@ -85,19 +85,35 @@ A proof is only as good as what it rests on. We trust:
 - **Third-party crates `sha256` and `hmac`** from [apenugon/rattle-seeds](https://github.com/apenugon/rattle-seeds) (Apache-2.0, pinned to commit `93962b78`). We use their proofs and do not rewrite them. Our [audit of their specifications](docs/seeds-audit.md) ran a Python transliteration against `hashlib`/`hmac` and RFC 4231: 318 of 318 checks passed. Their proofs build on our machine with no axioms reported, RFC 4231 test cases 1-7 pass, and a one-byte change to the HMAC pad makes the proof fail.
 - **Constant-time comparison.** Rattle cannot prove timing properties. The comparison is written to run in constant time, but only tests support that claim.
 
-No axioms are used to fill proof gaps. If one is ever needed, it will be listed here with the reason. No module will be built with `--unproved` and reported as proved.
+No axioms are used, and no module is built with `--unproved`.
+
+The contract of `verify` is a statement about Rattle's MIR. A program that uses it gets its own verdict about its machine code, and that verdict promises only what the program's `main` promises. Our corpus runner promises memory safety there, not which tokens it accepts. Error kinds are not specified: only acceptance and the returned claims are.
 
 ## Status
 
 | Phase | What | State |
 |---|---|---|
 | 0 | Environment: build Rattle from source, survey reusable primitives | 🟢 Rattle built (stages 4 and 5 byte-identical); `sha256` and `hmac` build with proofs |
-| 1 | Specification in AnTT and its plain-language review | 🟢 Approved; type-checks under AnTT |
-| 2 | Implementation and proofs | ⚪ Not started |
+| 1 | Specification in AnTT and its plain-language review | 🟢 Approved |
+| 2 | Implementation and proofs | 🟢 `verify` ≡ `verify_spec`, all functions total, no axioms |
 | 3 | Attack corpus, and an optional bench against popular libraries | 🟢 Corpus: 158 cases · 🟢 bench: [results](bench/results/RESULTS.md) |
-| 4 | Documentation | 🟡 This page |
+| 4 | Documentation | 🟢 This page |
 
-Each module's real proof state will be listed here once it is built.
+| Crate | Proved |
+|---|---|
+| [`provenjwt`](src/lib.rt) | `verify` ≡ `verify_spec` |
+| [`jwt_theorems`](crates/theorems) | theorems 1-6 from `verify_spec`, and that each byte string has one base64url text |
+| [`jwt_policy`](crates/policy) | token splitting, header rules, claim reading and claim checks |
+| [`jwt_json`](crates/json), [`jwt_scan`](crates/scan), [`jwt_view`](crates/view) | the strict JSON parser |
+| [`jwt_base64url`](crates/base64url), [`jwt_bytes`](crates/bytes) | strict decoding, byte comparison |
+| `hmac`, `sha256` | third party, see above |
+
+Theorem 7 is `#[total]` on every function. To test that the proofs bind, we planted fifteen bugs (a skipped check, an off-by-one in `exp`, a depth limit of 33, a weakened theorem and so on), and the build refused each one. `verify` also gives the expected answer on all 158 tokens of the corpus.
+
+```sh
+bazel build //...                                                        # checks every proof
+bazel build //tests/corpus && python3 -I tests/corpus/run.py bazel-bin/tests/corpus/corpus
+```
 
 ## Attack corpus
 

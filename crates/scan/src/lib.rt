@@ -1,0 +1,165 @@
+//! The JSON lexer. Each public function computes its namesake in the specification.
+//!
+//! A scanner takes the rest of the input, and returns the rest that it leaves.
+//! Clauses named `shorter` are for the callers' termination.
+
+#![targets("x86_64-linux")]
+
+ghost { use Rattle.jwt_spec.specs.Json as json };
+
+mod number;
+#[cfg(test)]
+mod tests;
+mod text;
+
+pub use number::{all_digits, number_text};
+pub use text::text_at;
+
+// ---- UTF-8
+
+/// For a lead byte: how many continuation bytes follow, and the range of the first of them.
+#[total]
+fn utf8_lead(b: u8) -> Option<(u8, u8, u8)>
+    ensures { result ≡ json.utf8_lead b }
+{
+    match b {
+        0xC2..=0xDF => Some((1, 0x80, 0xBF)),
+        0xE0 => Some((2, 0xA0, 0xBF)),
+        0xE1..=0xEC => Some((2, 0x80, 0xBF)),
+        0xED => Some((2, 0x80, 0x9F)),
+        0xEE..=0xEF => Some((2, 0x80, 0xBF)),
+        0xF0 => Some((3, 0x90, 0xBF)),
+        0xF1..=0xF3 => Some((3, 0x80, 0xBF)),
+        0xF4 => Some((3, 0x80, 0x8F)),
+        _ => None,
+    }
+}
+
+/// Whether the bytes are UTF-8 (RFC 3629).
+#[total]
+pub fn utf8_valid(s: &[u8]) -> bool
+    ensures { result ≡ json.utf8_valid s.now }
+{
+    // `owed` continuation bytes are still due, the next one in low..=high.
+    let (mut owed, mut low, mut high) = (0u8, 0u8, 0u8);
+    for &b in s {
+        if owed > 0 {
+            if b < low || b > high {
+                return false;
+            }
+            owed -= 1;
+            low = 0x80;
+            high = 0xBF;
+        } else if b < 0x80 {
+            low = 0;
+            high = 0;
+        } else if let Some((more, from, to)) = utf8_lead(b) {
+            owed = more;
+            low = from;
+            high = to;
+        } else {
+            return false;
+        }
+    }
+    owed == 0
+}
+
+// ---- Whitespace and punctuation
+
+/// What is left after any spaces, tabs, line feeds and carriage returns.
+#[total]
+pub fn skip_ws(s: &[u8]) -> &[u8]
+    ensures reads { result.now ≡ json.skip_ws s.now }
+    ensures shorter { length result.now ≤ length s.now }
+{
+    let mut rest = s;
+    while let [first, after @ ..] = rest {
+        let c = *first;
+        if c != 32 && c != 9 && c != 10 && c != 13 {
+            break;
+        }
+        rest = after;
+    }
+    rest
+}
+
+/// After whitespace, the byte `want`; gives what follows it.
+#[total]
+pub fn after_byte(want: u8, s: &[u8]) -> Option<&[u8]>
+    ensures reads {
+        elim result [ None ↦ json.after_byte want s.now ≡ None
+                    | Some rest ↦ json.after_byte want s.now ≡ Some rest.now ]
+    }
+    ensures shorter { elim result [ None ↦ ⊤ | Some rest ↦ length rest.now < length s.now ] }
+{
+    match skip_ws(s) {
+        [first, rest @ ..] => if *first == want { Some(rest) } else { None },
+        [] => None,
+    }
+}
+
+/// After whitespace, `,` (true: more to come) or the byte `close` (false: done).
+#[total]
+pub fn comma_or_close(close: u8, s: &[u8]) -> Option<(bool, &[u8])>
+    ensures reads {
+        elim result [ None ↦ json.comma_or_close close s.now ≡ None
+                    | Some r ↦ json.comma_or_close close s.now ≡ Some (r.0, r.1.now) ]
+    }
+    ensures shorter { elim result [ None ↦ ⊤ | Some r ↦ length r.1.now < length s.now ] }
+{
+    match skip_ws(s) {
+        [first, rest @ ..] => {
+            if *first == b',' {
+                Some((true, rest))
+            } else if *first == close {
+                Some((false, rest))
+            } else {
+                None
+            }
+        }
+        [] => None,
+    }
+}
+
+// ---- true, false, null
+
+/// `s` without the word at its front.
+#[total]
+fn after_word<'a>(word: &[u8], s: &'a [u8]) -> Option<&'a [u8]>
+    ensures {
+        elim result [ None ↦ json.after_word word.now s.now ≡ None
+                    | Some rest ↦ json.after_word word.now s.now ≡ Some rest.now ]
+    }
+{
+    let mut rest = s;
+    for &w in word {
+        match rest {
+            [first, after @ ..] => {
+                if *first != w {
+                    return None;
+                }
+                rest = after;
+            }
+            [] => return None,
+        }
+    }
+    Some(rest)
+}
+
+/// What follows `true`, `false` or `null`.
+#[total]
+pub fn literal(s: &[u8]) -> Option<&[u8]>
+    ensures reads {
+        elim result [ None ↦ json.literal s.now ≡ None
+                    | Some rest ↦ json.literal s.now ≡ Some rest.now ]
+    }
+    ensures shorter { elim result [ None ↦ ⊤ | Some rest ↦ length rest.now < length s.now ] }
+{
+    if let Some(rest) = after_word(&[b't', b'r', b'u', b'e'], s) {
+        return Some(rest);
+    }
+    if let Some(rest) = after_word(&[b'f', b'a', b'l', b's', b'e'], s) {
+        return Some(rest);
+    }
+    after_word(&[b'n', b'u', b'l', b'l'], s)
+}

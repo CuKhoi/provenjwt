@@ -20,8 +20,8 @@ run="docker run --rm -i --cpus ${PJ_CPUS:-8} --cpu-shares 2 --memory ${PJ_MEM:-1
 ws=/work/ws/$name
 
 # Replace the sources but keep MODULE.bazel.lock and bazel's own links.
-COPYFILE_DISABLE=1 tar --no-xattrs -czf - .bazelrc .bazelversion BUILD.bazel MODULE.bazel src proofs crates tests third_party |
-  ssh "$host" "$run --name pj-prove-$name-sync pj-rattle-builder:1 bash -c 'mkdir -p $ws && cd $ws && rm -rf src specs proofs crates tests third_party && tar -xzf -'"
+COPYFILE_DISABLE=1 tar --no-xattrs -czf - .bazelrc .bazelversion BUILD.bazel MODULE.bazel src specs proofs crates tests third_party attacks |
+  ssh "$host" "$run --name pj-prove-$name-sync pj-rattle-builder:1 bash -c 'mkdir -p $ws && cd $ws && rm -rf src specs proofs crates tests third_party attacks && tar -xzf -'"
 
 printf -v cmd '%q ' "$@"
 printf -v inner '%q' "echo common --disk_cache=/work/cache/disk > ~/.bazelrc && cd $ws && timeout ${PJ_TIMEOUT:-3600} $cmd"

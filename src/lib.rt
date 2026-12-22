@@ -1,6 +1,102 @@
-//! provenjwt: a JWT verifier with proofs.
+//! provenjwt verifies a JWT: a JWS in compact form, signed with HS256 (RFC 7515, RFC 7519).
 //!
-//! PLACEHOLDER: the crate has no code yet. Upstream crates such as
-//! rattle/examples/ray_tracer/lemmas also have a root with comments only.
+//! `verify` is proved equal to `verify_spec` in crates/spec/specs/Lib.antt, for every token, every
+//! configuration and every time. crates/theorems/specs/Statements.antt says what follows from that.
 
 #![targets("x86_64-linux")]
+
+pub use jwt_policy::{Claims, Config};
+
+use hmac::hmac_sha256;
+use jwt_base64url::decode;
+use jwt_bytes::same_secret;
+use jwt_json::parse_object;
+use jwt_policy::{claims_of, claims_ok, header_ok, key_ok, split};
+use std::vec::Vec;
+
+ghost { from Rattle.jwt_spec.specs use ok_of, verify_spec };
+
+/// Longer tokens are refused before any decoding, which bounds the work of one call.
+const MAX_TOKEN_LEN: usize = 65536;
+
+/// Why a token was refused. A hint for logs: that it is refused is proved, the reason is not.
+#[derive(Copy, Clone, PartialEq, Eq, Debug, Drop)]
+pub enum Error {
+    /// Longer than 64 KiB.
+    TooLong,
+    /// Not three parts joined by two dots.
+    Malformed,
+    /// The configured key has fewer than 32 bytes. This is a mistake of the server, not of the token.
+    KeyTooShort,
+    /// The signature is not base64url, or is not the MAC of the token under the key.
+    BadSignature,
+    /// The header is not base64url of one JSON object, has `crit`, or its `alg` is not allowed.
+    BadHeader,
+    /// The payload is not base64url of one JSON object, or a claim has the wrong type.
+    BadPayload,
+    /// Expired, not valid yet, or for another issuer or audience.
+    ClaimsRejected,
+}
+
+/// Checks `token` at the time `now`, in seconds since 1970 (UTC).
+///
+/// The signature is checked before the header and the payload are parsed.
+#[total]
+pub fn verify(token: &[u8], config: &Config, now: u64) -> Result<Claims, Error>
+    ensures { ok_of result ≡ verify_spec token.now config.now now }
+{
+    if token.len() > MAX_TOKEN_LEN {
+        return Err(Error::TooLong);
+    }
+    let Some((header, payload, signature, input)) = split(token) else {
+        return Err(Error::Malformed);
+    };
+    if !key_ok(&config.key) {
+        return Err(Error::KeyTooShort);
+    }
+    if !signature_accepted(&config.key, input, signature) {
+        return Err(Error::BadSignature);
+    }
+    if !header_accepted(&config.allowed_algs, header) {
+        return Err(Error::BadHeader);
+    }
+    let Some(claims) = claims_in(payload) else {
+        return Err(Error::BadPayload);
+    };
+    if !claims_ok(config, now, &claims) {
+        return Err(Error::ClaimsRejected);
+    }
+    Ok(claims)
+}
+
+/// Whether `signature` is base64url of the MAC of `input` under `key`.
+#[total]
+fn signature_accepted(key: &[u8], input: &[u8], signature: &[u8]) -> bool
+    ensures { result ≡ specs.signature_accepted key.now input.now signature.now }
+{
+    let Some(mac) = decode(signature) else { return false };
+    if mac.len() != 32 {
+        return false;
+    }
+    let expected = hmac_sha256(key, input);
+    same_secret(&mac, &expected)
+}
+
+#[total]
+fn header_accepted(allowed: &[Vec<u8>], header: &[u8]) -> bool
+    ensures { result ≡ specs.header_accepted allowed.now header.now }
+{
+    let Some(text) = decode(header) else { return false };
+    let Some(members) = parse_object(&text) else { return false };
+    header_ok(allowed, &members)
+}
+
+/// The claims of a payload that is still in base64url.
+#[total]
+fn claims_in(payload: &[u8]) -> Option<Claims>
+    ensures { result ≡ specs.claims_in payload.now }
+{
+    let Some(text) = decode(payload) else { return None };
+    let Some(members) = parse_object(&text) else { return None };
+    claims_of(text, &members)
+}

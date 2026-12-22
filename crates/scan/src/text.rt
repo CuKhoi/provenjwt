@@ -1,0 +1,169 @@
+//! Strings, with their escapes decoded.
+
+ghost { use Rattle.jwt_spec.specs.Json as json };
+
+#[total]
+fn hex(c: u8) -> Option<u32>
+    ensures reads { result ≡ json.hex c }
+    ensures small { elim result [ None ↦ ⊤ | Some x ↦ x < 16 ] }
+{
+    match c {
+        b'0'..=b'9' => Some((c - 48) as u32),
+        b'a'..=b'f' => Some((c - 87) as u32),
+        b'A'..=b'F' => Some((c - 55) as u32),
+        _ => None,
+    }
+}
+
+/// Four hex digits.
+#[total]
+fn hex4(s: &[u8]) -> Option<(u32, &[u8])>
+    ensures reads {
+        elim result [ None ↦ json.hex4 s.now ≡ None
+                    | Some r ↦ json.hex4 s.now ≡ Some (r.0, r.1.now) ]
+    }
+    ensures small { elim result [ None ↦ ⊤ | Some r ↦ r.0 < 0x10000 ] }
+    ensures shorter { elim result [ None ↦ ⊤ | Some r ↦ length r.1.now < length s.now ] }
+{
+    let [a, b, c, d, rest @ ..] = s else { return None };
+    let Some(w) = hex(*a) else { return None };
+    let Some(x) = hex(*b) else { return None };
+    let Some(y) = hex(*c) else { return None };
+    let Some(z) = hex(*d) else { return None };
+    Some((w * 4096 + x * 256 + y * 16 + z, rest))
+}
+
+/// Appends a code point as UTF-8.
+#[total]
+fn push_utf8(u: u32, out: &mut Vec<u8>)
+    requires { u < 0x110000 }
+    ensures { out.new ≡ out.old ++ json.utf8_encode u }
+{
+    if u < 0x80 {
+        out.push(u as u8);
+    } else if u < 0x800 {
+        out.push((0xC0 + u / 64) as u8);
+        out.push((0x80 + u % 64) as u8);
+    } else if u < 0x10000 {
+        out.push((0xE0 + u / 4096) as u8);
+        out.push((0x80 + (u / 64) % 64) as u8);
+        out.push((0x80 + u % 64) as u8);
+    } else {
+        out.push((0xF0 + u / 262144) as u8);
+        out.push((0x80 + (u / 4096) % 64) as u8);
+        out.push((0x80 + (u / 64) % 64) as u8);
+        out.push((0x80 + u % 64) as u8);
+    }
+}
+
+// The escapes append what they stand for to `out`. After `None`, `out` is of no use.
+
+/// After a high surrogate: `\u` and a low surrogate, else refused.
+#[total]
+fn low_surrogate<'a>(high: u32, s: &'a [u8], out: &mut Vec<u8>) -> Option<&'a [u8]>
+    requires { 0xD800 ≤ high × high ≤ 0xDBFF }
+    ensures reads {
+        elim result [ None ↦ json.low_surrogate high s.now ≡ None
+                    | Some rest ↦ (t : List ℕ) × (json.low_surrogate high s.now ≡ Some (t, rest.now))
+                                  × (out.new ≡ out.old ++ t) ]
+    }
+    ensures shorter { elim result [ None ↦ ⊤ | Some rest ↦ length rest.now < length s.now ] }
+{
+    let [a, b, digits @ ..] = s else { return None };
+    if *a != b'\\' || *b != b'u' {
+        return None;
+    }
+    let Some((low, rest)) = hex4(digits) else { return None };
+    if low < 0xDC00 || low > 0xDFFF {
+        return None;
+    }
+    push_utf8(0x10000 + (high - 0xD800) * 0x400 + (low - 0xDC00), out);
+    Some(rest)
+}
+
+/// After `\u`. A lone surrogate and `\u0000` are refused.
+#[total]
+fn unicode_escape<'a>(s: &'a [u8], out: &mut Vec<u8>) -> Option<&'a [u8]>
+    ensures reads {
+        elim result [ None ↦ json.unicode_escape s.now ≡ None
+                    | Some rest ↦ (t : List ℕ) × (json.unicode_escape s.now ≡ Some (t, rest.now))
+                                  × (out.new ≡ out.old ++ t) ]
+    }
+    ensures shorter { elim result [ None ↦ ⊤ | Some rest ↦ length rest.now < length s.now ] }
+{
+    let Some((u, rest)) = hex4(s) else { return None };
+    if u >= 0xD800 && u <= 0xDBFF {
+        return low_surrogate(u, rest, out);
+    }
+    if u >= 0xDC00 && u <= 0xDFFF || u == 0 {
+        return None;
+    }
+    push_utf8(u, out);
+    Some(rest)
+}
+
+/// The letter after a backslash, and the byte it stands for.
+#[total]
+fn simple_escape(c: u8) -> Option<u8>
+    ensures { result ≡ json.simple_escape c }
+{
+    match c {
+        b'"' => Some(b'"'),
+        b'\\' => Some(b'\\'),
+        b'/' => Some(b'/'),
+        b'b' => Some(8),
+        b'f' => Some(12),
+        b'n' => Some(b'\n'),
+        b'r' => Some(b'\r'),
+        b't' => Some(b'\t'),
+        _ => None,
+    }
+}
+
+/// After a backslash.
+#[total]
+fn escape<'a>(s: &'a [u8], out: &mut Vec<u8>) -> Option<&'a [u8]>
+    ensures reads {
+        elim result [ None ↦ json.escape s.now ≡ None
+                    | Some rest ↦ (t : List ℕ) × (json.escape s.now ≡ Some (t, rest.now))
+                                  × (out.new ≡ out.old ++ t) ]
+    }
+    ensures shorter { elim result [ None ↦ ⊤ | Some rest ↦ length rest.now < length s.now ] }
+{
+    let [c, rest @ ..] = s else { return None };
+    if *c == b'u' {
+        return unicode_escape(rest, out);
+    }
+    let Some(b) = simple_escape(*c) else { return None };
+    out.push(b);
+    Some(rest)
+}
+
+/// After the opening quote: the decoded bytes, and the input after the closing quote.
+#[total]
+pub fn text_at(s: &[u8]) -> Option<(Vec<u8>, &[u8])>
+    ensures reads {
+        elim result [ None ↦ json.text_at s.now ≡ None
+                    | Some r ↦ json.text_at s.now ≡ Some (r.0, r.1.now) ]
+    }
+    ensures shorter { elim result [ None ↦ ⊤ | Some r ↦ length r.1.now < length s.now ] }
+{
+    let mut out = Vec::new();
+    let mut rest = s;
+    while let [first, after @ ..] = rest {
+        let c = *first;
+        if c == b'"' {
+            return Some((out, after));
+        }
+        if c == b'\\' {
+            let Some(next) = escape(after, &mut out) else { return None };
+            rest = next;
+        } else if c < 32 {
+            return None;
+        } else {
+            out.push(c);
+            rest = after;
+        }
+    }
+    None
+}
