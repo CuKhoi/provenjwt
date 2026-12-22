@@ -1,0 +1,33 @@
+//! Checks a token at the current time: `JWT_KEY=secret check TOKEN`. Prints its claims, or why it is refused.
+
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+
+use provenjwt::{Config, verify};
+use std::process::ExitCode;
+use std::time::{SystemTime, UNIX_EPOCH};
+
+fn main() -> ExitCode {
+    let token = std::env::args().nth(1).expect("usage: JWT_KEY=secret check TOKEN");
+    let key = std::env::var("JWT_KEY").expect("JWT_KEY is not set");
+    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
+
+    let config = Config {
+        allowed_algs: vec![b"HS256".to_vec()],
+        key: key.into_bytes(),
+        expected_iss: Some(b"https://issuer.example".to_vec()),
+        expected_aud: None,
+        require_exp: true,
+        leeway: 30,
+    };
+    match verify(token.as_bytes(), &config, now) {
+        Ok(claims) => {
+            println!("accepted: {}", String::from_utf8_lossy(&claims.payload));
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            println!("refused: {error:?}");
+            ExitCode::FAILURE
+        }
+    }
+}

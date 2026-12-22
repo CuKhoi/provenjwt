@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- `examples/check`, a program that checks one token, with a test.
+
 ## 0.1.0
 
 First release, as a research preview. Do not use it in production: no one outside the project has
