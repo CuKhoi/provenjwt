@@ -42,6 +42,7 @@ AUD = "api.example"
 LEEWAY = 60
 MIN_KEY = 32  # bytes; shorter HMAC keys (including empty) reject
 MAX_TOKEN = 65536  # bytes; longer tokens reject
+MAX_HEADER = 4096  # base64url characters; longer headers reject
 MAX_DEPTH = 32  # JSON nesting; top-level object = 1, arrays and objects both count
 
 B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
@@ -969,6 +970,210 @@ def apply_profiles():
     assert not missing, f"no profile for {missing}"
 
 
+# ---------------------------------------------------------------- key sets (keysets.jsonl)
+
+KEY_A = b"provenjwt key set, test key A 01"  # 32 bytes each, test-only secrets
+KEY_B = b"provenjwt key set, test key B 02"
+KEYSETS = []
+
+
+def oct_jwk(secret: bytes = KEY_A, **kw) -> str:
+    """JWK text of an HS256 secret; keyword None removes a member."""
+    d = {"kty": "oct", "alg": "HS256", "k": b64u(secret)}
+    d.update(kw)
+    return J({k: v for k, v in d.items() if v is not None}).decode()
+
+
+def ktoken(secret: bytes, **header) -> str:
+    return jws(J({"alg": "HS256", **header}), P(sub="admin"), key=secret)
+
+
+def add_keys(id, title, jwks, token, expected, profile, basis, refs):
+    assert re.fullmatch(r"k\d{2}-[a-z0-9-]+", id), id
+    KEYSETS.append({"id": id, "title": title, "jwks": jwks, "token": token,
+                    "allowed_algs": ["HS256"], "now": NOW, "expected": expected,
+                    "profile": profile, "reason": basis, "references": refs})
+
+
+def build_keysets():
+    JWS_KID = RFC + "rfc7515#section-4.1.4"
+    JWK_KID = RFC + "rfc7517#section-4.5"
+    ONE_ALG = RFC + "rfc8725#section-3.1"
+    a, b = oct_jwk(KEY_A, kid="a"), oct_jwk(KEY_B, kid="b")
+    kid_is_hint = ("RFC 7515 Sec. 4.1.4 calls `kid` a hint and leaves a mismatch open; "
+                   "provenjwt refuses instead of trying other keys")
+
+    # ---- choosing by kid
+    for id, title, jwks, token, expected, profile, basis in [
+        ("k01-second-of-two", "Two keys; the token names the second", [a, b], ktoken(KEY_B, kid="b"),
+         "accept", "rfc", "the named key verifies the token"),
+        ("k02-first-of-two", "Two keys; the token names the first", [a, b], ktoken(KEY_A, kid="a"),
+         "accept", "rfc", "the named key verifies the token"),
+        ("k03-order-does-not-matter", "The set of k02 in the other order", [b, a], ktoken(KEY_A, kid="a"),
+         "accept", "rfc", "the order of keys in a JWK Set has no meaning (RFC 7517 Sec. 5.1)"),
+        ("k04-kid-escaped", "The token writes its kid with a JSON escape", [a, b],
+         jws(b'{"alg":"HS256","kid":"\\u0061"}', P(sub="admin"), key=KEY_A),
+         "accept", "rfc", "strings are compared after unescaping (RFC 8259 Sec. 8.3)"),
+        ("k05-case-sensitive", "Keys \"a\" and \"A\"; the token names \"A\"", [a, oct_jwk(KEY_B, kid="A")],
+         ktoken(KEY_B, kid="A"), "accept", "rfc", "`kid` is case-sensitive"),
+        ("k06-case-folded", "Keys \"a\" and \"A\"; signed by \"a\" but names \"A\"",
+         [a, oct_jwk(KEY_B, kid="A")], ktoken(KEY_A, kid="A"), "reject", "strict", kid_is_hint),
+        ("k07-other-kid", "Signed by \"a\" but names \"b\"", [a, b], ktoken(KEY_A, kid="b"),
+         "reject", "strict", kid_is_hint),
+        ("k08-unknown-kid", "Signed by \"a\" but names a key that isn't there", [a, b],
+         ktoken(KEY_A, kid="retired"), "reject", "strict", kid_is_hint),
+        ("k09-empty-kid", "Signed by \"a\" with an empty kid", [a, b], ktoken(KEY_A, kid=""),
+         "reject", "strict", kid_is_hint),
+        ("k10-no-kid-two-keys", "Two keys and a token without kid", [a, b], ktoken(KEY_A),
+         "reject", "strict", "`kid` is optional; provenjwt doesn't try keys one by one"),
+        ("k11-no-kid-one-key", "One key and a token without kid", [a], ktoken(KEY_A),
+         "accept", "strict", "`kid` is optional and there is nothing to choose, but a verifier may ask for it"),
+        ("k12-unnamed-only-key", "One key without kid; the token has one", [oct_jwk()], ktoken(KEY_A, kid="a"),
+         "accept", "strict", "`kid` is optional in a JWK and there is nothing to compare it with"),
+        ("k13-other-kid-one-key", "One key \"a\"; signed by it but names \"b\"", [a], ktoken(KEY_A, kid="b"),
+         "reject", "strict", kid_is_hint),
+        ("k14-same-kid-first", "Two keys share a kid; signed by the first", [a, oct_jwk(KEY_B, kid="a")],
+         ktoken(KEY_A, kid="a"), "reject", "strict",
+         "RFC 7517 Sec. 4.5 says keys SHOULD have distinct `kid`s; provenjwt refuses an ambiguous one"),
+        ("k15-same-kid-second", "Two keys share a kid; signed by the second", [a, oct_jwk(KEY_B, kid="a")],
+         ktoken(KEY_B, kid="a"), "reject", "strict",
+         "RFC 7517 Sec. 4.5 says keys SHOULD have distinct `kid`s; provenjwt refuses an ambiguous one"),
+        ("k16-unnamed-is-no-wildcard", "An unnamed key next to \"b\"; signed by the unnamed one, names an "
+         "unknown key", [oct_jwk(), b], ktoken(KEY_A, kid="retired"), "reject", "strict", kid_is_hint),
+        ("k17-unnamed-does-not-block", "An unnamed key next to \"b\"; the token names \"b\"", [oct_jwk(), b],
+         ktoken(KEY_B, kid="b"), "accept", "rfc", "the named key verifies the token"),
+        ("k18-kid-number", "The kid is a number", [oct_jwk(kid="7")], ktoken(KEY_A, kid=7),
+         "reject", "rfc", "the header's `kid` MUST be a case-sensitive string"),
+        ("k19-kid-null", "The kid is null", [a], ktoken(KEY_A, kid=None), "reject", "rfc",
+         "the header's `kid` MUST be a case-sensitive string"),
+        ("k20-kid-array", "The kid is an array that holds the right name", [a], ktoken(KEY_A, kid=["a"]),
+         "reject", "rfc", "the header's `kid` MUST be a case-sensitive string"),
+        ("k21-kid-path", "The kid is a path to an empty file; signed with an empty key", [a, b],
+         ktoken(b"", kid="../../../../dev/null"), "reject", "rfc", "no key of the server signed the token"),
+        ("k22-kid-sql", "The kid is an SQL injection that returns a chosen key", [a, b],
+         ktoken(b"x" * 32, kid="' UNION SELECT '" + "x" * 32), "reject", "rfc",
+         "no key of the server signed the token"),
+        ("k23-no-keys", "The server has no keys; signed with an empty key", [], ktoken(b""), "reject", "rfc",
+         "no key of the server signed the token"),
+    ]:
+        add_keys(id, title, jwks, token, expected, profile, basis, [JWS_KID, JWK_KID])
+
+    # ---- a public key as the HMAC secret, under every spelling that got past some library's guard
+    rsa = json.loads(JWK)
+    pub = [
+        ("k30-public-jwk", "a public RSA JWK", JWK),
+        ("k31-public-jwk-rs256", "the same with alg RS256", J({**rsa, "alg": "RS256"}).decode()),
+        ("k32-public-jwk-spaces", "the same with spaces", json.dumps(rsa, indent=1)),
+        ("k33-public-jwk-in-set", "the same inside a JWK Set", J({"keys": [rsa]}).decode()),
+        ("k34-public-jwk-in-array", "the same inside an array", J([rsa]).decode()),
+        ("k35-public-jwk-bom", "the same after a byte order mark", "\ufeff" + JWK),
+        ("k36-public-pem", "a public key in PEM", PEM_STR),
+        ("k37-public-pem-spaces", "the PEM after a space and a line break", " \n" + PEM_STR),
+        ("k38-public-pem-bom", "the PEM after a byte order mark", "\ufeff" + PEM_STR),
+        ("k39-public-pem-comment", "the PEM after a line of text", "key of issuer.example\n" + PEM_STR),
+        ("k40-public-pem-crlf", "the PEM with Windows line ends", PEM_STR.replace("\n", "\r\n")),
+        ("k41-public-der-base64", "the PEM's body without its first and last line",
+         "".join(PEM_STR.splitlines()[1:-1])),
+        ("k42-public-ec-jwk", "a public P-256 JWK (the example of RFC 7517 App. A.1)", J({
+            "kty": "EC", "crv": "P-256", "x": "MKBCTNIcKUSDii11ySs3526iDZ8AiTo7Tu6KPAqv7D4",
+            "y": "4Etl6SRW2YiLUrN5vfvVHuhp7x8PxltmWWlbbM4IFyM"}).decode()),
+        ("k43-public-ed25519-jwk", "a public Ed25519 JWK (the example of RFC 8037 App. A.2)", J({
+            "kty": "OKP", "crv": "Ed25519", "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"}).decode()),
+    ]
+    confusion = [ONE_ALG] + GHSA["CVE-2026-48526"]
+    for id, what, text in pub:
+        add_keys(id, "The server's key is " + what + "; signed with that text as the secret", [text],
+                 ktoken(text.encode()), "reject", "rfc", "a public key is never an HMAC secret", confusion)
+    add_keys("k44-public-next-to-secret", "A public RSA JWK \"a\" next to a secret \"b\"; signed with the text of \"a\"",
+             [J({**rsa, "kid": "a"}).decode(), b], ktoken(J({**rsa, "kid": "a"}), kid="a"),
+             "reject", "rfc", "a public key is never an HMAC secret", confusion)
+    x = "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    add_keys("k45-ed25519-bytes", "The Ed25519 key of k43; signed with its 32 bytes as the secret",
+             [J({"kty": "OKP", "crv": "Ed25519", "x": x}).decode()], ktoken(strict_b64(x)),
+             "reject", "rfc", "a public key is never an HMAC secret", confusion)
+
+    # ---- what the JWK says about its secret; the token is always signed with it
+    use, ops, dup = RFC + "rfc7517#section-4.2", RFC + "rfc7517#section-4.3", RFC + "rfc7517#section-4"
+    one = "RFC 8725 Sec. 3.1: a key is used with one algorithm only, and this is checked"
+    for id, title, jwk, expected, profile, basis, refs in [
+        ("k50-alg-hs512", "The JWK says HS512", oct_jwk(alg="HS512"), "reject", "rfc", one, [ONE_ALG]),
+        ("k51-alg-rs256", "The JWK says oct but RS256", oct_jwk(alg="RS256"), "reject", "rfc", one, [ONE_ALG]),
+        ("k52-alg-missing", "The JWK names no algorithm", oct_jwk(alg=None), "reject", "strict",
+         "RFC 7517 Sec. 4.4 makes `alg` optional; provenjwt needs it to bind the key", [ONE_ALG]),
+        ("k53-kty-rsa-with-k", "The JWK says RSA, but has HS256 and a k", oct_jwk(kty="RSA"), "reject", "rfc",
+         "RFC 7518 Sec. 6.1: `k` belongs to `oct` keys only", [RFC + "rfc7518#section-6.1"]),
+        ("k54-kty-missing", "The JWK has no kty", oct_jwk(kty=None), "reject", "rfc",
+         "RFC 7517 Sec. 4.1: `kty` MUST be present", [RFC + "rfc7517#section-4.1"]),
+        ("k55-use-sig", "use is sig", oct_jwk(use="sig"), "accept", "rfc", "the key is for signatures", [use]),
+        ("k56-use-enc", "use is enc", oct_jwk(use="enc"), "reject", "strict",
+         "RFC 7517 Sec. 4.2 says what the key is for, without a MUST for the verifier", [use]),
+        ("k57-ops-sign-verify", "key_ops is sign and verify", oct_jwk(key_ops=["sign", "verify"]), "accept", "rfc",
+         "the key may verify", [ops]),
+        ("k58-ops-sign-only", "key_ops is sign only", oct_jwk(key_ops=["sign"]), "reject", "strict",
+         "RFC 7517 Sec. 4.3 says what the key is for, without a MUST for the verifier", [ops]),
+        ("k59-ops-repeated", "key_ops has verify twice", oct_jwk(key_ops=["verify", "verify"]), "reject", "strict",
+         "RFC 7517 Sec. 4.3 forbids repeated values, but asks no check of the reader", [ops]),
+        ("k60-ops-mixed", "key_ops has verify and decrypt", oct_jwk(key_ops=["verify", "decrypt"]), "reject",
+         "strict", "RFC 7517 Sec. 4.3: unrelated operations SHOULD NOT be combined", [ops]),
+        ("k61-kty-twice", "kty stands twice, RSA then oct",
+         '{"kty":"RSA",' + oct_jwk()[1:], "reject", "strict",
+         "RFC 7517 Sec. 4 lets a reader refuse, or take the last one", [dup]),
+        ("k62-k-padded", "k has base64 padding", oct_jwk(k=b64u(KEY_A) + "="), "reject", "strict",
+         "RFC 7515 Sec. 2 omits padding; provenjwt wants the canonical form", [RFC + "rfc7518#section-6.4.1"]),
+        ("k63-kid-number", "The JWK's kid is a number", oct_jwk(kid=7), "reject", "rfc",
+         "a JWK's `kid` MUST be a case-sensitive string", [JWK_KID]),
+        ("k64-unknown-member", "The JWK has a member that nobody knows", oct_jwk(note="x"), "accept", "rfc",
+         "RFC 7517 Sec. 4: unknown members MUST be ignored", [dup]),
+    ]:
+        add_keys(id, title, [jwk], ktoken(KEY_A), expected, profile, basis, refs)
+    for id, title, jwk, secret in [
+        ("k65-k-missing", "The JWK has no k; signed with an empty key", oct_jwk(k=None), b""),
+        ("k66-k-empty", "The JWK's k is empty; signed with an empty key", oct_jwk(b""), b""),
+        ("k67-k-short", "The secret has 31 bytes", oct_jwk(b"s" * 31), b"s" * 31),
+    ]:
+        add_keys(id, title, [jwk], ktoken(secret), "reject", "rfc",
+                 "RFC 7518 Sec. 3.2: an HS256 key MUST have at least 256 bits", [RFC + "rfc7518#section-3.2"])
+
+    # ---- work that anyone can make the server do
+    for id, size, expected in [("k70-header-4096", 3072, "accept"), ("k71-header-4098", 3073, "reject")]:
+        head = J({"alg": "HS256", "x": ""})
+        head = head[:-2] + b"x" * (size - len(head)) + head[-2:]
+        add_keys(id, f"The header has {len(b64u(head))} characters in base64url", [oct_jwk()],
+                 jws(head, P(sub="admin"), key=KEY_A), expected, "strict",
+                 "provenjwt reads at most 4096 characters of header before it checks the signature",
+                 [RFC + "rfc7515#section-5.2"])
+
+
+def reference_key(text: str):
+    """(kid or None, secret) of a JWK text, by the provenjwt rules."""
+    d = strict_json_object(text.encode())
+    if d.get("kty") != "oct" or d.get("alg") != "HS256" or d.get("use", "sig") != "sig":
+        raise Reject("not an HS256 secret")
+    if "key_ops" in d and d["key_ops"] not in (["verify"], ["sign", "verify"], ["verify", "sign"]):
+        raise Reject("key_ops")
+    if not isinstance(d.get("kid", ""), str) or not isinstance(d.get("k"), str):
+        raise Reject("kid or k type")
+    return d.get("kid"), strict_b64(d["k"])
+
+
+def reference_keyset(c: dict) -> str:
+    try:
+        keys = [reference_key(t) for t in c["jwks"]]
+        head = strict_json_object(strict_b64(c["token"].split(".")[0]))
+        if not isinstance(head.get("kid", ""), str):
+            raise Reject("kid type")
+        asked = head.get("kid")
+        if len(keys) == 1:
+            found = [k for k in keys if None in (asked, k[0]) or asked == k[0]]
+        else:
+            found = [k for k in keys if asked is not None and asked == k[0]]
+        if len(found) != 1:
+            raise Reject("no key, or more than one")
+    except Reject:
+        return "reject"
+    return reference_verify(c["token"], cfg(key_hex=found[0][1].hex(), allowed_algs=c["allowed_algs"], now=c["now"]))
+
+
 # ---------------------------------------------------------------- self-checks
 
 
@@ -1065,6 +1270,8 @@ def reference_verify(token: str, c: dict) -> str:
         parts = token.split(".")
         if len(parts) != 3:
             raise Reject("parts")
+        if len(parts[0]) > MAX_HEADER:
+            raise Reject("header too long")
         key = bytes.fromhex(c["key_hex"])
         if len(key) < MIN_KEY:
             raise Reject("key shorter than 32 bytes")
@@ -1123,6 +1330,13 @@ def self_check():
             errors.append(f"{cid}: reference verifier says {got}, expected {c['expected']}")
         if not tok.isascii():
             errors.append(f"{cid}: token not ASCII")
+    for c in KEYSETS:
+        got = reference_keyset(c)
+        if got != c["expected"]:
+            errors.append(f"{c['id']}: reference verifier says {got}, expected {c['expected']}")
+    ids = [c["id"] for c in KEYSETS]
+    if ids != sorted(set(ids)):
+        errors.append("keysets: ids repeated or out of order")
     if errors:
         sys.exit("self-check FAILED:\n  " + "\n  ".join(errors))
 
@@ -1130,6 +1344,7 @@ def self_check():
 # ---------------------------------------------------------------- output
 
 BEGIN, END = "<!-- cases:begin -->", "<!-- cases:end -->"
+KBEGIN, KEND = "<!-- keysets:begin -->", "<!-- keysets:end -->"
 
 
 def large_files() -> dict:
@@ -1167,7 +1382,14 @@ def render(readme_text: str) -> dict:
     table = BEGIN + "\n" + summary + "\n\n" + "\n".join(rows) + "\n" + END
     pre, rest = readme_text.split(BEGIN, 1)
     _, post = rest.split(END, 1)
-    out["README.md"] = (pre + table + post).encode()
+    text = pre + table + post
+    out["keysets.jsonl"] = "".join(json.dumps(c, ensure_ascii=True) + "\n" for c in KEYSETS).encode()
+    rows = ["| id | what | expected | profile |", "|---|---|---|---|"]
+    rows += [f"| `{c['id']}` | {c['title']} | {c['expected']} | {c['profile']} |" for c in KEYSETS]
+    pre, rest = text.split(KBEGIN, 1)
+    _, post = rest.split(KEND, 1)
+    text = pre + KBEGIN + f"\n{len(KEYSETS)} cases.\n\n" + "\n".join(rows) + "\n" + KEND + post
+    out["README.md"] = text.encode()
     return out
 
 
@@ -1183,6 +1405,7 @@ def main():
         sys.exit("usage: python3 -I attacks/generate.py [--check | --large DIR]")
     build_cases()
     apply_profiles()
+    build_keysets()
     self_check()
     if args[:1] == ["--large"]:
         write(Path(args[1]), large_files())
@@ -1191,7 +1414,7 @@ def main():
     files = render((HERE / "README.md").read_text(encoding="utf-8"))
     if not args:
         write(HERE, files)
-        print(f"wrote {len(CASES)} cases to {HERE / 'tokens.jsonl'}")
+        print(f"wrote {len(CASES)} cases to {HERE / 'tokens.jsonl'} and {len(KEYSETS)} to keysets.jsonl")
         return
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -1209,7 +1432,7 @@ def main():
     if bad:
         sys.exit(f"--check FAILED: {sorted(bad)}")
     print(f"--check OK: {len(files)} repo files byte-identical, {len(got)} large tokens match "
-          f"token_sha256, {len(CASES)} cases")
+          f"token_sha256, {len(CASES)} tokens and {len(KEYSETS)} key sets")
 
 
 if __name__ == "__main__":

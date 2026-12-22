@@ -38,3 +38,17 @@ Large tokens (`size` category) are not stored in the repo. Such a case has no `t
 |---|---|---|
 | `token_file` | string | File name inside the directory written by `python3 -I attacks/generate.py --large DIR` |
 | `token_sha256` | string | Lowercase hex SHA-256 of that file's bytes, to confirm a local copy |
+
+## Key sets
+
+`attacks/keysets.jsonl`: one JSON object per line, UTF-8, sorted by `id`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | string | Stable id, `kNN-short-name` |
+| `title` | string | One line |
+| `jwks` | list of strings | The server's keys, each the exact text it has. Most are JWKs; some are PEM or other text that must not become an HMAC secret |
+| `token` | string | The compact JWS |
+| `allowed_algs`, `now` | | As in `config` above. No issuer or audience is expected, and `leeway` is 0 |
+| `expected` | `"reject"` or `"accept"` | `reject` also covers a library that refuses to load a key |
+| `profile`, `reason`, `references` | | As above |

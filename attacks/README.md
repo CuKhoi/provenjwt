@@ -13,8 +13,9 @@ The corpus does not depend on any language, so you can run it against your own J
 | Path | What |
 |---|---|
 | `tokens.jsonl` | One case per line, sorted by `id`. The format is in [`SCHEMA.md`](SCHEMA.md). |
+| `keysets.jsonl` | One key set and token per line: does the library choose the right key? See [below](#key-sets). |
 | `keys/rsa_public.pem` | 2048-bit RSA **public** key, generated once with `openssl genpkey`. The private key was discarded and is not in the repo. |
-| `generate.py` | Builds `tokens.jsonl` and the case table below; `--large DIR` writes the large tokens. Python 3 stdlib only. |
+| `generate.py` | Builds `tokens.jsonl`, `keysets.jsonl` and the tables below; `--large DIR` writes the large tokens. Python 3 stdlib only. |
 
 Fixed inputs: HMAC key `provenjwt attack corpus key 0001` (32 ASCII bytes, `config.key_hex`),
 `now = 1767225600` (2026-01-01T00:00:00Z), `leeway = 0` unless a case says otherwise.
@@ -54,6 +55,7 @@ generated too. The text around it is hand-written.
   byte for byte after JSON unescaping. `none` is never accepted.
 - An HMAC key shorter than 32 bytes (including an empty key) always rejects.
 - A token longer than 65536 bytes rejects.
+- A header longer than 4096 characters in base64url rejects.
 - The token has exactly 3 parts, each strict unpadded canonical base64url. Nothing is trimmed:
   surrounding whitespace rejects.
 - The signature is exactly 32 bytes and equals HMAC-SHA256(key, `header.payload` as sent).
@@ -332,3 +334,81 @@ When the RFCs leave room, the case is `strict`, so that no library is wrongly fl
 | `222-size-65536` | size | - | accept | strict |
 | `223-size-65537` | size | - | reject | strict |
 <!-- cases:end -->
+
+## Key sets
+
+`keysets.jsonl` asks another question than `tokens.jsonl`: given the server's keys as JWK texts, does the
+library use the right one, and only for its own algorithm? It has key rotation, missing, unknown and repeated
+`kid`s, JWKs that aren't for HS256, and public keys in 14 forms (12 of one
+RSA key), each used as an HMAC secret. PyJWT, fast-jwt and Authlib blocked some of these forms and had to
+come back for others: GHSA-p4g4-x82p-q773, GHSA-r6x4-923q-g947, GHSA-w2cx-738m-mc7w, GHSA-ww5h-9m49-7xx4,
+GHSA-7vr2-2fgp-9w7p.
+
+Give your library the texts in `jwks` the way your application would load them. A library that refuses a key
+when it loads it has rejected the case. The fields are in [`SCHEMA.md`](SCHEMA.md#key-sets).
+
+<!-- keysets:begin -->
+59 cases.
+
+| id | what | expected | profile |
+|---|---|---|---|
+| `k01-second-of-two` | Two keys; the token names the second | accept | rfc |
+| `k02-first-of-two` | Two keys; the token names the first | accept | rfc |
+| `k03-order-does-not-matter` | The set of k02 in the other order | accept | rfc |
+| `k04-kid-escaped` | The token writes its kid with a JSON escape | accept | rfc |
+| `k05-case-sensitive` | Keys "a" and "A"; the token names "A" | accept | rfc |
+| `k06-case-folded` | Keys "a" and "A"; signed by "a" but names "A" | reject | strict |
+| `k07-other-kid` | Signed by "a" but names "b" | reject | strict |
+| `k08-unknown-kid` | Signed by "a" but names a key that isn't there | reject | strict |
+| `k09-empty-kid` | Signed by "a" with an empty kid | reject | strict |
+| `k10-no-kid-two-keys` | Two keys and a token without kid | reject | strict |
+| `k11-no-kid-one-key` | One key and a token without kid | accept | strict |
+| `k12-unnamed-only-key` | One key without kid; the token has one | accept | strict |
+| `k13-other-kid-one-key` | One key "a"; signed by it but names "b" | reject | strict |
+| `k14-same-kid-first` | Two keys share a kid; signed by the first | reject | strict |
+| `k15-same-kid-second` | Two keys share a kid; signed by the second | reject | strict |
+| `k16-unnamed-is-no-wildcard` | An unnamed key next to "b"; signed by the unnamed one, names an unknown key | reject | strict |
+| `k17-unnamed-does-not-block` | An unnamed key next to "b"; the token names "b" | accept | rfc |
+| `k18-kid-number` | The kid is a number | reject | rfc |
+| `k19-kid-null` | The kid is null | reject | rfc |
+| `k20-kid-array` | The kid is an array that holds the right name | reject | rfc |
+| `k21-kid-path` | The kid is a path to an empty file; signed with an empty key | reject | rfc |
+| `k22-kid-sql` | The kid is an SQL injection that returns a chosen key | reject | rfc |
+| `k23-no-keys` | The server has no keys; signed with an empty key | reject | rfc |
+| `k30-public-jwk` | The server's key is a public RSA JWK; signed with that text as the secret | reject | rfc |
+| `k31-public-jwk-rs256` | The server's key is the same with alg RS256; signed with that text as the secret | reject | rfc |
+| `k32-public-jwk-spaces` | The server's key is the same with spaces; signed with that text as the secret | reject | rfc |
+| `k33-public-jwk-in-set` | The server's key is the same inside a JWK Set; signed with that text as the secret | reject | rfc |
+| `k34-public-jwk-in-array` | The server's key is the same inside an array; signed with that text as the secret | reject | rfc |
+| `k35-public-jwk-bom` | The server's key is the same after a byte order mark; signed with that text as the secret | reject | rfc |
+| `k36-public-pem` | The server's key is a public key in PEM; signed with that text as the secret | reject | rfc |
+| `k37-public-pem-spaces` | The server's key is the PEM after a space and a line break; signed with that text as the secret | reject | rfc |
+| `k38-public-pem-bom` | The server's key is the PEM after a byte order mark; signed with that text as the secret | reject | rfc |
+| `k39-public-pem-comment` | The server's key is the PEM after a line of text; signed with that text as the secret | reject | rfc |
+| `k40-public-pem-crlf` | The server's key is the PEM with Windows line ends; signed with that text as the secret | reject | rfc |
+| `k41-public-der-base64` | The server's key is the PEM's body without its first and last line; signed with that text as the secret | reject | rfc |
+| `k42-public-ec-jwk` | The server's key is a public P-256 JWK (the example of RFC 7517 App. A.1); signed with that text as the secret | reject | rfc |
+| `k43-public-ed25519-jwk` | The server's key is a public Ed25519 JWK (the example of RFC 8037 App. A.2); signed with that text as the secret | reject | rfc |
+| `k44-public-next-to-secret` | A public RSA JWK "a" next to a secret "b"; signed with the text of "a" | reject | rfc |
+| `k45-ed25519-bytes` | The Ed25519 key of k43; signed with its 32 bytes as the secret | reject | rfc |
+| `k50-alg-hs512` | The JWK says HS512 | reject | rfc |
+| `k51-alg-rs256` | The JWK says oct but RS256 | reject | rfc |
+| `k52-alg-missing` | The JWK names no algorithm | reject | strict |
+| `k53-kty-rsa-with-k` | The JWK says RSA, but has HS256 and a k | reject | rfc |
+| `k54-kty-missing` | The JWK has no kty | reject | rfc |
+| `k55-use-sig` | use is sig | accept | rfc |
+| `k56-use-enc` | use is enc | reject | strict |
+| `k57-ops-sign-verify` | key_ops is sign and verify | accept | rfc |
+| `k58-ops-sign-only` | key_ops is sign only | reject | strict |
+| `k59-ops-repeated` | key_ops has verify twice | reject | strict |
+| `k60-ops-mixed` | key_ops has verify and decrypt | reject | strict |
+| `k61-kty-twice` | kty stands twice, RSA then oct | reject | strict |
+| `k62-k-padded` | k has base64 padding | reject | strict |
+| `k63-kid-number` | The JWK's kid is a number | reject | rfc |
+| `k64-unknown-member` | The JWK has a member that nobody knows | accept | rfc |
+| `k65-k-missing` | The JWK has no k; signed with an empty key | reject | rfc |
+| `k66-k-empty` | The JWK's k is empty; signed with an empty key | reject | rfc |
+| `k67-k-short` | The secret has 31 bytes | reject | rfc |
+| `k70-header-4096` | The header has 4096 characters in base64url | accept | strict |
+| `k71-header-4098` | The header has 4098 characters in base64url | reject | strict |
+<!-- keysets:end -->
