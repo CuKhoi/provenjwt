@@ -119,7 +119,7 @@ for line in open("attacks/tokens.jsonl"):
 
 Nếu phát hiện lỗi **mới** trong thư viện của người khác, hãy báo riêng cho người bảo trì trước.
 
-[`attacks/keysets.jsonl`](attacks/README.md#key-sets) có thêm 59 ca thử việc **chọn khóa**: đổi khóa định kỳ, `kid` thiếu, lạ hoặc trùng, JWK dùng cho việc khác, và khóa công khai ở 14 dạng viết bị dùng làm khóa bí mật. Bench chưa chạy các ca này trên thư viện khác.
+[`attacks/keysets.jsonl`](attacks/README.md#key-sets) có thêm 59 ca thử việc **chọn khóa**: đổi khóa định kỳ, `kid` thiếu, lạ hoặc trùng, JWK dùng cho việc khác, và khóa công khai ở 14 dạng viết bị dùng làm khóa bí mật. Mỗi khóa công khai có kèm một token đối chứng do đúng khóa bí mật ký, để tách lỗi nhầm thuật toán thật với trường hợp thư viện chưa từng hiểu chữ đó là khóa công khai. [Bench](bench/README.md) chạy được các ca này trên mọi thư viện trong danh sách; bảng kết quả chưa công bố.
 
 Định dạng nằm ở [`attacks/SCHEMA.md`](attacks/SCHEMA.md), từng ca ở [`attacks/README.md`](attacks/README.md). Kết quả chạy trên provenjwt và 11 phiên bản của 6 thư viện phổ biến: [bảng kết quả](bench/results/RESULTS.md).
 
@@ -153,7 +153,6 @@ provenjwt không phải bộ kiểm tra JWT đầu tiên có chứng minh. [EthL
 
 ## Sắp tới
 
-- Chạy bộ thử chọn khóa trên các thư viện khác.
 
 - Chữ ký EdDSA.
 - Gọi được `verify` từ Python, Node hoặc Go.

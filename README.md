@@ -176,7 +176,7 @@ If you find a **new** bypass in someone else's library, report it privately to i
 | benign | 7 | valid tokens that **must** be accepted |
 | size | 4 | 64 KiB edge, 1 MiB, 16 MiB (large ones generated on demand) |
 
-**Key sets.** [`attacks/keysets.jsonl`](attacks/README.md#key-sets) has 59 more cases that give the library a set of keys instead of one: rotation, missing, unknown and repeated `kid`s, JWKs meant for something else, and public keys in 14 forms used as an HMAC secret. PyJWT ([DER](https://github.com/advisories/GHSA-p4g4-x82p-q773), [BOM](https://github.com/advisories/GHSA-r6x4-923q-g947), [JWK containers](https://github.com/advisories/GHSA-w2cx-738m-mc7w)), [fast-jwt](https://github.com/advisories/GHSA-ww5h-9m49-7xx4) and [Authlib](https://github.com/advisories/GHSA-7vr2-2fgp-9w7p) each blocked that attack for some forms and had to come back for others. The bench doesn't run these on other libraries yet.
+**Key sets.** [`attacks/keysets.jsonl`](attacks/README.md#key-sets) has 59 more cases that give the library a set of keys instead of one: rotation, missing, unknown and repeated `kid`s, JWKs meant for something else, and public keys in 14 forms used as an HMAC secret. PyJWT ([DER](https://github.com/advisories/GHSA-p4g4-x82p-q773), [BOM](https://github.com/advisories/GHSA-r6x4-923q-g947), [JWK containers](https://github.com/advisories/GHSA-w2cx-738m-mc7w)), [fast-jwt](https://github.com/advisories/GHSA-ww5h-9m49-7xx4) and [Authlib](https://github.com/advisories/GHSA-7vr2-2fgp-9w7p) each blocked that attack for some forms and had to come back for others. Each public key comes with a control token that its private key signed, which separates real algorithm confusion from a text that the library never took for a public key. [Authlib's security policy](https://docs.authlib.org/en/latest/community/security.html#not-a-vulnerability) draws the line in the same place. The [bench](bench/README.md) can run these cases on all its libraries; we haven't published a table of results.
 
 The format is described in [`attacks/SCHEMA.md`](attacks/SCHEMA.md), and each case in [`attacks/README.md`](attacks/README.md). We ran the 165 tokens on provenjwt and on 11 versions of 6 popular libraries: see the [results](bench/results/RESULTS.md).
 
@@ -239,7 +239,6 @@ What we did not find elsewhere is one theorem that goes from the text of a JWK, 
 
 ## What comes next
 
-- The key sets on other libraries.
 
 - EdDSA signatures.
 - A way to call `verify` from Python, Node or Go.
