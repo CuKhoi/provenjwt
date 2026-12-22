@@ -38,8 +38,6 @@
   {"library": "jsonwebtoken-node", "version": "8.5.1", "case_id": "046-libjwt-empty-key-config", "url": "https://github.com/auth0/node-jsonwebtoken/issues/1052", "kind": "issue"},
   {"library": "jsonwebtoken-node", "version": "8.5.1", "case_id": "062-key-empty-signed-empty", "url": "https://github.com/auth0/node-jsonwebtoken/issues/1052", "kind": "issue"},
   {"library": "jsonwebtoken-node", "version": "8.5.1", "case_id": "152-struct-crit", "url": "https://github.com/auth0/node-jsonwebtoken/issues/1032", "kind": "issue"},
-  {"library": "provenjwt", "version": "0.1.0", "case_id": "050-pyjwt-jwk-as-secret-mixed", "url": "https://github.com/CuKhoi/provenjwt#what-the-caller-must-do", "kind": "docs"},
-  {"library": "provenjwt", "version": "0.1.0", "case_id": "052-pyjwt-pem-as-secret-mixed", "url": "https://github.com/CuKhoi/provenjwt#what-the-caller-must-do", "kind": "docs"},
   {"library": "jsonwebtoken-rust", "version": "12.0.0", "case_id": "181-claims-exp-equals-now", "url": "https://github.com/Keats/jsonwebtoken/issues/560", "kind": "issue"},
   {"library": "jsonwebtoken-rust", "version": "10.2.0", "case_id": "181-claims-exp-equals-now", "url": "https://github.com/Keats/jsonwebtoken/issues/560", "kind": "issue"},
   {"library": "jsonwebtoken-rust", "version": "10.2.0", "case_id": "046-libjwt-empty-key-config", "url": "https://github.com/Keats/jsonwebtoken/blob/v12.0.0/CHANGELOG.md", "kind": "changelog"},

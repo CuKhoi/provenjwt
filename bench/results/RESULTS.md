@@ -2,7 +2,7 @@
 
 6 cases withheld pending maintainer contact: 095-enc-header-bad-length, 096-enc-payload-newline, 099-enc-header-invalid-utf8, 100-enc-payload-invalid-utf8, 160-claims-exp-type-string, 173-claims-nbf-type-bool
 
-- Date (UTC): 2026-12-22T14:58:10Z
+- Date (UTC): 2026-12-22T15:36:18Z
 - Machine: Linux 7.0.0-48-generic #48-Ubuntu SMP PREEMPT_DYNAMIC Wed Dec  2 13:12:37 UTC 2026 x86_64; CPU: Intel(R) Xeon(R) Gold 6148 CPU @ 2.40GHz
 - Corpus: `attacks/tokens.jsonl` sha256 `3b25492832ae2213959ac69cdf4aacbd92b652f72b79308f2fab8ab0bb3d9c10`
 
@@ -14,20 +14,20 @@ KNOWN = FAIL-ACCEPTED with no advisory but already public (linked issue, PR, cha
 
 | library@version | role | advisory | image id |
 |---|---|---|---|
-| provenjwt@0.1.0 | this project |  | `sha256:90d56b7bfaa4fa2899f4ac7c867001e1e5846de930645b6111a4bc7ccc19489a` |
-| pyjwt@2.15.1 | latest |  | `sha256:dc3fd9fe82a3a9afd491d1e1138879e2cecb9f31735669d6330e124216ac9d7d` |
-| pyjwt@2.11.0 | vulnerable | GHSA-752w-5fwx-jx9f / CVE-2026-32597 | `sha256:eddb9634272906ca0a68fe97dfe993870fc16491425732b8563ec365126f4497` |
-| python-jose@3.5.0 | latest |  | `sha256:3cc3fdae0ad3ffc09a6cbe991176786e3f8bca9f9edc722857b0999c4df19bd6` |
-| python-jose@3.3.0 | vulnerable | GHSA-6c5p-j8vq-pqhj / CVE-2024-33663 | `sha256:e411711e9fb758082bf7bc7aca3b74258b0f6ec18b088e6cce592d7de341304e` |
-| authlib@1.9.12 | latest |  | `sha256:bd9dd937425f18f340a1c60e9d5e45043eafd3fdfbe1e031b1c1e20cb1c8cf48` |
-| authlib@1.8.0 | vulnerable | GHSA-7vr2-2fgp-9w7p / CVE-2026-114615 | `sha256:2b94d9ab7983835552d08e32a3f09c1e8b9894f6b3b7f65a16524e3040f78414` |
-| jsonwebtoken-node@9.0.3 | latest |  | `sha256:e3472449425d1734f39aaca56bc9e6d38fb913920870fb47887ce5bf500976ce` |
-| jsonwebtoken-node@8.5.1 | vulnerable | GHSA-qwph-4952-7xr6 / CVE-2022-23540 | `sha256:e12ca6be68e1d47f32ef0e489fb3b9e1ba1cb9b8e69c96fa63ab4216c5efaec7` |
-| jose-node@6.3.1 | latest |  | `sha256:c7a8eb49d6a7bf2bce6062078d587f80eaab1bef909be75fee8c636718d6904b` |
-| jsonwebtoken-rust@12.0.0 | latest |  | `sha256:40f0ce7e166c0074e6c0959417078b01692ee9240b3a5962e507fdd9160b140e` |
-| jsonwebtoken-rust@10.2.0 | vulnerable | GHSA-h395-gr6q-cpjc / CVE-2026-25537 | `sha256:1d8138a30996916a454e4f4aa601aa129730b109954ab51de7da5ad61192fb72` |
+| provenjwt@0.2.0-dev | this project |  | `sha256:0d99d91d415e5131056e32181534d35945f499253f5d89a75c926e9f6de3bf32` |
+| pyjwt@2.15.1 | latest |  | `sha256:422e3d807eedb1ebc37af68d6e6f806bb2b96a7f7b6b9ec80a429913f86e8f56` |
+| pyjwt@2.11.0 | vulnerable | GHSA-752w-5fwx-jx9f / CVE-2026-32597 | `sha256:abb61f4c9352bdcb49850dba6b8b14af40024d3244b505977c4f7fbcbab9d748` |
+| python-jose@3.5.0 | latest |  | `sha256:e668285947a36e06dca14c3b1bab03a3787a91fc48ecc10780dad783e6162231` |
+| python-jose@3.3.0 | vulnerable | GHSA-6c5p-j8vq-pqhj / CVE-2024-33663 | `sha256:3b6ca89e7a53059a92811e2fbb2b6d9d747868c09614c510cb1f4486eb0aed8b` |
+| authlib@1.9.12 | latest |  | `sha256:f4cbbf727df9f9be1dbbf78df14fa57305d3b73d55677ed36b172710671c4dfa` |
+| authlib@1.8.0 | vulnerable | GHSA-7vr2-2fgp-9w7p / CVE-2026-114615 | `sha256:d63a583f0c156aa8ea3b5586e3b377a2aaab284321f0056509381b841c6b1803` |
+| jsonwebtoken-node@9.0.3 | latest |  | `sha256:e4105a786bd55291600fe2733b5bc14f8262a0f30609eee63859df1f1e38330e` |
+| jsonwebtoken-node@8.5.1 | vulnerable | GHSA-qwph-4952-7xr6 / CVE-2022-23540 | `sha256:fc5f0e895de1bc6cbbf9248f37c25037706be164501f340108816b7dafd15777` |
+| jose-node@6.3.1 | latest |  | `sha256:b4ef585863331927ea4dba1ce5f9878d1f1fbf30960ce1dd6137c5bac0d06588` |
+| jsonwebtoken-rust@12.0.0 | latest |  | `sha256:dc38312a3b1f57a40f9a3cf29e2da8f6e880ff49bbb14acec37abad7f1cd2d54` |
+| jsonwebtoken-rust@10.2.0 | vulnerable | GHSA-h395-gr6q-cpjc / CVE-2026-25537 | `sha256:de8157abbe9e63b0ea027ff0c8ecf0a4278ed693107a46859cca1331369664e2` |
 
-| case | profile | expected | provenjwt@0.1.0 | pyjwt@2.15.1 | pyjwt@2.11.0 | python-jose@3.5.0 | python-jose@3.3.0 | authlib@1.9.12 | authlib@1.8.0 | jsonwebtoken-node@9.0.3 | jsonwebtoken-node@8.5.1 | jose-node@6.3.1 | jsonwebtoken-rust@12.0.0 | jsonwebtoken-rust@10.2.0 |
+| case | profile | expected | provenjwt@0.2.0-dev | pyjwt@2.15.1 | pyjwt@2.11.0 | python-jose@3.5.0 | python-jose@3.3.0 | authlib@1.9.12 | authlib@1.8.0 | jsonwebtoken-node@9.0.3 | jsonwebtoken-node@8.5.1 | jose-node@6.3.1 | jsonwebtoken-rust@12.0.0 | jsonwebtoken-rust@10.2.0 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 001-benign-minimal | rfc | accept | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | 002-benign-typ-kid | rfc | accept | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
@@ -63,9 +63,9 @@ KNOWN = FAIL-ACCEPTED with no advisory but already public (linked issue, PR, cha
 | 045-libjwt-empty-key-forgery | rfc | reject | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | 046-libjwt-empty-key-config | rfc | reject | PASS | PASS | [KNOWN](https://github.com/jpadilla/pyjwt/blob/2.13.0/CHANGELOG.rst) (changelog) | [KNOWN](https://github.com/mpdavis/python-jose/issues/398) (issue) | [KNOWN](https://github.com/mpdavis/python-jose/issues/398) (issue) | PASS | [KNOWN-ADVISORY](https://github.com/advisories/GHSA-8m4g-j4wp-wgcg) (GHSA-8m4g-j4wp-wgcg / CVE-2026-114616) | [KNOWN](https://github.com/auth0/node-jsonwebtoken/issues/1052) (issue) | [KNOWN](https://github.com/auth0/node-jsonwebtoken/issues/1052) (issue) | PASS | PASS | [KNOWN](https://github.com/Keats/jsonwebtoken/blob/v12.0.0/CHANGELOG.md) (changelog) |
 | 047-libjwt-empty-key-rsa-config | rfc | reject | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
-| 050-pyjwt-jwk-as-secret-mixed | rfc | reject | [KNOWN](https://github.com/CuKhoi/provenjwt#what-the-caller-must-do) (docs) | PASS | [KNOWN-ADVISORY](https://github.com/advisories/GHSA-xgmm-8j9v-c9wx) (GHSA-xgmm-8j9v-c9wx / CVE-2026-48526) | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
+| 050-pyjwt-jwk-as-secret-mixed | rfc | reject | PASS | PASS | [KNOWN-ADVISORY](https://github.com/advisories/GHSA-xgmm-8j9v-c9wx) (GHSA-xgmm-8j9v-c9wx / CVE-2026-48526) | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | 051-pyjwt-jwk-as-secret-rs256-only | rfc | reject | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
-| 052-pyjwt-pem-as-secret-mixed | rfc | reject | [KNOWN](https://github.com/CuKhoi/provenjwt#what-the-caller-must-do) (docs) | PASS | PASS | PASS | PASS | PASS | PASS | PASS | [KNOWN-ADVISORY](https://github.com/advisories/GHSA-hjrf-2m68-5959) (GHSA-hjrf-2m68-5959 / CVE-2022-23541) | PASS | PASS | PASS |
+| 052-pyjwt-pem-as-secret-mixed | rfc | reject | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | [KNOWN-ADVISORY](https://github.com/advisories/GHSA-hjrf-2m68-5959) (GHSA-hjrf-2m68-5959 / CVE-2022-23541) | PASS | PASS | PASS |
 | 053-pyjwt-pem-as-secret-rs256-only | rfc | reject | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | 054-pyjwt-pem-no-newline | rfc | reject | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | 060-key-empty-signed-real | rfc | reject | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
@@ -188,10 +188,10 @@ KNOWN = FAIL-ACCEPTED with no advisory but already public (linked issue, PR, cha
 | 221-size-16mib | strict | reject | PASS | STRICT-DIFF | STRICT-DIFF | STRICT-DIFF | STRICT-DIFF | PASS | PASS | STRICT-DIFF | STRICT-DIFF | STRICT-DIFF | STRICT-DIFF | STRICT-DIFF |
 | 222-size-65536 | strict | accept | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | 223-size-65537 | strict | reject | PASS | STRICT-DIFF | STRICT-DIFF | STRICT-DIFF | STRICT-DIFF | STRICT-DIFF | STRICT-DIFF | STRICT-DIFF | STRICT-DIFF | STRICT-DIFF | STRICT-DIFF | STRICT-DIFF |
-| **PASS** | | | 157 | 133 | 123 | 123 | 123 | 128 | 126 | 130 | 129 | 129 | 140 | 125 |
+| **PASS** | | | 159 | 133 | 123 | 123 | 123 | 128 | 126 | 130 | 129 | 129 | 140 | 125 |
 | **FAIL-ACCEPTED** | | | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | **KNOWN-ADVISORY** | | | 0 | 0 | 5 | 0 | 0 | 0 | 2 | 0 | 1 | 0 | 0 | 6 |
-| **KNOWN** | | | 2 | 1 | 3 | 7 | 7 | 5 | 5 | 3 | 3 | 0 | 1 | 5 |
+| **KNOWN** | | | 0 | 1 | 3 | 7 | 7 | 5 | 5 | 3 | 3 | 0 | 1 | 5 |
 | **FAIL-REJECTED** | | | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | **STRICT-DIFF** | | | 0 | 25 | 28 | 29 | 29 | 26 | 26 | 24 | 24 | 30 | 17 | 22 |
 | **ERROR** | | | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 2 | 0 | 1 | 1 |

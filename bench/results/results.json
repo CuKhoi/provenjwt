@@ -1,5 +1,5 @@
 {
-  "date_utc": "2026-12-22T14:58:10Z",
+  "date_utc": "2026-12-22T15:36:18Z",
   "machine": {
     "uname": "Linux 7.0.0-48-generic #48-Ubuntu SMP PREEMPT_DYNAMIC Wed Dec  2 13:12:37 UTC 2026 x86_64",
     "cpu_model": "Intel(R) Xeon(R) Gold 6148 CPU @ 2.40GHz",
@@ -14,11 +14,11 @@
     {
       "library": "provenjwt",
       "adapter": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "role": "this project",
       "advisory": null,
-      "image": "pj-bench-provenjwt:0.1.0",
-      "image_id": "sha256:90d56b7bfaa4fa2899f4ac7c867001e1e5846de930645b6111a4bc7ccc19489a"
+      "image": "pj-bench-provenjwt:0.2.0-dev",
+      "image_id": "sha256:0d99d91d415e5131056e32181534d35945f499253f5d89a75c926e9f6de3bf32"
     },
     {
       "library": "pyjwt",
@@ -27,7 +27,7 @@
       "role": "latest",
       "advisory": null,
       "image": "pj-bench-pyjwt:2.15.1",
-      "image_id": "sha256:dc3fd9fe82a3a9afd491d1e1138879e2cecb9f31735669d6330e124216ac9d7d"
+      "image_id": "sha256:422e3d807eedb1ebc37af68d6e6f806bb2b96a7f7b6b9ec80a429913f86e8f56"
     },
     {
       "library": "pyjwt",
@@ -36,7 +36,7 @@
       "role": "vulnerable",
       "advisory": "GHSA-752w-5fwx-jx9f / CVE-2026-32597",
       "image": "pj-bench-pyjwt:2.11.0",
-      "image_id": "sha256:eddb9634272906ca0a68fe97dfe993870fc16491425732b8563ec365126f4497"
+      "image_id": "sha256:abb61f4c9352bdcb49850dba6b8b14af40024d3244b505977c4f7fbcbab9d748"
     },
     {
       "library": "python-jose",
@@ -45,7 +45,7 @@
       "role": "latest",
       "advisory": null,
       "image": "pj-bench-python-jose:3.5.0",
-      "image_id": "sha256:3cc3fdae0ad3ffc09a6cbe991176786e3f8bca9f9edc722857b0999c4df19bd6"
+      "image_id": "sha256:e668285947a36e06dca14c3b1bab03a3787a91fc48ecc10780dad783e6162231"
     },
     {
       "library": "python-jose",
@@ -54,7 +54,7 @@
       "role": "vulnerable",
       "advisory": "GHSA-6c5p-j8vq-pqhj / CVE-2024-33663",
       "image": "pj-bench-python-jose:3.3.0",
-      "image_id": "sha256:e411711e9fb758082bf7bc7aca3b74258b0f6ec18b088e6cce592d7de341304e"
+      "image_id": "sha256:3b6ca89e7a53059a92811e2fbb2b6d9d747868c09614c510cb1f4486eb0aed8b"
     },
     {
       "library": "authlib",
@@ -63,7 +63,7 @@
       "role": "latest",
       "advisory": null,
       "image": "pj-bench-authlib:1.9.12",
-      "image_id": "sha256:bd9dd937425f18f340a1c60e9d5e45043eafd3fdfbe1e031b1c1e20cb1c8cf48"
+      "image_id": "sha256:f4cbbf727df9f9be1dbbf78df14fa57305d3b73d55677ed36b172710671c4dfa"
     },
     {
       "library": "authlib",
@@ -72,7 +72,7 @@
       "role": "vulnerable",
       "advisory": "GHSA-7vr2-2fgp-9w7p / CVE-2026-114615",
       "image": "pj-bench-authlib:1.8.0",
-      "image_id": "sha256:2b94d9ab7983835552d08e32a3f09c1e8b9894f6b3b7f65a16524e3040f78414"
+      "image_id": "sha256:d63a583f0c156aa8ea3b5586e3b377a2aaab284321f0056509381b841c6b1803"
     },
     {
       "library": "jsonwebtoken-node",
@@ -81,7 +81,7 @@
       "role": "latest",
       "advisory": null,
       "image": "pj-bench-node-jsonwebtoken:9.0.3",
-      "image_id": "sha256:e3472449425d1734f39aaca56bc9e6d38fb913920870fb47887ce5bf500976ce"
+      "image_id": "sha256:e4105a786bd55291600fe2733b5bc14f8262a0f30609eee63859df1f1e38330e"
     },
     {
       "library": "jsonwebtoken-node",
@@ -90,7 +90,7 @@
       "role": "vulnerable",
       "advisory": "GHSA-qwph-4952-7xr6 / CVE-2022-23540",
       "image": "pj-bench-node-jsonwebtoken:8.5.1",
-      "image_id": "sha256:e12ca6be68e1d47f32ef0e489fb3b9e1ba1cb9b8e69c96fa63ab4216c5efaec7"
+      "image_id": "sha256:fc5f0e895de1bc6cbbf9248f37c25037706be164501f340108816b7dafd15777"
     },
     {
       "library": "jose-node",
@@ -99,7 +99,7 @@
       "role": "latest",
       "advisory": null,
       "image": "pj-bench-node-jose:6.3.1",
-      "image_id": "sha256:c7a8eb49d6a7bf2bce6062078d587f80eaab1bef909be75fee8c636718d6904b"
+      "image_id": "sha256:b4ef585863331927ea4dba1ce5f9878d1f1fbf30960ce1dd6137c5bac0d06588"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -108,7 +108,7 @@
       "role": "latest",
       "advisory": null,
       "image": "pj-bench-rust-jsonwebtoken:12.0.0",
-      "image_id": "sha256:40f0ce7e166c0074e6c0959417078b01692ee9240b3a5962e507fdd9160b140e"
+      "image_id": "sha256:dc38312a3b1f57a40f9a3cf29e2da8f6e880ff49bbb14acec37abad7f1cd2d54"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -117,7 +117,7 @@
       "role": "vulnerable",
       "advisory": "GHSA-h395-gr6q-cpjc / CVE-2026-25537",
       "image": "pj-bench-rust-jsonwebtoken:10.2.0",
-      "image_id": "sha256:1d8138a30996916a454e4f4aa601aa129730b109954ab51de7da5ad61192fb72"
+      "image_id": "sha256:de8157abbe9e63b0ea027ff0c8ecf0a4278ed693107a46859cca1331369664e2"
     }
   ],
   "withheld_cases": [
@@ -132,7 +132,7 @@
   "results": [
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "001-benign-minimal",
       "profile": "rfc",
       "expected": "accept",
@@ -142,7 +142,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "002-benign-typ-kid",
       "profile": "rfc",
       "expected": "accept",
@@ -152,7 +152,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "003-benign-all-claims",
       "profile": "rfc",
       "expected": "accept",
@@ -162,7 +162,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "004-benign-json-whitespace",
       "profile": "rfc",
       "expected": "accept",
@@ -172,7 +172,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "005-benign-utf8-claim",
       "profile": "rfc",
       "expected": "accept",
@@ -182,7 +182,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "006-benign-exp-max",
       "profile": "strict",
       "expected": "accept",
@@ -192,7 +192,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "007-benign-iss-escaped",
       "profile": "strict",
       "expected": "accept",
@@ -202,7 +202,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "010-alg-none-lower",
       "profile": "rfc",
       "expected": "reject",
@@ -212,7 +212,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "011-alg-none-title",
       "profile": "rfc",
       "expected": "reject",
@@ -222,7 +222,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "012-alg-none-mixed",
       "profile": "rfc",
       "expected": "reject",
@@ -232,7 +232,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "013-alg-none-upper",
       "profile": "rfc",
       "expected": "reject",
@@ -242,7 +242,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "014-alg-none-trailing-space",
       "profile": "rfc",
       "expected": "reject",
@@ -252,7 +252,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "015-alg-none-hmac-sig",
       "profile": "rfc",
       "expected": "reject",
@@ -262,7 +262,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "016-alg-none-allowed",
       "profile": "strict",
       "expected": "reject",
@@ -272,7 +272,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "017-alg-hs256-trailing-space",
       "profile": "rfc",
       "expected": "reject",
@@ -282,7 +282,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "018-alg-hs256-lowercase",
       "profile": "rfc",
       "expected": "reject",
@@ -292,7 +292,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "019-alg-unicode-escape",
       "profile": "strict",
       "expected": "accept",
@@ -302,7 +302,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "020-alg-missing",
       "profile": "rfc",
       "expected": "reject",
@@ -312,7 +312,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "021-alg-number",
       "profile": "rfc",
       "expected": "reject",
@@ -322,7 +322,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "022-alg-array",
       "profile": "rfc",
       "expected": "reject",
@@ -332,7 +332,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "023-alg-null",
       "profile": "rfc",
       "expected": "reject",
@@ -342,7 +342,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "024-alg-empty-string",
       "profile": "rfc",
       "expected": "reject",
@@ -352,7 +352,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "025-alg-nul-suffix",
       "profile": "rfc",
       "expected": "reject",
@@ -362,7 +362,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "030-wso2-hs384-not-allowed",
       "profile": "rfc",
       "expected": "reject",
@@ -372,7 +372,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "031-wso2-hs512-not-allowed",
       "profile": "rfc",
       "expected": "reject",
@@ -382,7 +382,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "032-wso2-hs384-allowed-unsupported",
       "profile": "strict",
       "expected": "reject",
@@ -392,7 +392,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "033-wso2-hs256-not-in-list",
       "profile": "rfc",
       "expected": "reject",
@@ -402,7 +402,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "034-wso2-rs256-header-hmac",
       "profile": "rfc",
       "expected": "reject",
@@ -412,7 +412,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "040-hono-hs256-pem-rs256-only",
       "profile": "rfc",
       "expected": "reject",
@@ -422,7 +422,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "041-hono-hs256-real-key-rs256-only",
       "profile": "rfc",
       "expected": "reject",
@@ -432,7 +432,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "042-hono-rs256-junk-sig-hs256-default",
       "profile": "rfc",
       "expected": "reject",
@@ -442,7 +442,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "045-libjwt-empty-key-forgery",
       "profile": "rfc",
       "expected": "reject",
@@ -452,7 +452,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "046-libjwt-empty-key-config",
       "profile": "rfc",
       "expected": "reject",
@@ -462,7 +462,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "047-libjwt-empty-key-rsa-config",
       "profile": "rfc",
       "expected": "reject",
@@ -472,19 +472,17 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "050-pyjwt-jwk-as-secret-mixed",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "accepted",
-      "detail": "",
-      "verdict": "KNOWN",
-      "url": "https://github.com/CuKhoi/provenjwt#what-the-caller-must-do",
-      "kind": "docs"
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "051-pyjwt-jwk-as-secret-rs256-only",
       "profile": "rfc",
       "expected": "reject",
@@ -494,19 +492,17 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "052-pyjwt-pem-as-secret-mixed",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "accepted",
-      "detail": "",
-      "verdict": "KNOWN",
-      "url": "https://github.com/CuKhoi/provenjwt#what-the-caller-must-do",
-      "kind": "docs"
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "053-pyjwt-pem-as-secret-rs256-only",
       "profile": "rfc",
       "expected": "reject",
@@ -516,7 +512,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "054-pyjwt-pem-no-newline",
       "profile": "rfc",
       "expected": "reject",
@@ -526,7 +522,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "060-key-empty-signed-real",
       "profile": "rfc",
       "expected": "reject",
@@ -536,7 +532,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "061-key-empty-alg-none",
       "profile": "rfc",
       "expected": "reject",
@@ -546,7 +542,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "062-key-empty-signed-empty",
       "profile": "rfc",
       "expected": "reject",
@@ -556,7 +552,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "063-key-64-bytes",
       "profile": "rfc",
       "expected": "accept",
@@ -566,7 +562,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "064-key-100-bytes",
       "profile": "rfc",
       "expected": "accept",
@@ -576,7 +572,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "065-key-hashed-equivalent",
       "profile": "rfc",
       "expected": "accept",
@@ -586,7 +582,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "066-key-31-bytes",
       "profile": "strict",
       "expected": "reject",
@@ -596,7 +592,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "067-key-32-bytes",
       "profile": "rfc",
       "expected": "accept",
@@ -606,7 +602,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "070-sig-empty-hs256",
       "profile": "rfc",
       "expected": "reject",
@@ -616,7 +612,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "071-sig-wrong-key",
       "profile": "rfc",
       "expected": "reject",
@@ -626,7 +622,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "072-sig-bitflip",
       "profile": "rfc",
       "expected": "reject",
@@ -636,7 +632,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "073-sig-31-bytes",
       "profile": "rfc",
       "expected": "reject",
@@ -646,7 +642,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "074-sig-33-bytes",
       "profile": "rfc",
       "expected": "reject",
@@ -656,7 +652,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "075-sig-64-bytes-hs512",
       "profile": "rfc",
       "expected": "reject",
@@ -666,7 +662,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "076-sig-zeros",
       "profile": "rfc",
       "expected": "reject",
@@ -676,7 +672,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "077-sig-padded",
       "profile": "strict",
       "expected": "reject",
@@ -686,7 +682,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "078-sig-std-alphabet",
       "profile": "rfc",
       "expected": "reject",
@@ -696,7 +692,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "079-sig-noncanonical-bits",
       "profile": "strict",
       "expected": "reject",
@@ -706,7 +702,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "080-sig-hex",
       "profile": "rfc",
       "expected": "reject",
@@ -716,7 +712,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "090-enc-header-padded",
       "profile": "strict",
       "expected": "reject",
@@ -726,7 +722,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "091-enc-payload-padded",
       "profile": "strict",
       "expected": "reject",
@@ -736,7 +732,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "092-enc-header-std-alphabet",
       "profile": "rfc",
       "expected": "reject",
@@ -746,7 +742,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "093-enc-payload-std-alphabet",
       "profile": "rfc",
       "expected": "reject",
@@ -756,7 +752,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "094-enc-header-noncanonical",
       "profile": "strict",
       "expected": "reject",
@@ -766,7 +762,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "097-enc-header-bom",
       "profile": "strict",
       "expected": "reject",
@@ -776,7 +772,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "098-enc-payload-bom",
       "profile": "strict",
       "expected": "reject",
@@ -786,7 +782,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "101-enc-payload-overlong-utf8",
       "profile": "rfc",
       "expected": "reject",
@@ -796,7 +792,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "102-enc-header-utf16",
       "profile": "rfc",
       "expected": "reject",
@@ -806,7 +802,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "110-json-header-not-json",
       "profile": "rfc",
       "expected": "reject",
@@ -816,7 +812,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "111-json-header-array",
       "profile": "rfc",
       "expected": "reject",
@@ -826,7 +822,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "112-json-header-string",
       "profile": "rfc",
       "expected": "reject",
@@ -836,7 +832,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "113-json-header-trailing-garbage",
       "profile": "rfc",
       "expected": "reject",
@@ -846,7 +842,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "114-json-header-two-objects",
       "profile": "rfc",
       "expected": "reject",
@@ -856,7 +852,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "115-json-dup-alg-hs256-none",
       "profile": "rfc",
       "expected": "reject",
@@ -866,7 +862,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "116-json-dup-alg-none-hs256",
       "profile": "strict",
       "expected": "reject",
@@ -876,7 +872,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "117-json-dup-alg-escaped",
       "profile": "rfc",
       "expected": "reject",
@@ -886,7 +882,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "118-json-escaped-name-alg",
       "profile": "rfc",
       "expected": "accept",
@@ -896,7 +892,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "119-json-dup-exp-past-future",
       "profile": "strict",
       "expected": "reject",
@@ -906,7 +902,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "120-json-dup-exp-future-past",
       "profile": "rfc",
       "expected": "reject",
@@ -916,7 +912,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "121-json-dup-nested",
       "profile": "strict",
       "expected": "reject",
@@ -926,7 +922,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "122-json-payload-array",
       "profile": "rfc",
       "expected": "reject",
@@ -936,7 +932,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "123-json-payload-trailing-garbage",
       "profile": "rfc",
       "expected": "reject",
@@ -946,7 +942,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "124-json-payload-nan",
       "profile": "rfc",
       "expected": "reject",
@@ -956,7 +952,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "125-json-payload-single-quotes",
       "profile": "rfc",
       "expected": "reject",
@@ -966,7 +962,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "126-json-payload-comment",
       "profile": "rfc",
       "expected": "reject",
@@ -976,7 +972,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "127-json-deep-nesting",
       "profile": "strict",
       "expected": "reject",
@@ -986,7 +982,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "128-json-deep-nesting-expired",
       "profile": "rfc",
       "expected": "reject",
@@ -996,7 +992,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "129-json-depth-32",
       "profile": "strict",
       "expected": "accept",
@@ -1006,7 +1002,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "130-json-depth-33",
       "profile": "strict",
       "expected": "reject",
@@ -1016,7 +1012,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "131-json-nul-claim-value",
       "profile": "strict",
       "expected": "reject",
@@ -1026,7 +1022,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "132-json-nul-claim-name",
       "profile": "strict",
       "expected": "reject",
@@ -1036,7 +1032,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "133-json-nul-header-value",
       "profile": "strict",
       "expected": "reject",
@@ -1046,7 +1042,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "140-struct-one-part",
       "profile": "rfc",
       "expected": "reject",
@@ -1056,7 +1052,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "141-struct-two-parts",
       "profile": "rfc",
       "expected": "reject",
@@ -1066,7 +1062,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "142-struct-four-parts",
       "profile": "rfc",
       "expected": "reject",
@@ -1076,7 +1072,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "143-struct-trailing-dot",
       "profile": "rfc",
       "expected": "reject",
@@ -1086,7 +1082,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "144-struct-five-parts-jwe",
       "profile": "rfc",
       "expected": "reject",
@@ -1096,7 +1092,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "145-struct-all-empty",
       "profile": "rfc",
       "expected": "reject",
@@ -1106,7 +1102,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "146-struct-empty-token",
       "profile": "rfc",
       "expected": "reject",
@@ -1116,7 +1112,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "147-struct-empty-header",
       "profile": "rfc",
       "expected": "reject",
@@ -1126,7 +1122,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "148-struct-empty-payload",
       "profile": "rfc",
       "expected": "reject",
@@ -1136,7 +1132,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "149-struct-leading-space",
       "profile": "strict",
       "expected": "reject",
@@ -1146,7 +1142,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "150-struct-trailing-newline",
       "profile": "strict",
       "expected": "reject",
@@ -1156,7 +1152,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "151-struct-trailing-tab",
       "profile": "strict",
       "expected": "reject",
@@ -1166,7 +1162,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "152-struct-crit",
       "profile": "rfc",
       "expected": "reject",
@@ -1176,7 +1172,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "153-struct-crit-b64",
       "profile": "strict",
       "expected": "reject",
@@ -1186,7 +1182,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "154-struct-crit-empty",
       "profile": "strict",
       "expected": "reject",
@@ -1196,7 +1192,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "155-struct-cty-jwt",
       "profile": "strict",
       "expected": "reject",
@@ -1206,7 +1202,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "156-struct-cty-jwt-mixed-case",
       "profile": "strict",
       "expected": "reject",
@@ -1216,7 +1212,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "157-struct-cty-application-jwt",
       "profile": "strict",
       "expected": "reject",
@@ -1226,7 +1222,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "158-struct-cty-jwt-in-array",
       "profile": "strict",
       "expected": "reject",
@@ -1236,7 +1232,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "159-struct-cty-json",
       "profile": "rfc",
       "expected": "accept",
@@ -1246,7 +1242,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "161-claims-exp-type-string-past",
       "profile": "rfc",
       "expected": "reject",
@@ -1256,7 +1252,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "162-claims-exp-type-float-1-5e9",
       "profile": "strict",
       "expected": "reject",
@@ -1266,7 +1262,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "163-claims-exp-type-float-dot-zero",
       "profile": "strict",
       "expected": "reject",
@@ -1276,7 +1272,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "164-claims-exp-type-bool",
       "profile": "rfc",
       "expected": "reject",
@@ -1286,7 +1282,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "165-claims-exp-type-null",
       "profile": "rfc",
       "expected": "reject",
@@ -1296,7 +1292,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "166-claims-exp-type-array",
       "profile": "rfc",
       "expected": "reject",
@@ -1306,7 +1302,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "167-claims-exp-type-object",
       "profile": "rfc",
       "expected": "reject",
@@ -1316,7 +1312,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "170-claims-nbf-type-string",
       "profile": "rfc",
       "expected": "reject",
@@ -1326,7 +1322,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "171-claims-nbf-type-float-1e10",
       "profile": "strict",
       "expected": "reject",
@@ -1336,7 +1332,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "172-claims-nbf-type-float-dot-zero",
       "profile": "strict",
       "expected": "reject",
@@ -1346,7 +1342,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "174-claims-nbf-type-null",
       "profile": "rfc",
       "expected": "reject",
@@ -1356,7 +1352,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "175-claims-nbf-type-array",
       "profile": "rfc",
       "expected": "reject",
@@ -1366,7 +1362,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "176-claims-nbf-type-object",
       "profile": "rfc",
       "expected": "reject",
@@ -1376,7 +1372,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "180-claims-exp-past",
       "profile": "rfc",
       "expected": "reject",
@@ -1386,7 +1382,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "181-claims-exp-equals-now",
       "profile": "rfc",
       "expected": "reject",
@@ -1396,7 +1392,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "182-claims-exp-within-leeway",
       "profile": "strict",
       "expected": "accept",
@@ -1406,7 +1402,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "183-claims-exp-leeway-boundary",
       "profile": "strict",
       "expected": "reject",
@@ -1416,7 +1412,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "184-claims-nbf-future",
       "profile": "rfc",
       "expected": "reject",
@@ -1426,7 +1422,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "185-claims-nbf-within-leeway",
       "profile": "strict",
       "expected": "accept",
@@ -1436,7 +1432,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "186-claims-nbf-equals-now",
       "profile": "rfc",
       "expected": "accept",
@@ -1446,7 +1442,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "187-claims-nbf-leeway-boundary",
       "profile": "strict",
       "expected": "reject",
@@ -1456,7 +1452,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "188-claims-exp-negative",
       "profile": "rfc",
       "expected": "reject",
@@ -1466,7 +1462,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "189-claims-exp-2-64",
       "profile": "strict",
       "expected": "reject",
@@ -1476,7 +1472,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "190-claims-exp-2-64-plus-1",
       "profile": "strict",
       "expected": "reject",
@@ -1486,7 +1482,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "191-claims-exp-1e30-int",
       "profile": "strict",
       "expected": "reject",
@@ -1496,7 +1492,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "192-claims-exp-leading-zeros",
       "profile": "rfc",
       "expected": "reject",
@@ -1506,7 +1502,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "193-claims-exp-minus-zero",
       "profile": "rfc",
       "expected": "reject",
@@ -1516,7 +1512,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "194-claims-exp-1e10",
       "profile": "strict",
       "expected": "reject",
@@ -1526,7 +1522,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "195-claims-no-exp",
       "profile": "rfc",
       "expected": "accept",
@@ -1536,7 +1532,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "196-claims-iss-mismatch",
       "profile": "strict",
       "expected": "reject",
@@ -1546,7 +1542,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "197-claims-iss-missing",
       "profile": "strict",
       "expected": "reject",
@@ -1556,7 +1552,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "198-claims-iss-prefix",
       "profile": "strict",
       "expected": "reject",
@@ -1566,7 +1562,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "199-claims-iss-number",
       "profile": "strict",
       "expected": "reject",
@@ -1576,7 +1572,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "200-claims-iss-case",
       "profile": "strict",
       "expected": "reject",
@@ -1586,7 +1582,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "201-claims-aud-string-match",
       "profile": "rfc",
       "expected": "accept",
@@ -1596,7 +1592,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "202-claims-aud-array-match",
       "profile": "rfc",
       "expected": "accept",
@@ -1606,7 +1602,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "203-claims-aud-array-no-match",
       "profile": "rfc",
       "expected": "reject",
@@ -1616,7 +1612,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "204-claims-aud-empty-array",
       "profile": "rfc",
       "expected": "reject",
@@ -1626,7 +1622,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "205-claims-aud-number",
       "profile": "rfc",
       "expected": "reject",
@@ -1636,7 +1632,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "206-claims-aud-object",
       "profile": "rfc",
       "expected": "reject",
@@ -1646,7 +1642,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "207-claims-aud-missing",
       "profile": "strict",
       "expected": "reject",
@@ -1656,7 +1652,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "208-claims-aud-substring",
       "profile": "rfc",
       "expected": "reject",
@@ -1666,7 +1662,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "209-claims-exp-required-missing",
       "profile": "strict",
       "expected": "reject",
@@ -1676,7 +1672,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "210-claims-exp-required-present",
       "profile": "rfc",
       "expected": "accept",
@@ -1686,7 +1682,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "220-size-1mib",
       "profile": "strict",
       "expected": "reject",
@@ -1696,7 +1692,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "221-size-16mib",
       "profile": "strict",
       "expected": "reject",
@@ -1706,7 +1702,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "222-size-65536",
       "profile": "strict",
       "expected": "accept",
@@ -1716,7 +1712,7 @@
     },
     {
       "library": "provenjwt",
-      "version": "0.1.0",
+      "version": "0.2.0-dev",
       "case_id": "223-size-65537",
       "profile": "strict",
       "expected": "reject",
