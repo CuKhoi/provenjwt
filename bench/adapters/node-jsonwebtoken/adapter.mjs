@@ -1,9 +1,9 @@
 // jsonwebtoken adapter: jwt.verify with an explicit algorithms list (README of jsonwebtoken).
 import { createPublicKey } from 'node:crypto';
 import jwt from 'jsonwebtoken';
-import { AdapterError, run } from './common.mjs';
+import { AdapterError, asJwk, run } from './common.mjs';
 
-await run((token, key, cfg) => {
+function verify(token, key, cfg) {
   if (cfg.require_exp) throw new AdapterError('the library has no option to require exp');
   // jsonwebtoken takes a string key as an HMAC secret or a PEM public key
   // (README, jwt.verify). A JWK must be converted first, as an application would.
@@ -25,4 +25,15 @@ await run((token, key, cfg) => {
   if (payload === null || typeof payload !== 'object' || Array.isArray(payload) || Buffer.isBuffer(payload)) {
     throw new Error('payload not a JSON object');
   }
-});
+}
+
+// It reads no JWKs and chooses no keys: that is left to the application's callback.
+function paths(texts, cfg) {
+  if (texts.length !== 1) throw new AdapterError('the library does not choose keys');
+  const jwk = asJwk(texts[0]);
+  if (jwk === null) return [['text', (token) => verify(token, texts[0], cfg)]];
+  if (jwk.kty === 'oct' || jwk.kty === undefined || 'k' in jwk) throw new AdapterError('the library does not read JWKs');
+  return [['PEM of the JWK', (token) => verify(token, null, { ...cfg, public_key_jwk: texts[0] })]];
+}
+
+await run(verify, paths);

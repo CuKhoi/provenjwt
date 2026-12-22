@@ -31,6 +31,10 @@ python3 -I attacks/generate.py --large /tmp/pj-large   # large `size` tokens are
 python3 bench/run.py --large-dir /tmp/pj-large         # without it, token_file cases are ERROR
 ```
 
+`--corpus attacks/keysets.jsonl --results-dir DIR` runs the key sets instead. Each adapter hands the keys to its
+library in every way that the library documents, and a case counts as accepted if any of them accepts. For a
+public key, the detail says whether the library also accepted the control token (see `attacks/SCHEMA.md`).
+
 Other options: `--corpus PATH`, `--versions PATH`, `--known PATH`, `--results-dir DIR`.
 With `--large-dir`, the runner checks every `token_file` against its `token_sha256`
 before it starts.

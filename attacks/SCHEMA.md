@@ -49,6 +49,7 @@ Large tokens (`size` category) are not stored in the repo. Such a case has no `t
 | `title` | string | One line |
 | `jwks` | list of strings | The server's keys, each the exact text it has. Most are JWKs; some are PEM or other text that must not become an HMAC secret |
 | `token` | string | The compact JWS |
+| `control_token` | string, optional | With a public key only: a token that its private key signed. If your library accepts `token`, check this one the same way. Accepting both is algorithm confusion. Accepting only `token` means that the library never took the text for a public key, so a server set up like this would not have worked in the first place |
 | `allowed_algs`, `now` | | As in `config` above. No issuer or audience is expected, and `leeway` is 0 |
 | `expected` | `"reject"` or `"accept"` | `reject` also covers a library that refuses to load a key |
 | `profile`, `reason`, `references` | | As above |

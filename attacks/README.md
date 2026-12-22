@@ -14,6 +14,7 @@ The corpus does not depend on any language, so you can run it against your own J
 |---|---|
 | `tokens.jsonl` | One case per line, sorted by `id`. The format is in [`SCHEMA.md`](SCHEMA.md). |
 | `keysets.jsonl` | One key set and token per line: does the library choose the right key? See [below](#key-sets). |
+| `keys/rsa_public_keysets.pem` | The RSA public key of `keysets.jsonl`, made in the same way. |
 | `keys/rsa_public.pem` | 2048-bit RSA **public** key, generated once with `openssl genpkey`. The private key was discarded and is not in the repo. |
 | `generate.py` | Builds `tokens.jsonl`, `keysets.jsonl` and the tables below; `--large DIR` writes the large tokens. Python 3 stdlib only. |
 
@@ -369,9 +370,9 @@ when it loads it has rejected the case. The fields are in [`SCHEMA.md`](SCHEMA.m
 | `k15-same-kid-second` | Two keys share a kid; signed by the second | reject | strict |
 | `k16-unnamed-is-no-wildcard` | An unnamed key next to "b"; signed by the unnamed one, names an unknown key | reject | strict |
 | `k17-unnamed-does-not-block` | An unnamed key next to "b"; the token names "b" | accept | rfc |
-| `k18-kid-number` | The kid is a number | reject | rfc |
-| `k19-kid-null` | The kid is null | reject | rfc |
-| `k20-kid-array` | The kid is an array that holds the right name | reject | rfc |
+| `k18-kid-number` | The kid is a number | reject | strict |
+| `k19-kid-null` | The kid is null | reject | strict |
+| `k20-kid-array` | The kid is an array that holds the right name | reject | strict |
 | `k21-kid-path` | The kid is a path to an empty file; signed with an empty key | reject | rfc |
 | `k22-kid-sql` | The kid is an SQL injection that returns a chosen key | reject | rfc |
 | `k23-no-keys` | The server has no keys; signed with an empty key | reject | rfc |
@@ -404,7 +405,7 @@ when it loads it has rejected the case. The fields are in [`SCHEMA.md`](SCHEMA.m
 | `k60-ops-mixed` | key_ops has verify and decrypt | reject | strict |
 | `k61-kty-twice` | kty stands twice, RSA then oct | reject | strict |
 | `k62-k-padded` | k has base64 padding | reject | strict |
-| `k63-kid-number` | The JWK's kid is a number | reject | rfc |
+| `k63-kid-number` | The JWK's kid is a number | reject | strict |
 | `k64-unknown-member` | The JWK has a member that nobody knows | accept | rfc |
 | `k65-k-missing` | The JWK has no k; signed with an empty key | reject | rfc |
 | `k66-k-empty` | The JWK's k is empty; signed with an empty key | reject | rfc |

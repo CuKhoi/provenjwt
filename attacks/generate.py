@@ -975,6 +975,32 @@ def apply_profiles():
 KEY_A = b"provenjwt key set, test key A 01"  # 32 bytes each, test-only secrets
 KEY_B = b"provenjwt key set, test key B 02"
 KEYSETS = []
+KPEM = (HERE / "keys" / "rsa_public_keysets.pem").read_text()
+KJWK = der_rsa_jwk(KPEM.encode())
+# Tokens that the real private keys signed, once. The RSA key was then discarded. The other two are the
+# published examples of RFC 7517 App. A.2 and RFC 8037 App. A.1.
+CONTROL = {
+    "RS256":
+        "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJhbGljZSIsImlhdCI6MTc2NzIyNTU0MCwiZXhwIjoxNzY3MjI5MjAwfQ.SN"
+        "NhIoYrGLbSwwRQ8-DgA8yn8KiRUhggIEYT8pc7F51OxD9FrbHexoo_BIjgqtJnv-0BIF5HxwVzzw2ZmMR6dzT-UXHn"
+        "Bzln617wtM90LHTDfB86V-"
+        "ZJeW8s8YxGvu0OlJsOwPOtVcrLI78qbPvMBR2qyir0FU7MlzxaE6ZvIiMAlOjU_jbaGTkOmh2lSS6shoVchzOT0GCh"
+        "fGUnqgM1iKb3mv7bRcYibT-1TOy2Fn-waX4ebxi3kcnXS5bw96DwJJXOFiea7pvWqnb20qln6ydgGYG7P2fBpmT9PA"
+        "ziH4_rkeQQ6_ABjXGpjOEy_uTL6PG6V6im9JEJP_DvWkxCew",
+    "RS256_kid":
+        "eyJhbGciOiJSUzI1NiIsImtpZCI6ImEifQ.eyJzdWIiOiJhbGljZSIsImlhdCI6MTc2NzIyNTU0MCwiZXhwIjoxNzY"
+        "3MjI5MjAwfQ.tqNAuuVRO53SAn-dUSGz9ISiFAYln1Dyp0aCZ0y7m2Pnxhh3d8aQqwcLEGVgeR1i3ppWiJcgNUkEAQ"
+        "00bfPIVRMWCD3F2v4Z8ZVENYvraeTwaUbTmwwl8OebyzA-TDm2sQxhRpUgmkNbpuL9q3sS3YYftXHH36MZ8iYNDjX0"
+        "O6fag-"
+        "5jpH9GQMRB9hjtdxbYK7gL5o1Ffxon19B2XJNVn7CDp3M6g5vhuVKMVmbnnBl8P03c1EJFKDjJfabBKJNlxBnh074q"
+        "o6bdoHKHmjiNmkGcqgbrJgGENoUYiEpaNIQYOe9HBFvGq-jIytMUT7oyHQu1XmnJqHLfIS3liylPpg",
+    "ES256":
+        "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJhbGljZSIsImlhdCI6MTc2NzIyNTU0MCwiZXhwIjoxNzY3MjI5MjAwfQ.E3"
+        "1bbAxNXIjeTXMgp7ibI0_MRKnImIyJOpS2fIR56WEeook_crBp8NbxlwF-MQgAZFNRrnMuyuXDw7bhuZu_vw",
+    "EdDSA":
+        "eyJhbGciOiJFZERTQSJ9.eyJzdWIiOiJhbGljZSIsImlhdCI6MTc2NzIyNTU0MCwiZXhwIjoxNzY3MjI5MjAwfQ.m5"
+        "7SDZnGmURkK3rInwGonmulIU-KHPaK3AguYv69jjtb4eIW-3D4mY8_DeSAletdDBO5Uwkd-kGlzRXjGxaGDQ",
+}
 
 
 def oct_jwk(secret: bytes = KEY_A, **kw) -> str:
@@ -988,10 +1014,10 @@ def ktoken(secret: bytes, **header) -> str:
     return jws(J({"alg": "HS256", **header}), P(sub="admin"), key=secret)
 
 
-def add_keys(id, title, jwks, token, expected, profile, basis, refs):
+def add_keys(id, title, jwks, token, expected, profile, basis, refs, *, algs=("HS256",), control=None):
     assert re.fullmatch(r"k\d{2}-[a-z0-9-]+", id), id
     KEYSETS.append({"id": id, "title": title, "jwks": jwks, "token": token,
-                    "allowed_algs": ["HS256"], "now": NOW, "expected": expected,
+                    **({"control_token": control} if control else {}), "allowed_algs": list(algs), "now": NOW, "expected": expected,
                     "profile": profile, "reason": basis, "references": refs})
 
 
@@ -1043,11 +1069,11 @@ def build_keysets():
         ("k17-unnamed-does-not-block", "An unnamed key next to \"b\"; the token names \"b\"", [oct_jwk(), b],
          ktoken(KEY_B, kid="b"), "accept", "rfc", "the named key verifies the token"),
         ("k18-kid-number", "The kid is a number", [oct_jwk(kid="7")], ktoken(KEY_A, kid=7),
-         "reject", "rfc", "the header's `kid` MUST be a case-sensitive string"),
-        ("k19-kid-null", "The kid is null", [a], ktoken(KEY_A, kid=None), "reject", "rfc",
-         "the header's `kid` MUST be a case-sensitive string"),
+         "reject", "strict", "the header's `kid` MUST be a string, but a verifier with one key may never read it"),
+        ("k19-kid-null", "The kid is null", [a], ktoken(KEY_A, kid=None), "reject", "strict",
+         "the header's `kid` MUST be a string, but a verifier with one key may never read it"),
         ("k20-kid-array", "The kid is an array that holds the right name", [a], ktoken(KEY_A, kid=["a"]),
-         "reject", "rfc", "the header's `kid` MUST be a case-sensitive string"),
+         "reject", "strict", "the header's `kid` MUST be a string, but a verifier with one key may never read it"),
         ("k21-kid-path", "The kid is a path to an empty file; signed with an empty key", [a, b],
          ktoken(b"", kid="../../../../dev/null"), "reject", "rfc", "no key of the server signed the token"),
         ("k22-kid-sql", "The kid is an SQL injection that returns a chosen key", [a, b],
@@ -1059,21 +1085,21 @@ def build_keysets():
         add_keys(id, title, jwks, token, expected, profile, basis, [JWS_KID, JWK_KID])
 
     # ---- a public key as the HMAC secret, under every spelling that got past some library's guard
-    rsa = json.loads(JWK)
+    rsa = json.loads(KJWK)
     pub = [
-        ("k30-public-jwk", "a public RSA JWK", JWK),
+        ("k30-public-jwk", "a public RSA JWK", KJWK),
         ("k31-public-jwk-rs256", "the same with alg RS256", J({**rsa, "alg": "RS256"}).decode()),
         ("k32-public-jwk-spaces", "the same with spaces", json.dumps(rsa, indent=1)),
         ("k33-public-jwk-in-set", "the same inside a JWK Set", J({"keys": [rsa]}).decode()),
         ("k34-public-jwk-in-array", "the same inside an array", J([rsa]).decode()),
-        ("k35-public-jwk-bom", "the same after a byte order mark", "\ufeff" + JWK),
-        ("k36-public-pem", "a public key in PEM", PEM_STR),
-        ("k37-public-pem-spaces", "the PEM after a space and a line break", " \n" + PEM_STR),
-        ("k38-public-pem-bom", "the PEM after a byte order mark", "\ufeff" + PEM_STR),
-        ("k39-public-pem-comment", "the PEM after a line of text", "key of issuer.example\n" + PEM_STR),
-        ("k40-public-pem-crlf", "the PEM with Windows line ends", PEM_STR.replace("\n", "\r\n")),
+        ("k35-public-jwk-bom", "the same after a byte order mark", "\ufeff" + KJWK),
+        ("k36-public-pem", "a public key in PEM", KPEM),
+        ("k37-public-pem-spaces", "the PEM after a space and a line break", " \n" + KPEM),
+        ("k38-public-pem-bom", "the PEM after a byte order mark", "\ufeff" + KPEM),
+        ("k39-public-pem-comment", "the PEM after a line of text", "key of issuer.example\n" + KPEM),
+        ("k40-public-pem-crlf", "the PEM with Windows line ends", KPEM.replace("\n", "\r\n")),
         ("k41-public-der-base64", "the PEM's body without its first and last line",
-         "".join(PEM_STR.splitlines()[1:-1])),
+         "".join(KPEM.splitlines()[1:-1])),
         ("k42-public-ec-jwk", "a public P-256 JWK (the example of RFC 7517 App. A.1)", J({
             "kty": "EC", "crv": "P-256", "x": "MKBCTNIcKUSDii11ySs3526iDZ8AiTo7Tu6KPAqv7D4",
             "y": "4Etl6SRW2YiLUrN5vfvVHuhp7x8PxltmWWlbbM4IFyM"}).decode()),
@@ -1082,15 +1108,19 @@ def build_keysets():
     ]
     confusion = [ONE_ALG] + GHSA["CVE-2026-48526"]
     for id, what, text in pub:
+        alg = "ES256" if "-ec-" in id else "EdDSA" if "-ed25519-" in id else "RS256"
         add_keys(id, "The server's key is " + what + "; signed with that text as the secret", [text],
-                 ktoken(text.encode()), "reject", "rfc", "a public key is never an HMAC secret", confusion)
+                 ktoken(text.encode()), "reject", "rfc", "a public key is never an HMAC secret", confusion,
+                 algs=["HS256", alg], control=CONTROL[alg])
     add_keys("k44-public-next-to-secret", "A public RSA JWK \"a\" next to a secret \"b\"; signed with the text of \"a\"",
              [J({**rsa, "kid": "a"}).decode(), b], ktoken(J({**rsa, "kid": "a"}), kid="a"),
-             "reject", "rfc", "a public key is never an HMAC secret", confusion)
+             "reject", "rfc", "a public key is never an HMAC secret", confusion,
+             algs=["HS256", "RS256"], control=CONTROL["RS256_kid"])
     x = "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
     add_keys("k45-ed25519-bytes", "The Ed25519 key of k43; signed with its 32 bytes as the secret",
              [J({"kty": "OKP", "crv": "Ed25519", "x": x}).decode()], ktoken(strict_b64(x)),
-             "reject", "rfc", "a public key is never an HMAC secret", confusion)
+             "reject", "rfc", "a public key is never an HMAC secret", confusion,
+             algs=["HS256", "EdDSA"], control=CONTROL["EdDSA"])
 
     # ---- what the JWK says about its secret; the token is always signed with it
     use, ops, dup = RFC + "rfc7517#section-4.2", RFC + "rfc7517#section-4.3", RFC + "rfc7517#section-4"
@@ -1120,8 +1150,8 @@ def build_keysets():
          "RFC 7517 Sec. 4 lets a reader refuse, or take the last one", [dup]),
         ("k62-k-padded", "k has base64 padding", oct_jwk(k=b64u(KEY_A) + "="), "reject", "strict",
          "RFC 7515 Sec. 2 omits padding; provenjwt wants the canonical form", [RFC + "rfc7518#section-6.4.1"]),
-        ("k63-kid-number", "The JWK's kid is a number", oct_jwk(kid=7), "reject", "rfc",
-         "a JWK's `kid` MUST be a case-sensitive string", [JWK_KID]),
+        ("k63-kid-number", "The JWK's kid is a number", oct_jwk(kid=7), "reject", "strict",
+         "a JWK's `kid` MUST be a string, but a verifier with one key may never read it", [JWK_KID]),
         ("k64-unknown-member", "The JWK has a member that nobody knows", oct_jwk(note="x"), "accept", "rfc",
          "RFC 7517 Sec. 4: unknown members MUST be ignored", [dup]),
     ]:

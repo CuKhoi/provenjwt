@@ -1,8 +1,8 @@
 """Authlib adapter: authlib.jose.JsonWebToken(algorithms).decode, then claims.validate."""
 # authlib.jose prints a deprecation warning (use joserfc) on stderr; run.py ignores stderr.
-from authlib.jose import JsonWebToken
+from authlib.jose import JsonWebKey, JsonWebToken
 
-from pycommon import run
+from pycommon import is_jwk, run
 
 
 def verify(token, key, cfg):
@@ -18,4 +18,14 @@ def verify(token, key, cfg):
     claims.validate(now=cfg["now"], leeway=cfg.get("leeway", 0))
 
 
-run(verify, clock_injected=True)
+def paths(texts, cfg):
+    jwks = [is_jwk(t) for t in texts]
+    if len(texts) != 1:
+        return [("KeySet", lambda token: verify(token, JsonWebKey.import_key_set({"keys": jwks}), cfg))]
+    ways = [("JsonWebKey", lambda token: verify(token, JsonWebKey.import_key(jwks[0]), cfg))] if jwks[0] is not None else []
+    if jwks[0] is None or jwks[0].get("kty") != "oct":
+        ways.append(("text", lambda token: verify(token, texts[0], cfg)))
+    return ways
+
+
+run(verify, True, paths)

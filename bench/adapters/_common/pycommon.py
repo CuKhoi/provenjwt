@@ -106,7 +106,46 @@ def emit(case_id, outcome, detail=""):
     print(json.dumps({"id": case_id, "outcome": outcome, "detail": detail[:DETAIL_MAX]}), flush=True)
 
 
-def run(verify, clock_injected):
+def is_jwk(text):
+    """The text as a dict if it is one JWK, else None."""
+    try:
+        value = json.loads(text)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) and "keys" not in value else None
+
+
+def run_keyset(case, paths):
+    """A case of attacks/keysets.jsonl. `paths(texts, cfg)` gives (name, check) pairs, one for each documented
+    way to hand these keys to the library, and `check(token)` must raise to reject."""
+    cfg = {"allowed_algs": case["allowed_algs"], "now": case["now"], "leeway": 0}
+
+    def accepts(check, token):
+        try:
+            check(token)
+        except AdapterError:
+            raise
+        except Exception as e:
+            return False, f"{type(e).__name__}: {e}"
+        return True, ""
+
+    found = None
+    reasons = []
+    for name, check in paths(case["jwks"], cfg):
+        ok, reason = accepts(check, case["token"])
+        if not ok:
+            reasons.append(f"{name}: {reason}")
+            continue
+        control = "control_token" in case and accepts(check, case["control_token"])[0]
+        if found is None or control:
+            found = f"{name}; control {'accepted' if control else 'refused'}" if "control_token" in case else name
+    if found is None:
+        emit(case["id"], "rejected", " / ".join(reasons))
+    else:
+        emit(case["id"], "accepted", found)
+
+
+def run(verify, clock_injected, paths=None):
     """verify(token, key, cfg) must raise to reject."""
     for line in sys.stdin:
         if not line.strip():
@@ -115,6 +154,10 @@ def run(verify, clock_injected):
         try:
             case = json.loads(line)
             case_id = case["id"]
+            if "jwks" in case:
+                _NOW[0] = float(case["now"])
+                run_keyset(case, paths)
+                continue
             cfg = case["config"]
             token = load_token(case)
             key = key_of(cfg)

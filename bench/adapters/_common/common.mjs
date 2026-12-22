@@ -32,7 +32,43 @@ function keyOf(cfg) {
   return Buffer.from(cfg.key_hex, 'hex');
 }
 
-export async function run(verify) {
+// The text as an object if it is one JWK, else null.
+export function asJwk(text) {
+  try {
+    const v = JSON.parse(text);
+    return v !== null && typeof v === 'object' && !Array.isArray(v) && !('keys' in v) ? v : null;
+  } catch { return null; }
+}
+
+// A case of attacks/keysets.jsonl, as run_keyset in pycommon.py.
+async function runKeyset(c, paths) {
+  const cfg = { allowed_algs: c.allowed_algs, now: c.now, leeway: 0 };
+  const accepts = async (check, token) => {
+    try { await check(token); return [true, '']; } catch (e) {
+      if (e instanceof AdapterError) throw e;
+      return [false, `${e && e.name}: ${e && e.message}`];
+    }
+  };
+  let found = null;
+  const reasons = [];
+  try {
+    for (const [name, check] of paths(c.jwks, cfg)) {
+      const [ok, reason] = await accepts(check, c.token);
+      if (!ok) { reasons.push(`${name}: ${reason}`); continue; }
+      const control = 'control_token' in c && (await accepts(check, c.control_token))[0];
+      if (found === null || control) {
+        found = 'control_token' in c ? `${name}; control ${control ? 'accepted' : 'refused'}` : name;
+      }
+    }
+  } catch (e) {
+    emit(c.id, 'error', `adapter: ${e && e.message}`);
+    return;
+  }
+  if (found === null) emit(c.id, 'rejected', reasons.join(' / '));
+  else emit(c.id, 'accepted', found);
+}
+
+export async function run(verify, paths) {
   const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
   for await (const line of rl) {
     if (!line.trim()) continue;
@@ -40,6 +76,7 @@ export async function run(verify) {
     try {
       const c = JSON.parse(line);
       id = c.id; cfg = c.config;
+      if ('jwks' in c) { await runKeyset(c, paths); continue; }
       token = loadToken(c);
       key = keyOf(cfg);
     } catch (e) {

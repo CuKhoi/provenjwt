@@ -32,14 +32,14 @@ impl<E: std::fmt::Display> IntoKey for Result<DecodingKey, E> {
 }
 
 enum Outcome {
-    Accepted,
+    Accepted(String),
     Rejected(String),
     Error(String),
 }
 
 fn emit(id: &Value, o: Outcome) {
     let (outcome, detail) = match o {
-        Outcome::Accepted => ("accepted", String::new()),
+        Outcome::Accepted(d) => ("accepted", d),
         Outcome::Rejected(d) => ("rejected", d),
         Outcome::Error(d) => ("error", d),
     };
@@ -170,8 +170,54 @@ fn run_case(case: &Value) -> Outcome {
     match decode::<Value>(&token, &key, &v) {
         // Value also deserializes arrays and scalars; a JWT Claims Set must be an object.
         Ok(data) if !data.claims.is_object() => Outcome::Rejected("payload not a JSON object".into()),
-        Ok(_) => Outcome::Accepted,
+        Ok(_) => Outcome::Accepted(String::new()),
         Err(e) => Outcome::Rejected(format!("{:?}", e.kind())),
+    }
+}
+
+/// The crate's way to a key: `JwkSet::find` by the header's kid, then `DecodingKey::from_jwk`. With one key
+/// there is nothing to choose.
+fn keyset_key(texts: &[&str], token: &str) -> Result<DecodingKey, String> {
+    use jsonwebtoken::jwk::{Jwk, JwkSet};
+    if let [text] = texts {
+        if !serde_json::from_str::<Value>(text).is_ok_and(|v| v.is_object() && v.get("keys").is_none()) {
+            return DecodingKey::from_rsa_pem(text.as_bytes()).map_err(|e| format!("PEM: {e}"));
+        }
+        let jwk: Jwk = serde_json::from_str(text).map_err(|e| format!("JWK: {e}"))?;
+        return DecodingKey::from_jwk(&jwk).map_err(|e| format!("JWK: {e}"));
+    }
+    let keys = texts.iter().map(|t| serde_json::from_str(t)).collect::<Result<Vec<Jwk>, _>>();
+    let set = JwkSet { keys: keys.map_err(|e| format!("JWK Set: {e}"))? };
+    let header = jsonwebtoken::decode_header(token).map_err(|e| format!("header: {e}"))?;
+    let kid = header.kid.ok_or("no kid in the header")?;
+    let jwk = set.find(&kid).ok_or("no key with this kid")?;
+    DecodingKey::from_jwk(jwk).map_err(|e| format!("JWK: {e}"))
+}
+
+/// A case of attacks/keysets.jsonl.
+fn run_keyset(case: &Value) -> Outcome {
+    let strings = |name: &str| -> Option<Vec<&str>> { case[name].as_array()?.iter().map(Value::as_str).collect() };
+    let (Some(texts), Some(algs), Some(now)) = (strings("jwks"), strings("allowed_algs"), case["now"].as_i64()) else {
+        return Outcome::Error("adapter: bad case".into());
+    };
+    NOW.store(now, Relaxed);
+    let check = |token: &str| -> Result<(), String> {
+        let key = keyset_key(&texts, token)?;
+        let mut v = Validation::new(Algorithm::HS256);
+        v.algorithms = algs.iter().filter_map(|a| Algorithm::from_str(a).ok()).collect();
+        v.leeway = 0;
+        v.validate_nbf = true;
+        v.validate_aud = false;
+        v.set_required_spec_claims::<&str>(&[]);
+        decode::<Value>(token, &key, &v).map(|_| ()).map_err(|e| format!("{:?}", e.kind()))
+    };
+    match check(case["token"].as_str().unwrap_or("")) {
+        Err(e) => Outcome::Rejected(e),
+        Ok(()) => match case["control_token"].as_str() {
+            Some(control) if check(control).is_ok() => Outcome::Accepted("from_jwk; control accepted".into()),
+            Some(_) => Outcome::Accepted("from_jwk; control refused".into()),
+            None => Outcome::Accepted("from_jwk".into()),
+        },
     }
 }
 
@@ -191,7 +237,9 @@ fn main() {
         };
         let id = case.get("id").cloned().unwrap_or(Value::Null);
         // A panic inside the library still means the token was not accepted.
-        let o = panic::catch_unwind(AssertUnwindSafe(|| run_case(&case)))
+        let o = panic::catch_unwind(AssertUnwindSafe(|| {
+            if case.get("jwks").is_some() { run_keyset(&case) } else { run_case(&case) }
+        }))
             .unwrap_or_else(|_| Outcome::Rejected("panic".into()));
         emit(&id, o);
     }

@@ -2,7 +2,7 @@
 import jose.jwt
 from jose import jwt
 
-from pycommon import install_clock, run
+from pycommon import install_clock, is_jwk, run
 
 
 def verify(token, key, cfg):
@@ -22,5 +22,16 @@ def verify(token, key, cfg):
     )
 
 
+def paths(texts, cfg):
+    # decode() takes a JWK Set, a JWK or a text.
+    if len(texts) != 1:
+        return [("JWK Set", lambda token: verify(token, {"keys": [is_jwk(t) for t in texts]}, cfg))]
+    jwk = is_jwk(texts[0])
+    ways = [("JWK", lambda token: verify(token, jwk, cfg))] if jwk is not None else []
+    if jwk is None or jwk.get("kty") != "oct":
+        ways.append(("text", lambda token: verify(token, texts[0], cfg)))
+    return ways
+
+
 # python-jose has no "now" parameter; it reads datetime.utcnow()/now(UTC) in jose.jwt.
-run(verify, install_clock(jose.jwt))
+run(verify, install_clock(jose.jwt), paths)
