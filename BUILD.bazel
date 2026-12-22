@@ -1,6 +1,6 @@
 # Checked with bazel on Rattle 3237c1496bb7 (2026-12-22).
 
-load("@rattle//bazel:rules.bzl", "rattle_library")
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
 
 # The crate is named after this target. Its root is src/lib.rt, and the rule takes this
 # package's src/, specs/ and proofs/.
@@ -16,4 +16,10 @@ rattle_library(
         "//third_party/rattle-seeds/hmac",
         "@rattle//library/std",
     ],
+)
+
+rattle_test(
+    name = "provenjwt_test",
+    size = "small",
+    crate = ":provenjwt",
 )

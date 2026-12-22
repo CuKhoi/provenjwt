@@ -14,6 +14,8 @@
 -- * A key that appears twice in one object, at any depth, makes the text wrong.
 --   Keys are compared decoded, so `{"alg":"HS256","al\u0067":"none"}` is refused.
 -- * Only the top object is kept: a list of (decoded key, `View`), in text order.
+-- * Read with `exact` (`json_object_in true`), every number must also be an integer of magnitude
+--   below 2^53, and not `-0` (`safe_int`). The server's `one_reading` asks for this of the payload.
 
 -- The import block of skills/rattle/SKILL.md, pasted whole.
 from Prim.Native.Nat use suc, zero
@@ -246,6 +248,20 @@ decimal acc (d ∷ rest) = decimal (acc * 10 + (d - 48)) rest
 abbrev pub number_view : List ℕ → View
 number_view text = cond (all_digits text) (json_nat (decimal 0 text)) json_other
 
+-- A number's text that is an integer of magnitude below 2^53, and not `-0`. IEEE 754 doubles keep
+-- such integers exact, so every reader reads them alike (I-JSON, RFC 7493 §2.2).
+abbrev pub small_digits : List ℕ → Bool
+small_digits t = not (is_empty t) && all_digits t && ltb (decimal 0 t) (2 ^ 53)
+
+abbrev pub safe_int : List ℕ → Bool
+safe_int [] = false
+safe_int (c ∷ rest) =
+  cond (eqb c 45) (small_digits rest && not (same rest [ 48 ])) (small_digits (c ∷ rest))
+
+-- A number in a text read with `exact`: there it must be such an integer.
+abbrev pub number_in : Bool → List ℕ → List ℕ → Option (View × List ℕ)
+number_in exact text after = cond (exact && not (safe_int text)) None (Some (number_view text, after))
+
 -- ---- true, false, null
 
 -- `s` without the word at its front.
@@ -282,37 +298,38 @@ array_view items = elim (strings_of items) [
 abbrev pub MAX_JSON_DEPTH : ℕ
 MAX_JSON_DEPTH = 32
 
--- Each takes fuel first, then the depth of the array or object that it is in.
+-- Each takes `exact` first: whether numbers must be integers that every reader reads alike (`safe_int`).
+-- Then fuel, then the depth of the array or object that it is in.
 -- `first` is true right after the opening bracket, where the closing one may follow at once.
 -- (`abbrev mutual` with `pub` inside, as in rattle/library/core/specs/Lemmas/Objects/TypeCodes.antt;
 -- recursion on fuel across a `mutual` block, as for `even` and `odd` in antt/docs/primer-language.md.)
 abbrev mutual
-  pub json_value : ℕ → ℕ → List ℕ → Option (View × List ℕ)
-  json_value zero _ _ = None
-  json_value (suc fuel) depth s = elim (skip_ws s) [
+  pub json_value_in : Bool → ℕ → ℕ → List ℕ → Option (View × List ℕ)
+  json_value_in exact zero _ _ = None
+  json_value_in exact (suc fuel) depth s = elim (skip_ws s) [
       | [] ↦ None
       | c ∷ rest ↦
           cond (eqb c 123)
             (cond (ltb depth MAX_JSON_DEPTH)
-              (and_then (json_members fuel (suc depth) true [] rest) λ _ after. Some (json_other, after))
+              (and_then (json_members_in exact fuel (suc depth) true [] rest) λ _ after. Some (json_other, after))
               None)
           (cond (eqb c 91)
             (cond (ltb depth MAX_JSON_DEPTH)
-              (and_then (json_items fuel (suc depth) true [] rest) λ items after.
+              (and_then (json_items_in exact fuel (suc depth) true [] rest) λ items after.
                 Some (array_view items, after))
               None)
           (cond (eqb c 34)
             (and_then (text_at rest) λ t after. Some (json_string t, after))
           (cond (eqb c 45 || is_digit c)
-            (and_then (number_text (c ∷ rest)) λ text after. Some (number_view text, after))
+            (and_then (number_text (c ∷ rest)) λ text after. number_in exact text after)
             (bind (literal (c ∷ rest)) λ after. Some (json_other, after)))))
     ]
 
   -- An object's members after '{' or ',', up to and with its '}'. `seen` are the members so far.
-  pub json_members :
-      ℕ → ℕ → Bool → List (List ℕ × View) → List ℕ → Option (List (List ℕ × View) × List ℕ)
-  json_members zero _ _ _ _ = None
-  json_members (suc fuel) depth first seen s = elim (skip_ws s) [
+  pub json_members_in :
+      Bool → ℕ → ℕ → Bool → List (List ℕ × View) → List ℕ → Option (List (List ℕ × View) × List ℕ)
+  json_members_in exact zero _ _ _ _ = None
+  json_members_in exact (suc fuel) depth first seen s = elim (skip_ws s) [
       | [] ↦ None
       | c ∷ rest ↦
           cond (first && eqb c 125) (Some (seen, rest))
@@ -320,27 +337,38 @@ abbrev mutual
             (and_then (text_at rest) λ key s1.
               cond (has_key key seen) None
               (bind (after_byte 58 s1) λ s2.
-                and_then (json_value fuel depth s2) λ v s3.
+                and_then (json_value_in exact fuel depth s2) λ v s3.
                 and_then (comma_or_close 125 s3) λ more s4.
                 cond more
-                  (json_members fuel depth false (seen ++ [ (key, v) ]) s4)
+                  (json_members_in exact fuel depth false (seen ++ [ (key, v) ]) s4)
                   (Some (seen ++ [ (key, v) ], s4))))
             None)
     ]
 
   -- An array's items after '[' or ',', up to and with its ']'.
-  pub json_items : ℕ → ℕ → Bool → List View → List ℕ → Option (List View × List ℕ)
-  json_items zero _ _ _ _ = None
-  json_items (suc fuel) depth first items s = elim (skip_ws s) [
+  pub json_items_in : Bool → ℕ → ℕ → Bool → List View → List ℕ → Option (List View × List ℕ)
+  json_items_in exact zero _ _ _ _ = None
+  json_items_in exact (suc fuel) depth first items s = elim (skip_ws s) [
       | [] ↦ None
       | c ∷ rest ↦
           cond (first && eqb c 93) (Some (items, rest))
-          (and_then (json_value fuel depth (c ∷ rest)) λ v s1.
+          (and_then (json_value_in exact fuel depth (c ∷ rest)) λ v s1.
             and_then (comma_or_close 93 s1) λ more s2.
             cond more
-              (json_items fuel depth false (items ++ [ v ]) s2)
+              (json_items_in exact fuel depth false (items ++ [ v ]) s2)
               (Some (items ++ [ v ], s2)))
     ]
+
+-- Without `exact`, any number goes. Headers, payloads and JWKs are read so.
+abbrev pub json_value : ℕ → ℕ → List ℕ → Option (View × List ℕ)
+json_value fuel depth s = json_value_in false fuel depth s
+
+abbrev pub json_members :
+    ℕ → ℕ → Bool → List (List ℕ × View) → List ℕ → Option (List (List ℕ × View) × List ℕ)
+json_members fuel depth first seen s = json_members_in false fuel depth first seen s
+
+abbrev pub json_items : ℕ → ℕ → Bool → List View → List ℕ → Option (List View × List ℕ)
+json_items fuel depth first items s = json_items_in false fuel depth first items s
 
 -- Every call reads at least one byte, but for `json_items` right before its item's `json_value`.
 -- So two calls for each byte, and one more, never use the fuel up.
@@ -353,8 +381,11 @@ finish None = None
 finish (Some r) = cond (is_empty (skip_ws r.1)) (Some r.0) None
 
 -- The members of the one object that the whole text is, or `None`.
-abbrev pub json_object : List ℕ → Option (List (List ℕ × View))
-json_object text =
+abbrev pub json_object_in : Bool → List ℕ → Option (List (List ℕ × View))
+json_object_in exact text =
   bind (check (utf8_valid text)) λ _.
   bind (after_byte 123 text) λ rest.
-  finish (json_members (json_fuel text) 1 true [] rest)
+  finish (json_members_in exact (json_fuel text) 1 true [] rest)
+
+abbrev pub json_object : List ℕ → Option (List (List ℕ × View))
+json_object text = json_object_in false text

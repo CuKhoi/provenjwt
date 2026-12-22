@@ -18,7 +18,7 @@ from std.List use Perm, append-nil, append_assoc, map, reverse
 use std.List.Perm
 from std.Path use ap, subst, sym, ◌∙◌
 from Rattle.jwt_spec.specs.Bytes use ascii_lower, bind, check, contains, same
-from Rattle.jwt_spec.specs.Json use View, has_key, json_nat, json_object, json_other, json_string, json_strings, lookup
+from Rattle.jwt_spec.specs.Json use View, has_key, json_nat, json_object, json_object_in, json_other, json_string, json_strings, lookup
 from Rattle.jwt_spec.specs.Base64url use b64_decode
 from Rattle.jwt_spec.specs.Payload use Claims, as_text, optional
 
@@ -42,6 +42,9 @@ pub record Config : Type 0 where
   pub require_exp : Bool
   -- seconds of clock skew allowed for `exp` and `nbf`
   pub leeway : ℕ
+  -- if `true`, the payload must be a text that every JSON reader reads the same way: its numbers too
+  -- are integers of magnitude below 2^53 (`json_object_in true`)
+  pub one_reading : Bool
 
 -- Longer tokens are refused before any decoding: this bounds the work of one call, so `verify`
 -- stays total with no `requires`.
@@ -145,6 +148,16 @@ claims_ok config now c =
     && iss_ok config.expected_iss c.iss
     && aud_ok config.expected_aud c.aud
     && exp_there config.require_exp c.exp
+
+-- With `one_reading`, the payload's numbers are all integers of magnitude below 2^53. The rest of what a
+-- reader may read in two ways, `json_object` refuses anyway.
+abbrev pub parses : Option (List (List ℕ × View)) → Bool
+parses None = false
+parses (Some members) = true
+
+abbrev pub one_reading_ok : Bool → List ℕ → Bool
+one_reading_ok false payload = true
+one_reading_ok true payload = parses (json_object_in true payload)
 
 -- ---- Reading a key from a JWK (RFC 7517)
 

@@ -19,8 +19,8 @@ from std.List use Perm, append-nil, append_assoc, map, reverse
 use std.List.Perm
 from std.Path use ap, subst, sym, ◌∙◌
 from Rattle.core.specs.Lemmas.Auto use auto
-from Rattle.jwt_policy.crate.proofs.Claims use decimal-grows, equal_list_clones, no-key, some-key
+from Rattle.jwt_policy.crate.proofs.Claims use equal_list_clones, no-key, some-key
 from native.List use drop_of_length-le
 
-pub ruleset default_tactic = (auto, append-nil, append_assoc, drop_next, take_next, drop_of_length-le, decimal-grows, equal_list_clones, no-key,
+pub ruleset default_tactic = (auto, append-nil, append_assoc, drop_next, take_next, drop_of_length-le, equal_list_clones, no-key,
     some-key)

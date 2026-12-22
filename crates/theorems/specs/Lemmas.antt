@@ -10,6 +10,7 @@ pub mod Reading
 pub mod Encoding
 pub mod Choosing
 pub mod Accepted
+pub mod OneReading
+pub mod Strict
 pub mod Theorems
 pub mod Sample
-pub mod OneReading

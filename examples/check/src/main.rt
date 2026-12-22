@@ -20,6 +20,7 @@ fn main() -> ExitCode {
         expected_aud: None,
         require_exp: true,
         leeway: 30,
+        one_reading: false,
     };
     match verify(token.as_bytes(), &config, now) {
         Ok(claims) => {

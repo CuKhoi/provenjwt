@@ -310,6 +310,7 @@ Phục vụ: định lý 5.
 | `expected_aud` | `Option (List ℕ)` | `Some x` thì `aud` phải là hoặc chứa `x` |
 | `require_exp` | `Bool` | bật thì token phải có `exp` |
 | `leeway` | `ℕ` | số giây cho phép đồng hồ lệch |
+| `one_reading` | `Bool` | bật thì mọi số trong payload phải là số nguyên có trị tuyệt đối dưới 2^53, để mọi thư viện JSON đọc payload như nhau (docs/one-reading.md) |
 
 Struct `Config` bên Rust sẽ được nhìn thành bản ghi này qua `impl Model` (GUIDE.md, "Invariants and models"). Ví dụ phác thảo, cũng chưa kiểm:
 

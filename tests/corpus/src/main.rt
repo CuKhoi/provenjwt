@@ -60,6 +60,7 @@ fn run(text: &[u8]) -> Option<bool> {
         expected_aud: optional(aud)?,
         require_exp: number(require_exp)? != 0,
         leeway: number(leeway)?,
+        one_reading: false,
     };
     let now = number(now)?;
     Some(verify(&token, &config, now).is_ok())

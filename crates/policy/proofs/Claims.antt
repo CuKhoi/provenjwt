@@ -16,12 +16,7 @@ from std.Path use ap, subst, sym, ◌∙◌
 from Rattle.core.specs.Lemmas.Traits.Clone use equal_clones
 from Rattle.core.specs.Traits.Clone use AreClones, Equal, all_equal
 from Rattle.jwt_spec.specs.Bytes use same
-from Rattle.jwt_spec.specs.Json use View, decimal, has_key, json_nat, json_other, json_string, json_strings, lookup
-
--- More digits never make a number smaller.
-pub decimal-grows : (acc : ℕ) (digits : List ℕ) → acc ≤ decimal acc digits
-decimal-grows acc [] = omega
-decimal-grows acc (d ∷ rest) = omega (decimal-grows (acc * 10 + (d - 48)) rest)
+from Rattle.jwt_spec.specs.Json use View, has_key, json_nat, json_other, json_string, json_strings, lookup
 
 -- `equal_clones` for a list of byte strings.
 pub equal_list_clones : (xs ys : List (List ℕ)) → AreClones (AreClones Equal) xs ys → ys ≡ xs

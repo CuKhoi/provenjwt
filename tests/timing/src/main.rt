@@ -53,6 +53,7 @@ fn main() {
         expected_aud: None,
         require_exp: false,
         leeway: 0,
+        one_reading: false,
     };
     assert!(verify(TOKEN, &config, 0).is_ok());
 
@@ -79,6 +80,7 @@ fn main() {
         expected_aud: None,
         require_exp: false,
         leeway: 0,
+        one_reading: false,
     };
     let mut token = TOKEN.to_vec();
     let mut random: u64 = 88172645463325252;

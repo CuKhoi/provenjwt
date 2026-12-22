@@ -4,13 +4,13 @@
 
 use jwt_base64url::decode;
 use jwt_bytes::same_bytes;
-use jwt_json::parse_object;
+use jwt_json::{parse_object, parse_object_in, small_number};
 use jwt_view::View;
 use std::marker::Model;
 
 ghost { from std.List use map };
 ghost { from Rattle.jwt_spec.specs.Bytes use ascii_lower, contains };
-ghost { from Rattle.jwt_spec.specs.Json use decimal, has_key, lookup };
+ghost { from Rattle.jwt_spec.specs.Json use has_key, lookup };
 ghost { from Rattle.jwt_spec.specs.Jws use parts, pieces, signing_input };
 ghost {
     from Rattle.jwt_spec.specs.Payload use
@@ -20,7 +20,7 @@ ghost {
     from Rattle.jwt_spec.specs.Policy use
         Config as ConfigSpec, Key as KeySpec, alg_name, alg_ok, any_named, aud_ok, choose, claims_ok, cty_name, cty_ok, exp_ok,
         exp_there, fits, header_ok, is_jwt_type, is_text, iss_ok, jwk_ok, key_of, key_ok, key_ops_name, kid_name, named,
-        nbf_ok, only_named, only_signs, ops_ok, read_key, use_name, use_ok
+        nbf_ok, one_reading_ok, only_named, only_signs, ops_ok, read_key, use_name, use_ok
 };
 
 /// One HS256 key. Only `read_key` makes one, from a JWK that says so. The bytes of a public key are no `Key`.
@@ -51,18 +51,22 @@ pub struct Config {
     pub require_exp: bool,
     /// Seconds of clock skew allowed for `exp` and `nbf`, usually a few minutes at most. It has no upper limit.
     pub leeway: u64,
+    /// Whether to refuse a payload that two JSON readers could read in two ways: with this, every number in it
+    /// must be an integer of magnitude below 2^53. See docs/one-reading.md.
+    pub one_reading: bool,
 }
 
 impl Model for Config {
     ghost Value = { ConfigSpec };
     ghost Config = {
-        λ allowed_algs keys expected_iss expected_aud require_exp leeway. record {
+        λ allowed_algs keys expected_iss expected_aud require_exp leeway one_reading. record {
             allowed_algs = allowed_algs;
             keys = keys;
             expected_iss = expected_iss;
             expected_aud = expected_aud;
             require_exp = require_exp;
             leeway = leeway;
+            one_reading = one_reading;
         }
     };
 }
@@ -407,6 +411,20 @@ pub fn claims_ok(config: &Config, now: u64, claims: &Claims) -> bool
         && exp_there(config.require_exp, claims.exp)
 }
 
+/// With `on`, the payload's numbers must all be integers of magnitude below 2^53.
+#[total]
+pub fn one_reading_ok(on: bool, payload: &[u8]) -> bool
+    ensures { result ≡ one_reading_ok on payload.now }
+{
+    if !on {
+        return true;
+    }
+    match parse_object_in(true, payload) {
+        Some(_) => true,
+        None => false,
+    }
+}
+
 /// The value of a member. The parser refuses repeated keys, so there is at most one.
 #[total]
 pub fn lookup<'a>(key: &[u8], members: &'a [(Vec<u8>, View)]) -> Option<&'a View>
@@ -486,23 +504,6 @@ pub fn header_ok(allowed: &[Vec<u8>], header: &[(Vec<u8>, View)]) -> bool
     ensures { result ≡ header_ok allowed.now header.now }
 {
     !has_key(b"crit", header) && cty_ok(header) && alg_ok(allowed, header)
-}
-
-/// The value of decimal digits, if it fits.
-#[total]
-fn small_number(digits: &[u8]) -> Option<u64>
-    ensures { result ≡ cond (ltb (decimal 0 digits.now) (2 ^ 64)) (Some (decimal 0 digits.now)) None }
-{
-    let mut value: u64 = 0;
-    for &digit in digits {
-        let units = if digit < 48 { 0 } else { (digit - 48) as u64 };
-        // More digits only make it larger, so it can't fit any more.
-        if value > (u64::MAX - units) / 10 {
-            return None;
-        }
-        value = value * 10 + units;
-    }
-    Some(value)
 }
 
 #[total]

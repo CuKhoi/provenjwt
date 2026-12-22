@@ -27,7 +27,7 @@ from std.Path use ap
 from Rattle.jwt_spec.specs.Bytes use and_then, bind, is_digit, is_empty, or_else, same
 from Rattle.jwt_spec.specs.Json use
     MAX_JSON_DEPTH, after_byte, after_word, all_digits, comma_or_close, decimal, finish, json_fuel, number_text,
-    skip_ws, text_at, utf8_valid
+    safe_int, skip_ws, text_at, utf8_valid
 
 -- ---- What a reader reads
 
@@ -50,16 +50,7 @@ pub data Leaf : Type 0 where
 abbrev pub Leaves : Type 0
 Leaves = List (List Step × Leaf)
 
--- ---- The integers that every reader keeps exact
-
-abbrev pub small_digits : List ℕ → Bool
-small_digits t = not (is_empty t) && all_digits t && ltb (decimal 0 t) (2 ^ 53)
-
--- A number's text, as `number_text` takes it, that is an integer of magnitude below 2^53, and not `-0`.
-abbrev pub safe_int : List ℕ → Bool
-safe_int [] = false
-safe_int (c ∷ rest) =
-  cond (eqb c 45) (small_digits rest && not (same rest [ 48 ])) (small_digits (c ∷ rest))
+-- ---- The integers that every reader keeps exact: `safe_int` of Json.antt, which `one_reading` uses too
 
 abbrev pub int_leaf : List ℕ → Leaf
 int_leaf [] = leaf_int 0 false

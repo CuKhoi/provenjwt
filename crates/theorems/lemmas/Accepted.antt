@@ -14,12 +14,12 @@ from Rattle.jwt_spec.specs.Base64url use b64_decode
 from Rattle.jwt_spec.specs.Bytes use ascii_lower, bind, contains, same
 from Rattle.jwt_spec.specs.Hmac use hmac_sha256_spec
 from Rattle.jwt_spec.specs.Json use
-    View, has_key, json_nat, json_object, json_other, json_string, json_strings, lookup
+    View, has_key, json_nat, json_object, json_object_in, json_other, json_string, json_strings, lookup
 from Rattle.jwt_spec.specs.Jws use Pieces, pieces, signature_ok, signing_input
 from Rattle.jwt_spec.specs.Payload use as_text, claims_of, optional
 from Rattle.jwt_spec.specs.Policy use
     MAX_HEADER_LEN, MAX_TOKEN_LEN, alg_name, alg_ok, application_jwt_type, choose, claims_ok, crit_name, cty_name, cty_ok, header_ok,
-    hs256, jwt_type, key_ok, kid_name
+    hs256, jwt_type, key_ok, kid_name, one_reading_ok, parses
 from Rattle.jwt_theorems.specs.Lemmas.Basics use
     and_true, bind_go, bind_some, check_go, check_some, contains_complete, contains_sound, false_true,
     none_some, same_complete, same_refl, same_sound, some_inj, true_and
@@ -120,6 +120,23 @@ header_back allowed header (crit, cty, alg, one) =
       (ap not (key_missing header crit_name crit)) (cty_back (lookup cty_name header) cty))
     (subst (λ (o : Option View). alg_ok allowed o ≡ true) (sym alg) (contains_complete allowed hs256 one))
 
+-- ---- One reading
+
+found_of : (o : Option Members) → parses o ≡ true → (m : Members) × (o ≡ Some m)
+found_of None ok = absurd (false_true ok)
+found_of (Some m) ok = (m, refl)
+
+reading_holds : (on : Bool) (text : List ℕ) → one_reading_ok on text ≡ true → on ≡ true
+  → (m : Members) × (json_object_in true text ≡ Some m)
+reading_holds false text ok on = absurd (false_true on)
+reading_holds true text ok on = found_of (json_object_in true text) ok
+
+reading_back : (on : Bool) (text : List ℕ) → (on ≡ true → (m : Members) × (json_object_in true text ≡ Some m))
+  → one_reading_ok on text ≡ true
+reading_back false text h = refl
+reading_back true text h =
+  let m = h refl in subst (λ (o : Option Members). parses o ≡ true) (sym m.1) refl
+
 -- ---- The steps of `verify_pieces`
 
 pub record Passed (config : Config) (now : ℕ) (t : Pieces) (c : Claims) : Type 0 where
@@ -135,6 +152,7 @@ pub record Passed (config : Config) (now : ℕ) (t : Pieces) (c : Claims) : Type
   pub payload_is : payload_view t ≡ Some payload
   pub claims_are : claims_of payload.0 payload.1 ≡ Some c
   pub claims_pass : claims_ok config now c ≡ true
+  pub one_reading_passes : one_reading_ok config.one_reading c.payload ≡ true
 
 passed : (config : Config) (now : ℕ) (t : Pieces) (c : Claims) →
   verify_pieces config now t ≡ Some c → Passed config now t c
@@ -150,9 +168,10 @@ passed config now t c e =
   let payload = bind_some (payload_view t) _ c header_passes.1 in
   let claims = bind_some (claims_of payload.0.0 payload.0.1) _ c payload.2 in
   let claims_pass = check_some (claims_ok config now claims.0) _ c claims.2 in
+  let reading_pass = check_some (one_reading_ok config.one_reading claims.0.payload) _ c claims_pass.1 in
   let is_mac = same_sound mac.0 (hmac_sha256_spec secret (signing_input t))
       (and_true (eqb (length mac.0) 32) _ mac_ok.0).1 in
-  let these = some_inj claims_pass.1 in
+  let these = some_inj reading_pass.1 in
   record {
     header_short = grind_qf only (short.0);
     key = chosen.0;
@@ -165,7 +184,8 @@ passed config now t c e =
     payload = payload.0;
     payload_is = payload.1;
     claims_are = claims.1 ∙ ap (λ (x : Claims). Some x) these;
-    claims_pass = subst (λ (x : Claims). claims_ok config now x ≡ true) these claims_pass.0
+    claims_pass = subst (λ (x : Claims). claims_ok config now x ≡ true) these claims_pass.0;
+    one_reading_passes = subst (λ (x : Claims). one_reading_ok config.one_reading x.payload ≡ true) these reading_pass.0
   }
 
 mac_passes : (key input : List ℕ) → signature_ok key input (hmac_sha256_spec key input) ≡ true
@@ -186,7 +206,8 @@ all_passed config now t c p =
           (check_go (header_ok config.allowed_algs p.header) _ c p.header_passes
             (bind_go (payload_view t) _ c p.payload p.payload_is
               (bind_go (claims_of p.payload.0 p.payload.1) _ c c p.claims_are
-                (check_go (claims_ok config now c) _ c p.claims_pass refl)))))))))
+                (check_go (claims_ok config now c) _ c p.claims_pass
+                  (check_go (one_reading_ok config.one_reading c.payload) _ c p.one_reading_passes refl))))))))))
 
 -- ---- The whole
 
@@ -252,7 +273,8 @@ valid token config now c e =
     issuer_expected = hold.2;
     audience_expected = hold.3;
     no_audience_expected = hold.4;
-    expiry_required = hold.5
+    expiry_required = hold.5;
+    one_reading_holds = reading_holds config.one_reading c.payload p.one_reading_passes
   }
 
 accepted : (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) →
@@ -281,7 +303,8 @@ accepted token config now c v =
       claims_are = claims_back v.payload_members c (refl, v.exp_read, v.nbf_read, v.iss_read, v.aud_read);
       claims_pass = claims_ok_back config now c
         (v.not_expired, v.not_too_early, v.issuer_expected, v.audience_expected, v.no_audience_expected,
-          v.expiry_required)
+          v.expiry_required);
+      one_reading_passes = reading_back config.one_reading c.payload v.one_reading_holds
     } in
   check_go (leb (length token) MAX_TOKEN_LEN) _ c (grind_qf only (v.not_too_long))
     (bind_go (pieces token) (verify_pieces config now) c t cut (all_passed config now t c steps))

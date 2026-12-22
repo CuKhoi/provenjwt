@@ -12,7 +12,7 @@ Test chỉ cho thấy bộ kiểm tra từ chối những token giả mà ai đ�
 
 - **Đã chứng minh, không dùng axiom** (axiom là điều phải tin mà không chứng minh). Phạm vi: token HS256 và các claim `exp`, `nbf`, `iss`, `aud`, viết bằng [Rattle](https://github.com/anthropics/rattle), ngôn ngữ nghiên cứu của Anthropic.
 - **Từ chữ của khóa tới chữ ký.** Khóa chỉ vào được dưới dạng JWK (khóa viết bằng JSON) tự nói nó là khóa bí mật HS256. Một định lý bao trọn việc đọc chữ đó, chọn khóa theo `kid` (tên khóa) và tính chữ ký, nên khóa công khai ở dạng JWK hay PEM không thể thành khóa HMAC.
-- **Chứng minh có tác dụng thật.** Chúng tôi cố tình cài 32 lỗi vào code và định lý, và trình build từ chối cả 32.
+- **Chứng minh có tác dụng thật.** Chúng tôi cố tình cài 39 lỗi vào code và định lý, và trình build từ chối cả 39.
 - **Có ích cả khi không dùng Rattle.** [165 token tấn công và 59 bộ khóa](#thử-thư-viện-jwt-của-bạn) là file JSON Lines thường, dùng được với thư viện JWT của mọi ngôn ngữ.
 
 > [!WARNING]
@@ -32,6 +32,7 @@ let config = Config {
     expected_aud: None,
     require_exp: true,
     leeway: 30,
+    one_reading: false,
 };
 match verify(token.as_bytes(), &config, now) {
     Ok(claims) => ...

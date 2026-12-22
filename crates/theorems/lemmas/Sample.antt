@@ -80,7 +80,7 @@ server_key = record { kid = None; secret = key }
 abbrev pub config : Config
 config = record {
   allowed_algs = [ hs256 ]; keys = [ server_key ]; expected_iss = Some issuer; expected_aud = Some audience;
-  require_exp = true; leeway = 0 }
+  require_exp = true; leeway = 0; one_reading = false }
 
 abbrev pub claims : Claims
 claims = record {

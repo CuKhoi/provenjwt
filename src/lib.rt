@@ -11,7 +11,7 @@ use hmac::hmac_sha256;
 use jwt_base64url::decode;
 use jwt_bytes::same_secret;
 use jwt_json::parse_object;
-use jwt_policy::{choose, claims_of, claims_ok, header_ok, key_ok, kid_of, split};
+use jwt_policy::{choose, claims_of, claims_ok, header_ok, key_ok, kid_of, one_reading_ok, split};
 use jwt_view::View;
 use std::vec::Vec;
 
@@ -38,7 +38,8 @@ pub enum Error {
     /// The header is not base64url of one JSON object, has `crit`, says that the payload is
     /// another JWT, its `kid` is no string, or its `alg` is not allowed.
     BadHeader,
-    /// The payload is not base64url of one JSON object, or a claim has the wrong type.
+    /// The payload is not base64url of one JSON object, or a claim has the wrong type, or `one_reading` is on
+    /// and a number in it is no integer of magnitude below 2^53.
     BadPayload,
     /// Expired, without the `exp` that the server requires, not valid yet, or for another issuer or audience.
     ClaimsRejected,
@@ -88,6 +89,9 @@ pub fn verify(token: &[u8], config: &Config, now: u64) -> Result<Claims, Error>
     if !claims_ok(config, now, &claims) {
         return Err(Error::ClaimsRejected);
     }
+    if !one_reading_ok(config.one_reading, &claims.payload) {
+        return Err(Error::BadPayload);
+    }
     Ok(claims)
 }
 
@@ -122,3 +126,42 @@ fn claims_in(payload: &[u8]) -> Option<Claims>
     let Some(members) = parse_object(&text) else { return None };
     claims_of(text, &members)
 }
+
+// ---- `one_reading`, on whole tokens. The secret is "0123456789abcdef0123456789abcdef", for this test only.
+
+#[cfg(test)]
+const JWK: &[u8] = b"{\"kty\":\"oct\",\"alg\":\"HS256\",\"k\":\"MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY\"}";
+
+/// {"sub":"alice","n":9007199254740991}
+#[cfg(test)]
+const SMALL: &[u8] = b"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhbGljZSIsIm4iOjkwMDcxOTkyNTQ3NDA5OTF9.Fs3060eXjwjSdHVas-YVsMOsYCJqeOVcEx-YPAFMFvY";
+
+/// {"sub":"alice","n":9007199254740993}, which a reader with IEEE 754 doubles reads as ...992
+#[cfg(test)]
+const BIG: &[u8] = b"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhbGljZSIsIm4iOjkwMDcxOTkyNTQ3NDA5OTN9.xU638T5w9SD2nVB0Ft99_Xwoblbz_df7dLPluNJwQbQ";
+
+/// {"sub":"alice","n":1.0}, a float to some readers and an integer to others
+#[cfg(test)]
+const FLOAT: &[u8] = b"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhbGljZSIsIm4iOjEuMH0.NBohBJVrydzlYyuS6SqwcSnBTDw6053G-xOLcIomHZY";
+
+#[cfg(test)]
+#[partial]
+fn config(one_reading: bool) -> Config {
+    let Some(key) = read_key(JWK) else { panic!() };
+    let mut keys = Vec::new();
+    keys.push(key);
+    let mut allowed_algs = Vec::new();
+    allowed_algs.push(b"HS256".to_vec());
+    Config { allowed_algs, keys, expected_iss: None, expected_aud: None, require_exp: false, leeway: 0, one_reading }
+}
+
+#[test]
+#[partial]
+fn one_reading_refuses_numbers_that_readers_differ_on() {
+    assert!(verify(SMALL, &config(true), 0).is_ok());
+    assert!(verify(BIG, &config(true), 0).is_err());
+    assert!(verify(FLOAT, &config(true), 0).is_err());
+    assert!(verify(BIG, &config(false), 0).is_ok());
+    assert!(verify(FLOAT, &config(false), 0).is_ok());
+}
+

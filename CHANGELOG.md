@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `Config.one_reading`, off by default. On, `verify` also refuses a payload with a number that is not an
+  integer of magnitude below 2^53, such as `9007199254740993`, `1.0` or `1e400`, with `BadPayload`.
+- New theorem `ReadOneWay`: with `one_reading`, the strict reader of docs/one-reading.md accepts the payload
+  of every accepted token, so every RFC 8259 reader that allows 32 levels of nesting reads the same claims.
+- **Breaking:** `Config` has the new field, so code that builds one must set it.
+
 ## 0.2.0
 
 Still a research preview. Do not use it in production.

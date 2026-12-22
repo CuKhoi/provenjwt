@@ -8,11 +8,12 @@ from RattleGenerated.Prelude use
     Bool, List, None, Option, Some, [], cond, eqb, false, ltb, refl, true, ℕ, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≤◌
 from std.Path use ap, subst, sym, ◌∙◌
 from Rattle.jwt_spec.specs.Bytes use and_then, bind, is_digit, or_else, prepend
-from Rattle.jwt_spec.specs.Json use MAX_JSON_DEPTH, after_byte, comma_or_close, finish, json_fuel, number_text, skip_ws, text_at, utf8_valid
+from Rattle.jwt_spec.specs.Json use
+    MAX_JSON_DEPTH, after_byte, comma_or_close, finish, json_fuel, number_text, safe_int, skip_ws, text_at, utf8_valid
 from Rattle.jwt_theorems.specs.Lemmas.Basics use none_some, some_inj
 from Rattle.jwt_theorems.specs.Readers use
     Duplicates, Leaf, Leaves, at_index, at_key, leaf_empty_object, leaf_null, leaf_true, first_wins, last_wins, leaf_int, leaf_number, leaf_text, OneReading, Reader, add_member, array_leaves, duplicates_refused, int_leaf,
-    literal_at, named, object_leaves, read_items, read_members, read_value, reading, safe_int, scalar, strict,
+    literal_at, named, object_leaves, read_items, read_members, read_value, reading, scalar, strict,
     strict_number, string_at, unnamed, without_bom
 
 -- ---- Goes on the same way
@@ -20,10 +21,10 @@ from Rattle.jwt_theorems.specs.Readers use
 abbrev pub Ref : {A : Type 0} → Option A → Option A → Type 0
 Ref {A} x y = (a : A) → x ≡ Some a → y ≡ Some a
 
-ref_none : {A : Type 0} (y : Option A) → Ref None y
+pub ref_none : {A : Type 0} (y : Option A) → Ref None y
 ref_none y a e = absurd (none_some e)
 
-ref_same : {A : Type 0} (x : Option A) → Ref x x
+pub ref_same : {A : Type 0} (x : Option A) → Ref x x
 ref_same x a e = e
 
 ref_bind : {A B : Type 0} (x y : Option A) (k k' : A → Option B)
@@ -88,7 +89,7 @@ depth_ref depth m h x y rx = go (ltb depth MAX_JSON_DEPTH) refl
 
 -- ---- One step of each walk
 
-value_empty : (r : Reader) (fuel depth : ℕ) (s : List ℕ) → skip_ws s ≡ [] → read_value r (suc fuel) depth s ≡ None
+pub value_empty : (r : Reader) (fuel depth : ℕ) (s : List ℕ) → skip_ws s ≡ [] → read_value r (suc fuel) depth s ≡ None
 value_empty r fuel depth s is = rw is refl
 
 abbrev pub value_branch : Reader → ℕ → ℕ → ℕ → List ℕ → Option (Leaves × List ℕ)
@@ -107,11 +108,11 @@ value_branch r fuel depth c rest =
     (and_then (number_text (c ∷ rest)) λ text after. bind (r.number text) λ l. scalar l after)
     (literal_at (c ∷ rest)))))
 
-value_step : (r : Reader) (fuel depth c : ℕ) (s rest : List ℕ) → skip_ws s ≡ c ∷ rest
+pub value_step : (r : Reader) (fuel depth c : ℕ) (s rest : List ℕ) → skip_ws s ≡ c ∷ rest
     → read_value r (suc fuel) depth s ≡ value_branch r fuel depth c rest
 value_step r fuel depth c s rest is = rw is refl
 
-members_empty : (r : Reader) (fuel depth : ℕ) (first : Bool) (seen : List (List ℕ × Leaves)) (s : List ℕ)
+pub members_empty : (r : Reader) (fuel depth : ℕ) (first : Bool) (seen : List (List ℕ × Leaves)) (s : List ℕ)
     → skip_ws s ≡ [] → read_members r (suc fuel) depth first seen s ≡ None
 members_empty r fuel depth first seen s is = rw is refl
 
@@ -128,11 +129,11 @@ members_branch r fuel depth first seen c rest =
       cond more (read_members r fuel depth false seen2 s4) (Some (seen2, s4)))
     None)
 
-members_step : (r : Reader) (fuel depth : ℕ) (first : Bool) (seen : List (List ℕ × Leaves)) (c : ℕ) (s rest : List ℕ)
+pub members_step : (r : Reader) (fuel depth : ℕ) (first : Bool) (seen : List (List ℕ × Leaves)) (c : ℕ) (s rest : List ℕ)
     → skip_ws s ≡ c ∷ rest → read_members r (suc fuel) depth first seen s ≡ members_branch r fuel depth first seen c rest
 members_step r fuel depth first seen c s rest is = rw is refl
 
-items_empty : (r : Reader) (fuel depth : ℕ) (first : Bool) (items : List Leaves) (s : List ℕ)
+pub items_empty : (r : Reader) (fuel depth : ℕ) (first : Bool) (items : List Leaves) (s : List ℕ)
     → skip_ws s ≡ [] → read_items r (suc fuel) depth first items s ≡ None
 items_empty r fuel depth first items s is = rw is refl
 
@@ -143,7 +144,7 @@ items_branch r fuel depth first items c rest =
     and_then (comma_or_close 93 s1) λ more s2.
     cond more (read_items r fuel depth false (items ++ [ v ]) s2) (Some (items ++ [ v ], s2)))
 
-items_step : (r : Reader) (fuel depth : ℕ) (first : Bool) (items : List Leaves) (c : ℕ) (s rest : List ℕ)
+pub items_step : (r : Reader) (fuel depth : ℕ) (first : Bool) (items : List Leaves) (c : ℕ) (s rest : List ℕ)
     → skip_ws s ≡ c ∷ rest → read_items r (suc fuel) depth first items s ≡ items_branch r fuel depth first items c rest
 items_step r fuel depth first items c s rest is = rw is refl
 
@@ -253,7 +254,7 @@ bom_kept (a ∷ b ∷ c ∷ more) rest e true = go (eqb a 0xEF) refl
         let ea : a ≡ 0xEF = grind only ex in
         absurd (none_some (subst (λ x. after_byte 123 (x ∷ b ∷ c ∷ more) ≡ Some rest) ea e))
 
-reading_at : (r : Reader) (raw rest : List ℕ) → without_bom r.bom raw ≡ raw → utf8_valid raw ≡ true
+pub reading_at : (r : Reader) (raw rest : List ℕ) → without_bom r.bom raw ≡ raw → utf8_valid raw ≡ true
     → after_byte 123 raw ≡ Some rest
     → reading r raw ≡ finish (and_then (read_members r (json_fuel raw) 1 true [] rest) λ ms after. Some (object_leaves ms, after))
 reading_at r raw rest w u a = rw w (rw u (rw a refl))

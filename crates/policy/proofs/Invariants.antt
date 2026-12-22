@@ -15,11 +15,10 @@ from std.List use Perm, append-nil, append_assoc, map, reverse
 use std.List.Perm
 from std.Path use ap, subst, sym, ◌∙◌
 from Rattle.jwt_policy.crate.given use
-    any_named-given, contains-given, cut-given, lookup-given, lowered-given, only_named-given,
-    small_number-given
+    any_named-given, contains-given, cut-given, lookup-given, lowered-given, only_named-given
 from Rattle.jwt_policy.crate.proofs.Parts use glue
 from Rattle.jwt_spec.specs.Bytes use ascii_lower, contains as contains_spec
-from Rattle.jwt_spec.specs.Json use decimal, lookup as lookup_spec
+from Rattle.jwt_spec.specs.Json use lookup as lookup_spec
 from Rattle.jwt_spec.specs.Jws use parts
 from Rattle.jwt_spec.specs.Policy use any_named as any_named_spec, only_named as only_named_spec
 
@@ -41,11 +40,6 @@ lookup = record {
   loop-i = λ now.
     lookup_spec now.key.now now.members.now ≡ lookup_spec now.key.now (drop now.i now.members.now);
   loop-i-measure = λ now. length now.members - now.i;
-}
-
-abbrev pub small_number {𝓁} : small_number-given {𝓁, _}
-small_number = record {
-  loop-digit = λ now. decimal 0 now.digits.now ≡ decimal now.value now.digit-iterator;
 }
 
 abbrev pub lowered {𝓁} : lowered-given {𝓁, _}

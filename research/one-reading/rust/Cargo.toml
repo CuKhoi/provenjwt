@@ -1,0 +1,10 @@
+[package]
+name = "pj-read"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+# @VERSION@ is replaced by the Dockerfile build arg. One crypto backend must be chosen from 10.0 on.
+jsonwebtoken = { version = "=@VERSION@", default-features = false, features = ["rust_crypto"] }
+serde_json = "1"

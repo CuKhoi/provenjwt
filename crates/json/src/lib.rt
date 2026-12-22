@@ -21,11 +21,20 @@ const MAX_JSON_DEPTH: usize = 32;
 pub fn parse_object(text: &[u8]) -> Option<Vec<(Vec<u8>, View)>>
     ensures { result ≡ json.json_object text.now }
 {
+    parse_object_in(false, text)
+}
+
+/// The same, and with `exact` every number must be an integer of magnitude below 2^53, so that every
+/// reader reads it alike.
+#[total]
+pub fn parse_object_in(exact: bool, text: &[u8]) -> Option<Vec<(Vec<u8>, View)>>
+    ensures { result ≡ json.json_object_in exact text.now }
+{
     if !utf8_valid(text) {
         return None;
     }
     let Some(rest) = after_byte(b'{', text) else { return None };
-    let Some((members, after)) = members_at(1, rest) else { return None };
+    let Some((members, after)) = members_at(exact, 1, rest) else { return None };
     if skip_ws(after).len() != 0 {
         return None;
     }
@@ -36,10 +45,10 @@ pub fn parse_object(text: &[u8]) -> Option<Vec<(Vec<u8>, View)>>
 
 /// An object's members after `{`, up to and with its `}`.
 #[total]
-fn members_at(depth: usize, s: &[u8]) -> Option<(Vec<(Vec<u8>, View)>, &[u8])>
+fn members_at(exact: bool, depth: usize, s: &[u8]) -> Option<(Vec<(Vec<u8>, View)>, &[u8])>
     ensures reads {
         (fuel : ℕ) → 2 * length s.now < fuel
-        → specs.Gives (json.json_members fuel depth true [] s.now) result
+        → specs.Gives (json.json_members_in exact fuel depth true [] s.now) result
     }
     ensures shorter { elim result [ None ↦ ⊤ | Some r ↦ length r.1.now < length s.now ] }
 {
@@ -49,7 +58,7 @@ fn members_at(depth: usize, s: &[u8]) -> Option<(Vec<(Vec<u8>, View)>, &[u8])>
     }
     let mut rest = s;
     'more: loop {
-        let Some((member, after)) = member_at(depth, &seen, rest) else { return None };
+        let Some((member, after)) = member_at(exact, depth, &seen, rest) else { return None };
         seen.push(member);
         let Some((more, next)) = comma_or_close(b'}', after) else { return None };
         if !more {
@@ -62,13 +71,14 @@ fn members_at(depth: usize, s: &[u8]) -> Option<(Vec<(Vec<u8>, View)>, &[u8])>
 /// A key that is not in `seen`, `:` and a value.
 #[total]
 fn member_at<'a>(
+    exact: bool,
     depth: usize,
     seen: &[(Vec<u8>, View)],
     s: &'a [u8],
 ) -> Option<((Vec<u8>, View), &'a [u8])>
     ensures reads {
         (fuel : ℕ) → 2 * length s.now ≤ fuel
-        → specs.Gives (specs.member fuel depth seen.now s.now) result
+        → specs.Gives (specs.member exact fuel depth seen.now s.now) result
     }
     ensures shorter { elim result [ None ↦ ⊤ | Some r ↦ length r.1.now < length s.now ] }
 {
@@ -78,7 +88,7 @@ fn member_at<'a>(
         return None;
     }
     let Some(s2) = after_byte(b':', s1) else { return None };
-    let Some((value, s3)) = value_at(depth, s2) else { return None };
+    let Some((value, s3)) = value_at(exact, depth, s2) else { return None };
     Some(((key, value), s3))
 }
 
@@ -99,10 +109,10 @@ fn has_key(key: &[u8], members: &[(Vec<u8>, View)]) -> bool
 
 /// An array after `[`, up to and with its `]`.
 #[total]
-fn items_at(depth: usize, s: &[u8]) -> Option<(View, &[u8])>
+fn items_at(exact: bool, depth: usize, s: &[u8]) -> Option<(View, &[u8])>
     ensures reads {
         (fuel : ℕ) → 2 * length s.now + 1 < fuel
-        → specs.Gives (specs.array_of (json.json_items fuel depth true [] s.now)) result
+        → specs.Gives (specs.array_of (json.json_items_in exact fuel depth true [] s.now)) result
     }
     ensures shorter { elim result [ None ↦ ⊤ | Some r ↦ length r.1.now < length s.now ] }
 {
@@ -113,7 +123,7 @@ fn items_at(depth: usize, s: &[u8]) -> Option<(View, &[u8])>
     let mut texts = Some(Vec::new());
     let mut rest = s;
     'more: loop {
-        let Some((item, after)) = value_at(depth, rest) else { return None };
+        let Some((item, after)) = value_at(exact, depth, rest) else { return None };
         texts = add_item(texts, item);
         let Some((more, next)) = comma_or_close(b']', after) else { return None };
         if !more {
@@ -154,10 +164,10 @@ fn array_view(texts: Option<Vec<Vec<u8>>>) -> View
 
 /// Any value, in an array or object of this depth.
 #[total]
-fn value_at(depth: usize, s: &[u8]) -> Option<(View, &[u8])>
+fn value_at(exact: bool, depth: usize, s: &[u8]) -> Option<(View, &[u8])>
     ensures reads {
         (fuel : ℕ) → 2 * length s.now < fuel
-        → specs.Gives (json.json_value fuel depth s.now) result
+        → specs.Gives (json.json_value_in exact fuel depth s.now) result
     }
     ensures shorter { elim result [ None ↦ ⊤ | Some r ↦ length r.1.now < length s.now ] }
 {
@@ -165,48 +175,48 @@ fn value_at(depth: usize, s: &[u8]) -> Option<(View, &[u8])>
     let [first, rest @ ..] = token else { return None };
     let c = *first;
     if c == b'{' {
-        return object_value(depth, rest);
+        return object_value(exact, depth, rest);
     }
     if c == b'[' {
-        return array_value(depth, rest);
+        return array_value(exact, depth, rest);
     }
     if c == b'"' {
         return string_value(rest);
     }
     if c == b'-' || (c >= b'0' && c <= b'9') {
-        return number_value(token);
+        return number_value(exact, token);
     }
     literal_value(token)
 }
 
 /// A nested object. It is checked in full, but no claim reads its members.
 #[total]
-fn object_value(depth: usize, rest: &[u8]) -> Option<(View, &[u8])>
+fn object_value(exact: bool, depth: usize, rest: &[u8]) -> Option<(View, &[u8])>
     ensures reads {
         (fuel : ℕ) → 2 * length rest.now < fuel
-        → specs.Gives (specs.object_from fuel depth rest.now) result
+        → specs.Gives (specs.object_from exact fuel depth rest.now) result
     }
     ensures shorter { elim result [ None ↦ ⊤ | Some r ↦ length r.1.now < length rest.now ] }
 {
     if depth >= MAX_JSON_DEPTH {
         return None;
     }
-    let Some((_, after)) = members_at(depth + 1, rest) else { return None };
+    let Some((_, after)) = members_at(exact, depth + 1, rest) else { return None };
     Some((View::Other, after))
 }
 
 #[total]
-fn array_value(depth: usize, rest: &[u8]) -> Option<(View, &[u8])>
+fn array_value(exact: bool, depth: usize, rest: &[u8]) -> Option<(View, &[u8])>
     ensures reads {
         (fuel : ℕ) → 2 * length rest.now + 1 < fuel
-        → specs.Gives (specs.array_from fuel depth rest.now) result
+        → specs.Gives (specs.array_from exact fuel depth rest.now) result
     }
     ensures shorter { elim result [ None ↦ ⊤ | Some r ↦ length r.1.now < length rest.now ] }
 {
     if depth >= MAX_JSON_DEPTH {
         return None;
     }
-    items_at(depth + 1, rest)
+    items_at(exact, depth + 1, rest)
 }
 
 #[total]
@@ -219,15 +229,60 @@ fn string_value(rest: &[u8]) -> Option<(View, &[u8])>
 }
 
 #[total]
-fn number_value(s: &[u8]) -> Option<(View, &[u8])>
-    ensures reads { specs.Gives (specs.number_from s.now) result }
+fn number_value(exact: bool, s: &[u8]) -> Option<(View, &[u8])>
+    ensures reads { specs.Gives (specs.number_from exact s.now) result }
     ensures shorter { elim result [ None ↦ ⊤ | Some r ↦ length r.1.now < length s.now ] }
 {
     let Some((text, after)) = number_text(s) else { return None };
+    if exact && !safe_int(text) {
+        return None;
+    }
     if !all_digits(text) {
         return Some((View::Other, after));
     }
     Some((View::Nat(copy_of(text)), after))
+}
+
+/// A number's text that is an integer of magnitude below 2^53, and not `-0`.
+#[total]
+fn safe_int(text: &[u8]) -> bool
+    ensures { result ≡ json.safe_int text.now }
+{
+    let [first, rest @ ..] = text else { return false };
+    if *first == b'-' {
+        return small_digits(rest) && !same_bytes(rest, b"0");
+    }
+    small_digits(text)
+}
+
+#[total]
+fn small_digits(digits: &[u8]) -> bool
+    ensures { result ≡ json.small_digits digits.now }
+{
+    if digits.len() == 0 || !all_digits(digits) {
+        return false;
+    }
+    match small_number(digits) {
+        Some(value) => value < 9007199254740992,
+        None => false,
+    }
+}
+
+/// The value of decimal digits, if it fits.
+#[total]
+pub fn small_number(digits: &[u8]) -> Option<u64>
+    ensures { result ≡ cond (ltb (json.decimal 0 digits.now) (2 ^ 64)) (Some (json.decimal 0 digits.now)) None }
+{
+    let mut value: u64 = 0;
+    for &digit in digits {
+        let units = if digit < 48 { 0 } else { (digit - 48) as u64 };
+        // More digits only make it larger, so it can't fit any more.
+        if value > (u64::MAX - units) / 10 {
+            return None;
+        }
+        value = value * 10 + units;
+    }
+    Some(value)
 }
 
 #[total]
@@ -285,4 +340,17 @@ fn refuses_the_rest() {
     assert!(parse_object(b"{\"a\":1,\"\\u0061\":2}").is_none());
     assert!(parse_object(b"{\"x\":[{\"a\":1,\"a\":2}]}").is_none());
     assert!(parse_object(&nested(33)).is_none());
+}
+
+#[test]
+fn exact_takes_small_integers_only() {
+    let usual = b"{\"sub\":\"ab\",\"n\":-42,\"m\":9007199254740991,\"ok\":[true,null],\"x\":{\"z\":0}}";
+    assert!(parse_object_in(true, usual).is_some());
+    assert!(parse_object_in(true, b"{\"n\":9007199254740993}").is_none());
+    assert!(parse_object_in(true, b"{\"n\":9007199254740992}").is_none());
+    assert!(parse_object_in(true, b"{\"n\":1.0}").is_none());
+    assert!(parse_object_in(true, b"{\"n\":1e400}").is_none());
+    assert!(parse_object_in(true, b"{\"n\":-0}").is_none());
+    assert!(parse_object_in(true, b"{\"a\":[{\"n\":2.5}]}").is_none());
+    assert!(parse_object_in(false, b"{\"n\":9007199254740993,\"m\":1.0}").is_some());
 }

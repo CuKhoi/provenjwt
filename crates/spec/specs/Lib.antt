@@ -27,7 +27,7 @@ from Bytes use bind, check
 from Json use View, json_nat, json_object, json_other, json_string, json_strings, lookup
 from Jws use Pieces, parts, pieces, signature_ok, signing_input
 from Payload use as_text, claims_of, optional
-from Policy use MAX_HEADER_LEN, MAX_TOKEN_LEN, alg_name, choose, claims_ok, header_ok, key_ok, kid_name
+from Policy use MAX_HEADER_LEN, MAX_TOKEN_LEN, alg_name, choose, claims_ok, header_ok, key_ok, kid_name, one_reading_ok
 
 -- The import block of skills/rattle/SKILL.md, pasted whole.
 from Prim.Native.Nat use suc, zero
@@ -82,6 +82,7 @@ verify_pieces config now t =
   bind (payload_view t) λ payload.
   bind (claims_of payload.0 payload.1) λ claims.
   bind (check (claims_ok config now claims)) λ _.
+  bind (check (one_reading_ok config.one_reading claims.payload)) λ _.
   Some claims
 
 -- `Some claims` exactly when the token is accepted at time `now` (seconds since 1970, UTC).

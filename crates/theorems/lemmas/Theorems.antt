@@ -27,7 +27,9 @@ from Rattle.jwt_theorems.specs.Lemmas.Encoding use decoded_is_encoded, encoding_
 from Rattle.jwt_theorems.specs.Lemmas.Keys use
     lookup_is_absence, lookup_is_membership, no_key_twice_inside, object_distinct
 from Rattle.jwt_theorems.specs.Lemmas.Mac use mac_32
+from Rattle.jwt_theorems.specs.Lemmas.OneReading use one_reading
 from Rattle.jwt_theorems.specs.Lemmas.Parts use pieces_of_token
+from Rattle.jwt_theorems.specs.Lemmas.Strict use strict_accepts
 use Rattle.jwt_theorems.specs.Statements as S
 from Rattle.jwt_theorems.specs.Statements use Accepted, HasPayload, IsValid, KeyOfToken, OneOf, TimeRead
 
@@ -246,6 +248,14 @@ bad_time_fails token config now text members name v payload which one bad =
           (subst (λ (k : List ℕ). lookup k members ≡ Some v) is_nbf found) bad
           (subst (λ (m : List (List ℕ × View)). TimeRead nbf_name m c.nbf) same_members read.3)
     ]
+
+-- ---- One reading
+
+pub read_one_way : S.ReadOneWay
+read_one_way token config now c e on =
+  let parsed = ((accepted_iff_valid token config now c).0 e).one_reading_holds on in
+  let read = strict_accepts c.payload parsed.0 parsed.1 in
+  (read.0, read.1, λ r deep. one_reading r deep c.payload read.0 read.1)
 
 -- ---- One signature text
 

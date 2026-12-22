@@ -1,0 +1,348 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+-- What `json_object_in true` accepts, the strict reader of Readers.antt accepts too. Both walk the text
+-- the same way, and each refuses a repeated name and a number that is no small integer.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, ltb, not, refl, true, ℕ, ◌&&◌, ◌++◌, ◌||◌, ◌∷◌, ◌≡◌
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.jwt_spec.specs.Bytes use and_then, bind, check, is_digit, is_empty, or_else, same
+from Rattle.jwt_spec.specs.Json use
+    MAX_JSON_DEPTH, View, after_byte, after_word, array_view, comma_or_close, finish, has_key, json_fuel,
+    json_items_in, json_members_in, json_object_in, json_other, json_string, json_value_in, literal, number_in,
+    number_text, number_view, safe_int, skip_ws, text_at, utf8_valid
+from Rattle.jwt_theorems.specs.Lemmas.Basics use bind_some, check_some, false_true, none_some, some_inj
+from Rattle.jwt_theorems.specs.Lemmas.OneReading use
+    Ref, items_branch, items_empty, items_step, members_branch, members_empty, members_step, reading_at, ref_none,
+    ref_same, value_branch, value_empty, value_step
+from Rattle.jwt_theorems.specs.Readers use
+    Leaf, Leaves, array_leaves, int_leaf, leaf_false, leaf_null, leaf_text, leaf_true, literal_at, named,
+    object_leaves, read_items, read_members, read_value, reading, scalar, strict, string_at
+
+abbrev Members : Type 0
+Members = List (List ℕ × View)
+
+abbrev Seen : Type 0
+Seen = List (List ℕ × Leaves)
+
+-- ---- Goes on to the same place
+
+-- Where the parser goes on, the strict reader goes on too, and leaves the same rest of the text.
+abbrev pub Sim : {A B : Type 0} → Option (A × List ℕ) → Option (B × List ℕ) → Type 0
+Sim {A} {B} x y = (p : A × List ℕ) → x ≡ Some p → (b : B) × (y ≡ Some (b, p.1))
+
+sim_none : {A B : Type 0} (y : Option (B × List ℕ)) → Sim {A = A} {B = B} None y
+sim_none y p e = absurd (none_some e)
+
+sim_some : {A B : Type 0} (a : A) (b : B) (s : List ℕ) → Sim (Some (a, s)) (Some (b, s))
+sim_some a b s p e = (b, ap (λ (q : _ × List ℕ). Some (b, q.1)) (some_inj e))
+
+sim_cond : {A B : Type 0} (c : Bool) (x : Option (A × List ℕ)) (x' : Option (B × List ℕ))
+    (y : Option (A × List ℕ)) (y' : Option (B × List ℕ)) → Sim x x' → Sim y y' → Sim (cond c x y) (cond c x' y')
+sim_cond true x x' y y' rx ry = rx
+sim_cond false x x' y y' rx ry = ry
+
+sim_eq : {A B : Type 0} (x x' : Option (A × List ℕ)) (y y' : Option (B × List ℕ))
+    → x ≡ x' → y ≡ y' → Sim x' y' → Sim x y
+sim_eq x x' y y' ex ey r p e = let q = r p (sym ex ∙ e) in (q.0, ey ∙ q.1)
+
+sim_and_then : {A B C D : Type 0} (x : Option (A × List ℕ)) (y : Option (B × List ℕ))
+    (k : A → List ℕ → Option (C × List ℕ)) (k' : B → List ℕ → Option (D × List ℕ))
+    → Sim x y → ((a : A) (b : B) (s : List ℕ) → Sim (k a s) (k' b s)) → Sim (and_then x k) (and_then y k')
+sim_and_then None y k k' rx rk p e = absurd (none_some e)
+sim_and_then (Some q) y k k' rx rk p e =
+    let found = rx q refl in
+    let next = rk q.0 found.0 q.1 p e in
+    (next.0, subst (λ (z : Option _). and_then z k' ≡ Some (next.0, p.1)) (sym found.1) next.1)
+
+-- The same first step on both sides, such as a string or a number's text.
+sim_and_then_ref : {A C D : Type 0} (x y : Option (A × List ℕ))
+    (k : A → List ℕ → Option (C × List ℕ)) (k' : A → List ℕ → Option (D × List ℕ))
+    → Ref x y → ((a : A) (s : List ℕ) → Sim (k a s) (k' a s)) → Sim (and_then x k) (and_then y k')
+sim_and_then_ref None y k k' rx rk p e = absurd (none_some e)
+sim_and_then_ref (Some q) y k k' rx rk p e =
+    let next = rk q.0 q.1 p e in
+    (next.0, subst (λ (z : Option _). and_then z k' ≡ Some (next.0, p.1)) (sym (rx q refl)) next.1)
+
+sim_bind_same : {A B C : Type 0} (x : Option C) (k : C → Option (A × List ℕ)) (k' : C → Option (B × List ℕ))
+    → ((c : C) → Sim (k c) (k' c)) → Sim (bind x k) (bind x k')
+sim_bind_same None k k' rk p e = absurd (none_some e)
+sim_bind_same (Some c) k k' rk p e = rk c p e
+
+sim_map : {A B C : Type 0} (x : Option (A × List ℕ)) (y : Option (B × List ℕ)) (f : B → C)
+    → Sim x y → Sim x (and_then y λ b after. Some (f b, after))
+sim_map x y f r p e =
+    let q = r p e in (f q.0, ap (λ (z : Option _). and_then z λ b after. Some (f b, after)) q.1)
+
+finish_go : {A B : Type 0} (t : Bool) (a : A) (b : B) (x : A) → cond t (Some a) None ≡ Some x → cond t (Some b) None ≡ Some b
+finish_go true a b x e = refl
+finish_go false a b x e = absurd (none_some e)
+
+sim_finish : {A B : Type 0} (x : Option (A × List ℕ)) (y : Option (B × List ℕ)) → Sim x y
+    → (a : A) → finish x ≡ Some a → (b : B) × (finish y ≡ Some b)
+sim_finish None y r a e = absurd (none_some e)
+sim_finish (Some p) y r a e =
+    let q = r p refl in
+    (q.0, subst (λ (z : Option _). finish z ≡ Some q.0) (sym q.1) (finish_go (is_empty (skip_ws p.1)) p.0 q.0 a e))
+
+-- ---- The strict reader's names are the parser's
+
+abbrev SameNames : Seen → Members → Type 0
+SameNames seen' seen = (key : List ℕ) → named key seen' ≡ has_key key seen
+
+named_app : (key : List ℕ) (xs ys : Seen) → named key (xs ++ ys) ≡ named key xs || named key ys
+named_app key [] ys = refl
+named_app key (x ∷ xs) ys = go (same x.0 key) (named_app key xs ys)
+  where
+    go : (b : Bool) → named key (xs ++ ys) ≡ named key xs || named key ys
+        → b || named key (xs ++ ys) ≡ (b || named key xs) || named key ys
+    go true ih = refl
+    go false ih = ih
+
+has_key_app : (key : List ℕ) (xs ys : Members) → has_key key (xs ++ ys) ≡ has_key key xs || has_key key ys
+has_key_app key [] ys = refl
+has_key_app key (x ∷ xs) ys = go (same x.0 key) (has_key_app key xs ys)
+  where
+    go : (b : Bool) → has_key key (xs ++ ys) ≡ has_key key xs || has_key key ys
+        → b || has_key key (xs ++ ys) ≡ (b || has_key key xs) || has_key key ys
+    go true ih = refl
+    go false ih = ih
+
+names_add : (seen' : Seen) (seen : Members) → SameNames seen' seen → (name : List ℕ) (l : Leaves) (v : View)
+    → SameNames (seen' ++ [ (name, l) ]) (seen ++ [ (name, v) ])
+names_add seen' seen h name l v key =
+    named_app key seen' [ (name, l) ]
+      ∙ ap (λ (b : Bool). b || (same name key || false)) (h key)
+      ∙ sym (has_key_app key seen [ (name, v) ])
+
+-- ---- The scalars
+
+text_ref : (s : List ℕ) → Ref (text_at s) (string_at strict s)
+text_ref s = go (text_at s)
+  where
+    go : (found : Option (List ℕ × List ℕ)) → Ref found (or_else found None)
+    go None = ref_none _
+    go (Some p) = ref_same _
+
+number_go : (b : Bool) (v : View) (k : Leaf) (after : List ℕ)
+    → Sim (cond (true && not b) None (Some (v, after))) (bind (cond b (Some k) None) λ l. scalar l after)
+number_go true v k after = sim_some v _ after
+number_go false v k after = sim_none _
+
+number_sim : (text after : List ℕ)
+    → Sim (number_in true text after) (bind (strict.number text) λ l. scalar l after)
+number_sim text after = number_go (safe_int text) (number_view text) (int_leaf text) after
+
+literal_go : (t f n : Option (List ℕ))
+    → Sim (bind (or_else t (or_else f n)) λ after. Some (json_other, after))
+        (or_else (bind t λ a. scalar leaf_true a) (or_else (bind f λ a. scalar leaf_false a) (bind n λ a. scalar leaf_null a)))
+literal_go (Some a) f n = sim_some json_other _ a
+literal_go None (Some a) n = sim_some json_other _ a
+literal_go None None (Some a) = sim_some json_other _ a
+literal_go None None None = sim_none _
+
+literal_sim : (s : List ℕ) → Sim (bind (literal s) λ after. Some (json_other, after)) (literal_at s)
+literal_sim s =
+    literal_go (after_word [ 116, 114, 117, 101 ] s) (after_word [ 102, 97, 108, 115, 101 ] s)
+      (after_word [ 110, 117, 108, 108 ] s)
+
+-- ---- One step of the parser
+
+abbrev pub jvalue_branch : ℕ → ℕ → ℕ → List ℕ → Option (View × List ℕ)
+jvalue_branch fuel depth c rest =
+  cond (eqb c 123)
+    (cond (ltb depth MAX_JSON_DEPTH)
+      (and_then (json_members_in true fuel (suc depth) true [] rest) λ _ after. Some (json_other, after))
+      None)
+  (cond (eqb c 91)
+    (cond (ltb depth MAX_JSON_DEPTH)
+      (and_then (json_items_in true fuel (suc depth) true [] rest) λ items after.
+        Some (array_view items, after))
+      None)
+  (cond (eqb c 34)
+    (and_then (text_at rest) λ t after. Some (json_string t, after))
+  (cond (eqb c 45 || is_digit c)
+    (and_then (number_text (c ∷ rest)) λ text after. number_in true text after)
+    (bind (literal (c ∷ rest)) λ after. Some (json_other, after)))))
+
+jvalue_empty : (fuel depth : ℕ) (s : List ℕ) → skip_ws s ≡ [] → json_value_in true (suc fuel) depth s ≡ None
+jvalue_empty fuel depth s is = rw is refl
+
+jvalue_step : (fuel depth c : ℕ) (s rest : List ℕ) → skip_ws s ≡ c ∷ rest
+    → json_value_in true (suc fuel) depth s ≡ jvalue_branch fuel depth c rest
+jvalue_step fuel depth c s rest is = rw is refl
+
+abbrev pub jmember : ℕ → ℕ → Members → List ℕ → List ℕ → Option (Members × List ℕ)
+jmember fuel depth seen key s1 =
+  bind (after_byte 58 s1) λ s2.
+  and_then (json_value_in true fuel depth s2) λ v s3.
+  and_then (comma_or_close 125 s3) λ more s4.
+  cond more
+    (json_members_in true fuel depth false (seen ++ [ (key, v) ]) s4)
+    (Some (seen ++ [ (key, v) ], s4))
+
+abbrev pub jmembers_branch : ℕ → ℕ → Bool → Members → ℕ → List ℕ → Option (Members × List ℕ)
+jmembers_branch fuel depth first seen c rest =
+  cond (first && eqb c 125) (Some (seen, rest))
+  (cond (eqb c 34)
+    (and_then (text_at rest) λ key s1. cond (has_key key seen) None (jmember fuel depth seen key s1))
+    None)
+
+jmembers_empty : (fuel depth : ℕ) (first : Bool) (seen : Members) (s : List ℕ)
+    → skip_ws s ≡ [] → json_members_in true (suc fuel) depth first seen s ≡ None
+jmembers_empty fuel depth first seen s is = rw is refl
+
+jmembers_step : (fuel depth : ℕ) (first : Bool) (seen : Members) (c : ℕ) (s rest : List ℕ)
+    → skip_ws s ≡ c ∷ rest → json_members_in true (suc fuel) depth first seen s ≡ jmembers_branch fuel depth first seen c rest
+jmembers_step fuel depth first seen c s rest is = rw is refl
+
+abbrev pub jitems_branch : ℕ → ℕ → Bool → List View → ℕ → List ℕ → Option (List View × List ℕ)
+jitems_branch fuel depth first items c rest =
+  cond (first && eqb c 93) (Some (items, rest))
+  (and_then (json_value_in true fuel depth (c ∷ rest)) λ v s1.
+    and_then (comma_or_close 93 s1) λ more s2.
+    cond more (json_items_in true fuel depth false (items ++ [ v ]) s2) (Some (items ++ [ v ], s2)))
+
+jitems_empty : (fuel depth : ℕ) (first : Bool) (items : List View) (s : List ℕ)
+    → skip_ws s ≡ [] → json_items_in true (suc fuel) depth first items s ≡ None
+jitems_empty fuel depth first items s is = rw is refl
+
+jitems_step : (fuel depth : ℕ) (first : Bool) (items : List View) (c : ℕ) (s rest : List ℕ)
+    → skip_ws s ≡ c ∷ rest → json_items_in true (suc fuel) depth first items s ≡ jitems_branch fuel depth first items c rest
+jitems_step fuel depth first items c s rest is = rw is refl
+
+-- ---- All three walks, by the fuel
+
+abbrev pub Follows : ℕ → Type 0
+Follows fuel =
+  ((depth : ℕ) (s : List ℕ) → Sim (json_value_in true fuel depth s) (read_value strict fuel depth s))
+  × ((depth : ℕ) (first : Bool) (seen : Members) (seen' : Seen) (s : List ℕ) → SameNames seen' seen
+      → Sim (json_members_in true fuel depth first seen s) (read_members strict fuel depth first seen' s))
+  × ((depth : ℕ) (first : Bool) (items : List View) (items' : List Leaves) (s : List ℕ)
+      → Sim (json_items_in true fuel depth first items s) (read_items strict fuel depth first items' s))
+
+value_branch_sim : (fuel : ℕ) → Follows fuel → (depth c : ℕ) (rest : List ℕ)
+    → Sim (jvalue_branch fuel depth c rest) (value_branch strict fuel depth c rest)
+value_branch_sim fuel ih depth c rest =
+  sim_cond (eqb c 123) _ _ _ _
+    (sim_cond (ltb depth MAX_JSON_DEPTH) _ _ _ _
+      (sim_and_then _ _ _ _ (ih.1 (suc depth) true [] [] rest (λ key. refl)) (λ _ ms after. sim_some json_other _ after))
+      (sim_none _))
+    (sim_cond (eqb c 91) _ _ _ _
+      (sim_cond (ltb depth MAX_JSON_DEPTH) _ _ _ _
+        (sim_and_then _ _ _ _ (ih.2 (suc depth) true [] [] rest) (λ items ls after. sim_some (array_view items) _ after))
+        (sim_none _))
+      (sim_cond (eqb c 34) _ _ _ _
+        (sim_and_then_ref _ _ _ _ (text_ref rest) (λ t after. sim_some (json_string t) _ after))
+        (sim_cond (eqb c 45 || is_digit c) _ _ _ _
+          (sim_and_then_ref (number_text (c ∷ rest)) (number_text (c ∷ rest)) _ _ (ref_same _)
+            (λ text after. number_sim text after))
+          (literal_sim (c ∷ rest)))))
+
+-- After a member's value: the strict reader adds it, since its name is new.
+after_member : (fuel : ℕ) → Follows fuel → (depth : ℕ) (seen : Members) (seen' : Seen) → SameNames seen' seen
+    → (key : List ℕ) (v : View) (l : Leaves) (s3 : List ℕ) (b : Bool) → b ≡ false
+    → Sim
+        (and_then (comma_or_close 125 s3) λ more s4.
+          cond more (json_members_in true fuel depth false (seen ++ [ (key, v) ]) s4) (Some (seen ++ [ (key, v) ], s4)))
+        (bind (cond b None (Some (seen' ++ [ (key, l) ]))) λ seen2.
+          and_then (comma_or_close 125 s3) λ more s4.
+          cond more (read_members strict fuel depth false seen2 s4) (Some (seen2, s4)))
+after_member fuel ih depth seen seen' h key v l s3 true e = absurd (false_true (sym e))
+after_member fuel ih depth seen seen' h key v l s3 false e =
+  sim_and_then_ref _ _ _ _ (ref_same _) λ more s4.
+    sim_cond more _ _ _ _
+      (ih.1 depth false (seen ++ [ (key, v) ]) (seen' ++ [ (key, l) ]) s4 (names_add seen' seen h key l v))
+      (sim_some (seen ++ [ (key, v) ]) (seen' ++ [ (key, l) ]) s4)
+
+member_go : (fuel : ℕ) → Follows fuel → (depth : ℕ) (seen : Members) (seen' : Seen) → SameNames seen' seen
+    → (key s1 : List ℕ) (b : Bool) → named key seen' ≡ b
+    → Sim (cond b None (jmember fuel depth seen key s1))
+        (bind (after_byte 58 s1) λ s2.
+          and_then (read_value strict fuel depth s2) λ v s3.
+          bind (cond (named key seen') None (Some (seen' ++ [ (key, v) ]))) λ seen2.
+          and_then (comma_or_close 125 s3) λ more s4.
+          cond more (read_members strict fuel depth false seen2 s4) (Some (seen2, s4)))
+member_go fuel ih depth seen seen' h key s1 true e = sim_none _
+member_go fuel ih depth seen seen' h key s1 false e =
+  sim_bind_same (after_byte 58 s1) _ _ λ s2.
+    sim_and_then _ _ _ _ (ih.0 depth s2) λ v l s3.
+      after_member fuel ih depth seen seen' h key v l s3 (named key seen') e
+
+members_branch_sim : (fuel : ℕ) → Follows fuel → (depth : ℕ) (first : Bool) (seen : Members) (seen' : Seen)
+    → SameNames seen' seen → (c : ℕ) (rest : List ℕ)
+    → Sim (jmembers_branch fuel depth first seen c rest) (members_branch strict fuel depth first seen' c rest)
+members_branch_sim fuel ih depth first seen seen' h c rest =
+  sim_cond (first && eqb c 125) _ _ _ _ (sim_some seen seen' rest)
+    (sim_cond (eqb c 34) _ _ _ _
+      (sim_and_then_ref _ _ _ _ (text_ref rest) λ key s1.
+        member_go fuel ih depth seen seen' h key s1 (has_key key seen) (h key))
+      (sim_none _))
+
+items_branch_sim : (fuel : ℕ) → Follows fuel → (depth : ℕ) (first : Bool) (items : List View) (items' : List Leaves)
+    (c : ℕ) (rest : List ℕ)
+    → Sim (jitems_branch fuel depth first items c rest) (items_branch strict fuel depth first items' c rest)
+items_branch_sim fuel ih depth first items items' c rest =
+  sim_cond (first && eqb c 93) _ _ _ _ (sim_some items items' rest)
+    (sim_and_then _ _ _ _ (ih.0 depth (c ∷ rest)) λ v l s1.
+      sim_and_then_ref _ _ _ _ (ref_same _) λ more s2.
+        sim_cond more _ _ _ _ (ih.2 depth false (items ++ [ v ]) (items' ++ [ l ]) s2)
+          (sim_some (items ++ [ v ]) (items' ++ [ l ]) s2))
+
+value_suc : (fuel : ℕ) → Follows fuel → (depth : ℕ) (s : List ℕ)
+    → Sim (json_value_in true (suc fuel) depth s) (read_value strict (suc fuel) depth s)
+value_suc fuel ih depth s = go (skip_ws s) refl
+  where
+    go : (t : List ℕ) → skip_ws s ≡ t → Sim (json_value_in true (suc fuel) depth s) (read_value strict (suc fuel) depth s)
+    go [] is = sim_eq _ None _ None (jvalue_empty fuel depth s is) (value_empty strict fuel depth s is) (sim_none _)
+    go (c ∷ rest) is =
+        sim_eq _ _ _ _ (jvalue_step fuel depth c s rest is) (value_step strict fuel depth c s rest is)
+          (value_branch_sim fuel ih depth c rest)
+
+members_suc : (fuel : ℕ) → Follows fuel → (depth : ℕ) (first : Bool) (seen : Members) (seen' : Seen) (s : List ℕ)
+    → SameNames seen' seen
+    → Sim (json_members_in true (suc fuel) depth first seen s) (read_members strict (suc fuel) depth first seen' s)
+members_suc fuel ih depth first seen seen' s h = go (skip_ws s) refl
+  where
+    go : (t : List ℕ) → skip_ws s ≡ t
+        → Sim (json_members_in true (suc fuel) depth first seen s) (read_members strict (suc fuel) depth first seen' s)
+    go [] is =
+        sim_eq _ None _ None (jmembers_empty fuel depth first seen s is) (members_empty strict fuel depth first seen' s is)
+          (sim_none _)
+    go (c ∷ rest) is =
+        sim_eq _ _ _ _ (jmembers_step fuel depth first seen c s rest is)
+          (members_step strict fuel depth first seen' c s rest is)
+          (members_branch_sim fuel ih depth first seen seen' h c rest)
+
+items_suc : (fuel : ℕ) → Follows fuel → (depth : ℕ) (first : Bool) (items : List View) (items' : List Leaves)
+    (s : List ℕ)
+    → Sim (json_items_in true (suc fuel) depth first items s) (read_items strict (suc fuel) depth first items' s)
+items_suc fuel ih depth first items items' s = go (skip_ws s) refl
+  where
+    go : (t : List ℕ) → skip_ws s ≡ t
+        → Sim (json_items_in true (suc fuel) depth first items s) (read_items strict (suc fuel) depth first items' s)
+    go [] is =
+        sim_eq _ None _ None (jitems_empty fuel depth first items s is) (items_empty strict fuel depth first items' s is)
+          (sim_none _)
+    go (c ∷ rest) is =
+        sim_eq _ _ _ _ (jitems_step fuel depth first items c s rest is)
+          (items_step strict fuel depth first items' c s rest is)
+          (items_branch_sim fuel ih depth first items items' c rest)
+
+pub follows : (fuel : ℕ) → Follows fuel
+follows zero =
+  ((λ depth s. sim_none _), (λ depth first seen seen' s h. sim_none _), (λ depth first items items' s. sim_none _))
+follows (suc fuel) =
+  let ih = follows fuel in (value_suc fuel ih, members_suc fuel ih, items_suc fuel ih)
+
+-- ---- The whole text
+
+pub strict_accepts : (text : List ℕ) (members : Members) → json_object_in true text ≡ Some members
+    → (l : Leaves) × (reading strict text ≡ Some l)
+strict_accepts text members e =
+  let valid = check_some (utf8_valid text) _ members e in
+  let brace = bind_some (after_byte 123 text) _ members valid.1 in
+  let inner = (follows (json_fuel text)).1 1 true [] [] brace.0 (λ key. refl) in
+  let found = sim_finish _ _ (sim_map _ _ object_leaves inner) members brace.2 in
+  (found.0, reading_at strict text brace.0 refl valid.0 brace.1 ∙ found.1)

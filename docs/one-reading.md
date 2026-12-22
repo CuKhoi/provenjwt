@@ -45,14 +45,33 @@ order mark, one reader reads the text and the other refuses it. AnTT checks each
 
 ## Real libraries
 
-[research/one-reading](../research/one-reading) has 22 tokens and a script that reads them with five JWT
-libraries. On 5 of the 22, the libraries that accept the token read different claims. All 5 are numbers:
-`9007199254740993` and `2^64` come out exact in Python and rounded in JavaScript, `1.0` and `1e0` are a
-float in Python and an integer in JavaScript, and `1e400` is infinity in some and refused by others.
-None of these five libraries splits on repeated names: they all keep the last one.
+[research/one-reading](../research/one-reading) makes 22 tokens and reads them with 12 JWT libraries in
+eight languages, each in its own container. Where the libraries that accept a token read different claims:
+
+- **Numbers (§6).** `9007199254740993` is exact in most libraries but `9007199254740992` in both Node
+  libraries and in golang-jwt, which read numbers as doubles. `2^64` is exact in some, a double in others,
+  and a string in firebase/php-jwt. `-0` stays negative in some and is `0` in others. An `exp` of
+  `4102444800.9` is cut to `4102444800` by two Java libraries and rounded up to `4102444801` by .NET. An
+  `exp` of `1e400` is refused by most, and read as infinity, a token that never expires, by a few.
+- **Bytes that are not UTF-8 (§8.1).** Four libraries put U+FFFD in their place; ruby-jwt keeps the raw bytes.
+- **A lone surrogate (§8.2).** golang-jwt reads `\ud800` as U+FFFD; seven others keep it.
+- **Repeated names (§4).** No split: every library that accepts them keeps the last value. jjwt, nimbus and
+  the Rust library refuse some of them.
+
+So three of the five choices split real libraries today. Exact versions and per-token results are in each
+folder's Dockerfile and reader.
+
+## In provenjwt
+
+By default `verify` refuses repeated names, bytes that are not UTF-8, lone surrogates, a byte order mark and
+deep nesting, but lets any number through in claims it doesn't read. With `Config.one_reading` set, it also
+refuses a number that is not an integer of magnitude below 2^53. **`ReadOneWay`** in
+[Statements.antt](../crates/theorems/specs/Statements.antt) then says: the strict reader accepts the payload
+of every accepted token, so by `OneReading` every reader with a depth limit of at least 32 reads it the same
+way. The proof that the parser's acceptance implies the strict reader's is in
+[Strict.antt](../crates/theorems/lemmas/Strict.antt).
 
 ## Not done yet
 
-provenjwt's `verify` doesn't use the strict reader. Today it refuses repeated names, bytes that are not
-UTF-8, lone surrogates, a byte order mark and deep nesting, but it lets any number through in claims it
-doesn't read. So `OneReading` does not yet cover every payload that provenjwt accepts.
+`one_reading` is off by default, so that tokens accepted today stay accepted. With it off, `OneReading`
+does not cover a payload with such a number.

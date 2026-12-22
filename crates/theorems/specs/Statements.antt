@@ -21,12 +21,14 @@ from Rattle.jwt_spec.specs.Base64url use b64_decode
 from Rattle.jwt_spec.specs.Bytes use ascii_lower, contains, same
 from Rattle.jwt_spec.specs.Hmac use hmac_sha256_spec
 from Rattle.jwt_spec.specs.Json use
-    View, json_members, json_nat, json_object, json_other, json_string, json_strings, lookup
+    MAX_JSON_DEPTH, View, json_members, json_nat, json_object, json_object_in, json_other, json_string, json_strings,
+    lookup
 from Rattle.jwt_spec.specs.Jws use Pieces, pieces, signing_input
 from Rattle.jwt_spec.specs.Payload use as_time, aud_name, exp_name, iss_name, nbf_name
 from Rattle.jwt_spec.specs.Policy use
     alg_name, application_jwt_type, crit_name, cty_name, hs256, jwt_type, k_name, key_ops_name, kid_name, kty_name,
     none_name, oct, sig, sign_op, use_name, verify_op
+from Rattle.jwt_theorems.specs.Readers use Leaves, Reader, reading, strict
 
 -- ---- Words that the theorems use
 
@@ -323,10 +325,23 @@ pub record IsValid (token : List ℕ) (config : Config) (now : ℕ) (claims : Cl
     (got : List (List ℕ)) × (claims.aud ≡ Some got) × OneOf want got
   pub no_audience_expected : config.expected_aud ≡ None → claims.aud ≡ None
   pub expiry_required : config.require_exp ≡ true → (e : ℕ) × (claims.exp ≡ Some e)
+  -- with `one_reading`, the payload is also one JSON object when every number must be an integer below 2^53
+  pub one_reading_holds : config.one_reading ≡ true →
+    (members : List (List ℕ × View)) × (json_object_in true claims.payload ≡ Some members)
 
 abbrev pub AcceptedIffValid : Type 0
 AcceptedIffValid = (token : List ℕ) (config : Config) (now : ℕ) (claims : Claims) →
   Accepted token config now claims ↔ IsValid token config now claims
+
+-- ---- One reading (docs/one-reading.md)
+
+-- With `one_reading`, the strict reader of Readers.antt accepts the payload of an accepted token. So every
+-- reader that RFC 8259 allows, and that lets arrays and objects nest as deep, reads the same leaves from it.
+abbrev pub ReadOneWay : Type 0
+ReadOneWay = (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) →
+  Accepted token config now c → config.one_reading ≡ true →
+  (l : Leaves) × (reading strict c.payload ≡ Some l)
+    × ((r : Reader) → MAX_JSON_DEPTH ≤ r.depth → reading r c.payload ≡ Some l)
 
 -- ---- One spelling
 

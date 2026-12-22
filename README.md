@@ -18,7 +18,7 @@ A test shows that a verifier refuses the forged tokens someone thought of. prove
 
 - **Proved, with no axioms.** HS256 tokens and the claims `exp`, `nbf`, `iss` and `aud`, written in [Rattle](https://github.com/anthropics/rattle), Anthropic's research language for verified programs.
 - **From the key's text to the signature.** A key enters only as a JWK that says it is an HS256 secret. The proof covers that text, the choice by `kid` and the MAC in one theorem, so a public key in a JWK or PEM can't end up as an HMAC secret.
-- **The proofs bite.** We planted 32 bugs in the code and the theorems, and the build refused each one.
+- **The proofs bite.** We planted 39 bugs in the code and the theorems, and the build refused each one.
 - **Useful without Rattle.** The [165 attack tokens and 59 key sets](#test-your-own-jwt-library) are plain JSON Lines, for a JWT library in any language.
 
 > [!WARNING]
@@ -38,6 +38,7 @@ let config = Config {
     expected_aud: None,
     require_exp: true,
     leeway: 30,
+    one_reading: false,
 };
 match verify(token.as_bytes(), &config, now) {
     Ok(claims) => ...
@@ -123,6 +124,7 @@ With **several keys**, the token's `kid` must be that of exactly one. A missing,
 | 5 | **Claims fail closed.** If `exp`/`nbf` is present but is not a JSON integer ⇒ `Err`, never "skip". With `require_exp`, a token without `exp` ⇒ `Err`. `Ok` ⇒ `now < exp + leeway` and `nbf ≤ now + leeway`. |
 | 6 | **Exactly the spec.** `Ok` ⇔ every rule above holds. This is an equality with a short, readable specification, not a list of one-way checks. |
 | 7 | **Total.** `verify` is `#[total]`: it never panics and always terminates, for **every** byte string, with no `requires`. It can still abort if the machine runs out of memory or stack. |
+| 8 | **One reading (opt-in).** With `one_reading: true`, `Ok` ⇒ every JSON reader that makes any of the choices RFC 8259 leaves open, and allows 32 levels of nesting, reads the payload as the same claims. The model of a reader and what it assumes are in [docs/one-reading.md](docs/one-reading.md). It refuses any number that is not an integer of magnitude below 2^53. |
 
 The specification is meant to be read. This is all of its rule for `alg`: it must be a string, it must be `HS256`, and the server must allow it. Everything else is refused, and that includes a missing `alg`.
 
@@ -214,13 +216,13 @@ The contract of `verify` is a statement about Rattle's MIR. A program that uses 
 | Crate | Proved |
 |---|---|
 | [`provenjwt`](src/lib.rt) | `verify` ≡ `verify_spec` |
-| [`jwt_theorems`](crates/theorems) | theorems 1-6 from the specification, and that no two accepted base64url texts stand for the same bytes |
+| [`jwt_theorems`](crates/theorems) | theorems 1-6 and 8 from the specification, and that no two accepted base64url texts stand for the same bytes |
 | [`jwt_policy`](crates/policy) | token splitting, header rules, reading a JWK, choosing the key, claim reading and claim checks |
 | [`jwt_json`](crates/json), [`jwt_scan`](crates/scan), [`jwt_view`](crates/view) | the strict JSON parser |
 | [`jwt_base64url`](crates/base64url), [`jwt_bytes`](crates/bytes) | strict decoding, byte comparison |
 | `hmac`, `sha256` | third party, see above |
 
-Theorem 7 is `#[total]` on every function. To test that the proofs bind, we planted 32 bugs (a skipped check, a `kty` that isn't looked at, a repeated `kid` that is accepted, an off-by-one in `exp`, a depth limit of 33, a weakened theorem and so on), and the build refused each one. `verify` also gives the expected answer on all 165 tokens and 59 key sets of the corpus. A theorem about keys rests on one more thing: that `read_key` made every key. Its fields are private, so other code has no way to make one, but that is a rule of the language and not part of the theorem.
+Theorem 7 is `#[total]` on every function. To test that the proofs bind, we planted 39 bugs (a skipped check, a `kty` that isn't looked at, a repeated `kid` that is accepted, an off-by-one in `exp`, a depth limit of 33, a weakened theorem and so on), and the build refused each one. `verify` also gives the expected answer on all 165 tokens and 59 key sets of the corpus. A theorem about keys rests on one more thing: that `read_key` made every key. Its fields are private, so other code has no way to make one, but that is a rule of the language and not part of the theorem.
 
 ```sh
 bazel build //...                                                        # checks every proof

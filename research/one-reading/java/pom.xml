@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Only used to fetch the jars into lib/. @JJWT@ and @NIMBUS@ are replaced by the Dockerfile. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>pj</groupId>
+  <artifactId>pj-read</artifactId>
+  <version>0</version>
+  <dependencies>
+    <dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-api</artifactId><version>@JJWT@</version></dependency>
+    <dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-impl</artifactId><version>@JJWT@</version></dependency>
+    <dependency><groupId>io.jsonwebtoken</groupId><artifactId>jjwt-jackson</artifactId><version>@JJWT@</version></dependency>
+    <dependency><groupId>com.nimbusds</groupId><artifactId>nimbus-jose-jwt</artifactId><version>@NIMBUS@</version></dependency>
+  </dependencies>
+</project>

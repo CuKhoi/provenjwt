@@ -7,8 +7,8 @@ from RattleGenerated.Prelude use
 from RattleOwnership.References use RefValue
 from Rattle.jwt_spec.specs.Bytes use and_then, bind
 from Rattle.jwt_spec.specs.Json use
-    MAX_JSON_DEPTH, View, after_byte, array_view, has_key, json_items, json_members, json_other, json_string,
-    json_value, literal, number_text, number_view, text_at
+    MAX_JSON_DEPTH, View, after_byte, array_view, has_key, json_items_in, json_members_in, json_other, json_string,
+    json_value_in, literal, number_in, number_text, text_at
 
 -- A parser's result in the code, where the rest is a slice, is what the specification says.
 abbrev pub Gives : {A : Type 0} → Option (A × List ℕ) → Option (A × RefValue (List ℕ)) → Type 0
@@ -17,35 +17,35 @@ Gives want (Some r) = want ≡ Some (r.0, r.1.now)
 
 -- ---- A value, by its first byte. `rest` stands after that byte, `s` at it.
 
-abbrev pub object_from : ℕ → ℕ → List ℕ → Option (View × List ℕ)
-object_from fuel depth rest =
+abbrev pub object_from : Bool → ℕ → ℕ → List ℕ → Option (View × List ℕ)
+object_from exact fuel depth rest =
   cond (ltb depth MAX_JSON_DEPTH)
-    (and_then (json_members fuel (suc depth) true [] rest) λ _ after. Some (json_other, after))
+    (and_then (json_members_in exact fuel (suc depth) true [] rest) λ _ after. Some (json_other, after))
     None
 
 abbrev pub array_of : Option (List View × List ℕ) → Option (View × List ℕ)
 array_of found = and_then found λ items after. Some (array_view items, after)
 
-abbrev pub array_from : ℕ → ℕ → List ℕ → Option (View × List ℕ)
-array_from fuel depth rest =
-  cond (ltb depth MAX_JSON_DEPTH) (array_of (json_items fuel (suc depth) true [] rest)) None
+abbrev pub array_from : Bool → ℕ → ℕ → List ℕ → Option (View × List ℕ)
+array_from exact fuel depth rest =
+  cond (ltb depth MAX_JSON_DEPTH) (array_of (json_items_in exact fuel (suc depth) true [] rest)) None
 
 abbrev pub string_from : List ℕ → Option (View × List ℕ)
 string_from rest = and_then (text_at rest) λ t after. Some (json_string t, after)
 
-abbrev pub number_from : List ℕ → Option (View × List ℕ)
-number_from s = and_then (number_text s) λ text after. Some (number_view text, after)
+abbrev pub number_from : Bool → List ℕ → Option (View × List ℕ)
+number_from exact s = and_then (number_text s) λ text after. number_in exact text after
 
 abbrev pub literal_from : List ℕ → Option (View × List ℕ)
 literal_from s = bind (literal s) λ after. Some (json_other, after)
 
 -- ---- One member: a key that is not in `seen`, ':' and a value
 
-abbrev pub member : ℕ → ℕ → List (List ℕ × View) → List ℕ → Option ((List ℕ × View) × List ℕ)
-member fuel depth seen s =
+abbrev pub member : Bool → ℕ → ℕ → List (List ℕ × View) → List ℕ → Option ((List ℕ × View) × List ℕ)
+member exact fuel depth seen s =
   bind (after_byte 34 s) λ rest.
   and_then (text_at rest) λ key s1.
   cond (has_key key seen) None
     (bind (after_byte 58 s1) λ s2.
-      and_then (json_value fuel depth s2) λ value s3.
+      and_then (json_value_in exact fuel depth s2) λ value s3.
       Some ((key, value), s3))
