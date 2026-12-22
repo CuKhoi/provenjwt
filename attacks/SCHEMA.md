@@ -1,6 +1,6 @@
 # Attack corpus format (v1)
 
-UNSTABLE until v0.1 release.
+Stable from v0.1.0: later versions may add cases and optional fields.
 
 `attacks/tokens.jsonl`: one JSON object per line, UTF-8, sorted by `id`.
 
@@ -28,6 +28,7 @@ UNSTABLE until v0.1 release.
 | `public_key_jwk` | string or null | Only for confusion cases: the exact public JWK JSON text a confused library might be handed as "the key" (CVE-2026-48526) |
 | `expected_iss` | string or null | Required issuer, null = not checked |
 | `expected_aud` | string or null | Required audience, null = not checked |
+| `require_exp` | boolean, optional | Whether a token without `exp` must be refused; absent = false |
 | `leeway` | integer | Seconds of clock skew allowed |
 | `now` | integer | Unix time to verify at |
 

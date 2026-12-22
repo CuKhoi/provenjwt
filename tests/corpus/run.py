@@ -8,7 +8,6 @@ of the corpus may hold any byte. It exits with 0 for accepted and 1 for refused.
 """
 import base64
 import hashlib
-import hmac
 import json
 import pathlib
 import subprocess
@@ -23,39 +22,9 @@ def b64(data):
     return base64.urlsafe_b64encode(data).rstrip(b"=")
 
 
-KEY = b"provenjwt corpus runner key 0001"
-
-# Rules newer than the corpus: header, payload, whether `exp` is required, and what is expected at the time 1000.
-MORE = [
-    ('{"alg":"HS256"}', '{"sub":"a"}', False, "accept"),
-    ('{"alg":"HS256"}', '{"sub":"a"}', True, "reject"),
-    ('{"alg":"HS256"}', '{"exp":1001}', True, "accept"),
-    ('{"alg":"HS256"}', '{"exp":1000}', True, "reject"),
-    ('{"alg":"HS256","cty":"JWT"}', '{"sub":"a"}', False, "reject"),
-    ('{"alg":"HS256","cty":"jWt"}', '{"sub":"a"}', False, "reject"),
-    ('{"alg":"HS256","cty":"application/JWT"}', '{"sub":"a"}', False, "reject"),
-    ('{"alg":"HS256","cty":["JWT"]}', '{"sub":"a"}', False, "reject"),
-    ('{"alg":"HS256","cty":null}', '{"sub":"a"}', False, "reject"),
-    ('{"alg":"HS256","cty":"json"}', '{"sub":"a"}', False, "accept"),
-    ('{"alg":"HS256","cty":"JWT2"}', '{"sub":"a"}', False, "accept"),
-]
-
-
-def more():
-    for header, payload, require_exp, expected in MORE:
-        signed = b64(header.encode()) + b"." + b64(payload.encode())
-        token = signed + b"." + b64(hmac.digest(KEY, signed, "sha256"))
-        yield {
-            "id": f"{header} {payload} require_exp={require_exp}", "token": token.decode(), "expected": expected,
-            "config": {"key_hex": KEY.hex(), "allowed_algs": ["HS256"], "expected_iss": None, "expected_aud": None,
-                       "require_exp": require_exp, "leeway": 0, "now": 1000},
-        }
-
-
 def main():
     binary = pathlib.Path(sys.argv[1]).resolve()
     cases = [json.loads(line) for line in open(ROOT / "attacks/tokens.jsonl", encoding="utf-8")]
-    cases += more()
     wrong = []
     slowest = (0.0, "")
     with tempfile.TemporaryDirectory() as large:

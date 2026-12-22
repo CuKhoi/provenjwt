@@ -62,10 +62,11 @@ generated too. The text around it is hand-written.
 - A JSON string (member name or value) that contains U+0000 after unescaping rejects.
 - JSON nesting deeper than 32 rejects. Arrays and objects both count; the top-level object is
   depth 1.
-- A `crit` header rejects.
+- A `crit` header rejects. So does a `cty` that is `JWT` or `application/jwt` in any letter case, or is no string.
 - If present, `exp` and `nbf` must be JSON integers (no fraction, no exponent) in [0, 2^64).
   Otherwise the token rejects.
 - Accept only if `now < exp + leeway` and `nbf <= now + leeway`.
+- If `require_exp` is set, `exp` must be present.
 - If `expected_iss` is set, `iss` must be a string equal to it. If `expected_aud` is set, `aud`
   must equal it, or be an array that contains it.
 
@@ -79,6 +80,7 @@ The full list is every case with `profile: strict` (see the table). The main gro
 - **Escaped alg.** `019` accepts an `alg` written as `"\u0048S256"`: after JSON unescaping it
   is exactly `HS256`. A verifier that rejects it is safe, but it does not follow these rules.
 
+- **Nested JWTs.** `155`-`158` reject a `cty` header that announces one.
 - **Limits.** `127`, `128`, `130`, `220`, `221` and `223` reject only because of the size or
   depth limit; the boundary cases `129` (depth 32) and `222` (65536 bytes) accept. A library
   with other limits may differ, but it must never crash or hang on them.
@@ -96,6 +98,7 @@ for line in tokens.jsonl:
         algorithms    = c.allowed_algs,
         issuer        = c.expected_iss,            # null = do not check
         audience      = c.expected_aud,            # null = do not check
+        require_exp   = c.get("require_exp", false),
         leeway        = c.leeway,
         clock         = fixed(c.now))
     # For confusion cases (public_key_pem / public_key_jwk set), also try the way your app
@@ -159,7 +162,7 @@ When the RFCs leave room, the case is `strict`, so that no library is wrongly fl
 `reason` ends with `Basis (...)` naming the deciding RFC section or GHSA.
 
 <!-- cases:begin -->
-158 cases: alg 24, benign 7, claims 44, encoding 13, json 24, key 16, signature 11, size 4, structure 15. Profiles: rfc 109, strict 49.
+165 cases: alg 24, benign 7, claims 46, encoding 13, json 24, key 16, signature 11, size 4, structure 20. Profiles: rfc 111, strict 54.
 
 | id | category | CVE | expected | profile |
 |---|---|---|---|---|
@@ -273,6 +276,11 @@ When the RFCs leave room, the case is `strict`, so that no library is wrongly fl
 | `152-struct-crit` | structure | - | reject | rfc |
 | `153-struct-crit-b64` | structure | - | reject | strict |
 | `154-struct-crit-empty` | structure | - | reject | strict |
+| `155-struct-cty-jwt` | structure | - | reject | strict |
+| `156-struct-cty-jwt-mixed-case` | structure | - | reject | strict |
+| `157-struct-cty-application-jwt` | structure | - | reject | strict |
+| `158-struct-cty-jwt-in-array` | structure | - | reject | strict |
+| `159-struct-cty-json` | structure | - | accept | rfc |
 | `160-claims-exp-type-string` | claims | CVE-2026-25537 | reject | rfc |
 | `161-claims-exp-type-string-past` | claims | CVE-2026-25537 | reject | rfc |
 | `162-claims-exp-type-float-1-5e9` | claims | CVE-2026-25537 | reject | strict |
@@ -317,6 +325,8 @@ When the RFCs leave room, the case is `strict`, so that no library is wrongly fl
 | `206-claims-aud-object` | claims | - | reject | rfc |
 | `207-claims-aud-missing` | claims | - | reject | strict |
 | `208-claims-aud-substring` | claims | - | reject | rfc |
+| `209-claims-exp-required-missing` | claims | - | reject | strict |
+| `210-claims-exp-required-present` | claims | - | accept | rfc |
 | `220-size-1mib` | size | - | reject | strict |
 | `221-size-16mib` | size | - | reject | strict |
 | `222-size-65536` | size | - | accept | strict |

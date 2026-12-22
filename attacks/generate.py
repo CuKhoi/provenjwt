@@ -153,7 +153,7 @@ def cfg(**kw) -> dict:
         "now": NOW,
     }
     for k in kw:
-        assert k in c, k
+        assert k in c or k == "require_exp", k  # optional, see SCHEMA.md
     c.update(kw)
     return c
 
@@ -703,6 +703,16 @@ def build_cases():
     add("154-struct-crit-empty", "structure", "crit is an empty list, valid HMAC",
         "Verifier that only rejects non-empty crit.",
         jws(J({"alg": "HS256", "crit": []}), P()), "reject", "crit present -> reject.", sig=V)
+    for n, nm, cty, expected, why in (
+            (155, "jwt", "JWT", "reject", "The payload is said to be a JWT, and it is a claims object."),
+            (156, "jwt-mixed-case", "jWt", "reject", "Media type names ignore letter case."),
+            (157, "application-jwt", "application/jwt", "reject", "The same media type, written in full."),
+            (158, "jwt-in-array", ["JWT"], "reject", "cty must be a string."),
+            (159, "json", "json", "accept", "Only a nested JWT is refused.")):
+        add(f"{n}-struct-cty-{nm}", "structure", f"cty is {json.dumps(cty)}, valid HMAC",
+            "Header that announces a nested JWT, which the verifier takes for the claims themselves.",
+            jws(J({"alg": "HS256", "cty": cty}), P()), expected, why,
+            refs=[RFC + "rfc7519#section-7.2", RFC + "rfc7519#section-5.2", RFC + "rfc7515#section-4.1.10"], sig=V)
 
     # ---- claims (CVE-2026-25537: wrong JSON type skips the check)
     wrong_types = [
@@ -814,6 +824,10 @@ def build_cases():
     claim("208-claims-aud-substring", "aud is a longer string containing expected_aud",
           "Substring comparison.", f'"aud":"{AUD} other.example","exp":1767229200', "reject",
           "aud must match exactly.", expected_aud=AUD)
+    claim("209-claims-exp-required-missing", "No exp claim while require_exp is set", "Token that never expires.",
+          f'"iat":{NOW - 60}', "reject", "exp is required when require_exp is configured.", require_exp=True)
+    claim("210-claims-exp-required-present", "exp present while require_exp is set", "Baseline for 209.",
+          f'"exp":{NOW + 3600}', "accept", "exp is there and in the future.", require_exp=True)
 
     # ---- size (220/221 are written by --large DIR, not stored in the repo; see README)
     def big(target, exact=False):
@@ -916,6 +930,11 @@ PROFILES = [
      "153"),
     ("strict", "RFC 7515 Sec. 4.1.11 forbids producers from sending an empty crit list but does "
      "not require recipients to reject it", "154"),
+    ("strict", "RFC 7519 Sec. 7.2 step 8 has the payload of such a token validated as a JWT, which fails; "
+     "listed as strict because libraries leave nested JWTs to the application", "155 156 157 158"),
+    ("rfc", "cty is for the application (RFC 7515 Sec. 4.1.10)", "159"),
+    ("strict", "exp is OPTIONAL (RFC 7519 Sec. 4.1.4), so requiring it is the server's choice", "209"),
+    ("rfc", "exp is a number in the future (RFC 7519 Sec. 4.1.4)", "210"),
     ("rfc", "exp/nbf MUST be a number (RFC 7519 Sec. 4.1.4, 4.1.5); CVE-2026-25537 fix "
      "(GHSA-h395-gr6q-cpjc)", "160 161 164 165 166 167 170 173 174 175 176"),
     ("strict", "RFC 7519 Sec. 2 NumericDate allows fractions and exponents; provenjwt requires "
@@ -1052,6 +1071,9 @@ def reference_verify(token: str, c: dict) -> str:
         h = strict_json_object(strict_b64(parts[0]))
         if "crit" in h:
             raise Reject("crit")
+        cty = h.get("cty", "")
+        if not isinstance(cty, str) or cty.lower() in ("jwt", "application/jwt"):
+            raise Reject("cty")
         alg = h.get("alg")
         if not isinstance(alg, str) or alg not in c["allowed_algs"] or alg != "HS256":
             raise Reject("alg")
@@ -1061,6 +1083,8 @@ def reference_verify(token: str, c: dict) -> str:
         p = strict_json_object(strict_b64(parts[1]))
         exp, nbf = int_claim(p, "exp"), int_claim(p, "nbf")
         now, lw = c["now"], c["leeway"]
+        if exp is None and c.get("require_exp"):
+            raise Reject("no exp")
         if exp is not None and not now < exp + lw:
             raise Reject("expired")
         if nbf is not None and not nbf <= now + lw:
