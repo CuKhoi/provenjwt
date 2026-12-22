@@ -71,8 +71,8 @@ Hợp đồng của `verify` là phát biểu trên MIR của Rattle. Chương t
 |---|---|---|
 | 0 | Môi trường, build Rattle từ mã nguồn | 🟢 Đã build (stage 4 và 5 giống nhau từng byte) |
 | 1 | Đặc tả bằng AnTT | 🟢 Đã duyệt, AnTT kiểm kiểu đạt |
-| 2 | Cài đặt và chứng minh | 🟢 `verify` ≡ `verify_spec`, không axiom, luôn kết thúc; đúng 158/158 token |
-| 3 | Bộ token tấn công | 🟢 158 case, [kết quả bench](bench/results/RESULTS.md) |
+| 2 | Cài đặt và chứng minh | 🟢 `verify` ≡ `verify_spec`, không axiom, luôn kết thúc; đúng 165/165 token |
+| 3 | Bộ token tấn công | 🟢 165 case, [kết quả bench](bench/results/RESULTS.md) |
 | 4 | Tài liệu | 🟢 Trang này |
 
 ## Bộ token tấn công

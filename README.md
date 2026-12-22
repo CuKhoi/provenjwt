@@ -8,7 +8,7 @@ HS256 · compact JWS · written in [Rattle](https://github.com/anthropics/rattle
 
 ![status](https://img.shields.io/badge/status-research%20preview-orange)
 ![proofs](https://img.shields.io/badge/proofs-machine%20checked-success)
-![corpus](https://img.shields.io/badge/attack%20corpus-158%20cases-success)
+![corpus](https://img.shields.io/badge/attack%20corpus-165%20cases-success)
 ![license](https://img.shields.io/badge/license-Apache--2.0-blue)
 ![platform](https://img.shields.io/badge/platform-x86--64%20Linux-informational)
 
@@ -84,7 +84,7 @@ v0.1 scope: verification only, compact JWS, HS256, and the claims `exp`, `nbf`, 
 - **Name the issuer.** With `expected_iss: None`, any `iss` passes and is returned as it stands.
 - **Check your own claims.** `claims.payload` is one valid JSON object, but the types of `sub`, `iat` and the rest are not checked.
 - **Use one key for one kind of token.** `typ` is not read or returned.
-- **Use a random, secret key.** Only its length is checked. A public key or a password configured as `config.key` lets others sign.
+- **Use a random, secret key.** Only its length is checked. A public key or a password configured as `config.key` lets others sign. The [bench](bench/results/RESULTS.md) shows this: cases 050 and 052 give provenjwt a public key as its secret, and it accepts the forged token.
 - **Pass the right time, and a small `leeway`.** Both are in seconds, and neither has a limit.
 
 ## What is NOT proved (trusted base)
@@ -110,7 +110,7 @@ The contract of `verify` is a statement about Rattle's MIR. A program that uses 
 | 0 | Environment: build Rattle from source, survey reusable primitives | 🟢 Rattle built (stages 4 and 5 byte-identical); `sha256` and `hmac` build with proofs |
 | 1 | Specification in AnTT and its plain-language review | 🟢 Approved |
 | 2 | Implementation and proofs | 🟢 `verify` ≡ `verify_spec`, all functions total, no axioms |
-| 3 | Attack corpus, and an optional bench against popular libraries | 🟢 Corpus: 158 cases · 🟢 bench: [results](bench/results/RESULTS.md) |
+| 3 | Attack corpus, and an optional bench against popular libraries | 🟢 Corpus: 165 cases · 🟢 bench: [results](bench/results/RESULTS.md) |
 | 4 | Documentation | 🟢 This page |
 
 | Crate | Proved |
@@ -122,7 +122,7 @@ The contract of `verify` is a statement about Rattle's MIR. A program that uses 
 | [`jwt_base64url`](crates/base64url), [`jwt_bytes`](crates/bytes) | strict decoding, byte comparison |
 | `hmac`, `sha256` | third party, see above |
 
-Theorem 7 is `#[total]` on every function. To test that the proofs bind, we planted 21 bugs (a skipped check, an off-by-one in `exp`, a depth limit of 33, a weakened theorem and so on), and the build refused each one. `verify` also gives the expected answer on all 158 tokens of the corpus, and on 11 more for `require_exp` and `cty`.
+Theorem 7 is `#[total]` on every function. To test that the proofs bind, we planted 21 bugs (a skipped check, an off-by-one in `exp`, a depth limit of 33, a weakened theorem and so on), and the build refused each one. `verify` also gives the expected answer on all 165 tokens of the corpus.
 
 ```sh
 bazel build //...                                                        # checks every proof
@@ -141,10 +141,10 @@ The format is described in [`attacks/SCHEMA.md`](attacks/SCHEMA.md).
 
 | Category | Cases | Examples |
 |---|---:|---|
-| claims | 44 | `exp` as a string, a float, negative, ≥ 2⁶⁴; time window edges; `iss`/`aud` |
+| claims | 46 | `exp` as a string, a float, negative, ≥ 2⁶⁴; time window edges; `iss`/`aud` |
 | alg | 24 | `none`, `nOnE`, `hs256`, `HS256 `, a missing `alg`, a non-string `alg`, `HS384` outside the list |
 | json | 24 | duplicate keys, trailing garbage, invalid UTF-8, `\u0000`, depth 32 / 33 |
-| structure | 15 | 1, 2, 4 or 5 parts, empty parts, whitespace, `crit` |
+| structure | 20 | 1, 2, 4 or 5 parts, empty parts, whitespace, `crit`, `cty` |
 | key | 16 | an empty key, a 31-byte key, a public JWK or PEM used as the HMAC secret |
 | encoding | 13 | padding, the `+`/`/` alphabet, non-canonical trailing bits |
 | signature | 11 | an empty signature, 31 or 33 bytes, a wrong MAC |

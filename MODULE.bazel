@@ -4,7 +4,10 @@ Written from rattle/tests/outside at Rattle commit 3237c1496bb7566637d2bacf51c67
 Builds with that commit (checked 2026-12-22).
 """
 
-module(name = "provenjwt")
+module(
+    name = "provenjwt",
+    version = "0.1.0",
+)
 
 bazel_dep(name = "rattle")
 local_path_override(
