@@ -7,7 +7,7 @@
       "package": "provenjwt",
       "ecosystem": "bazel",
       "versions": [
-        {"version": "0.2.0-dev", "role": "this project", "source": "//tests/corpus of this repository"}
+        {"version": "0.2.0", "role": "this project", "source": "//tests/corpus of this repository"}
       ]
     },
     {

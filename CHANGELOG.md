@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
+
+Still a research preview. Do not use it in production.
 
 - **Breaking:** `Config.key`, raw bytes, is now `Config.keys`, a list of `Key`. Only `read_key` makes one,
   from the text of a JWK that says `"kty":"oct"` and `"alg":"HS256"`.
@@ -12,6 +14,14 @@
 - 59 key sets in `attacks/keysets.jsonl`, for testing how any JWT library chooses its key,
   with control tokens for the public keys. The bench runs them on every library.
 - `examples/check`, a program that checks one token, with a test.
+
+**Limits to know about**
+
+- `read_key` believes what a JWK says. A public key or a password that somebody writes into the `k` of an
+  `oct` JWK becomes a key.
+- It reads one JWK at a time: no JWK Set documents, and no fetching.
+- Error kinds are not specified, and `UnknownKey` tells which `kid`s the server has. Don't show it to the sender.
+- The limits of 0.1.0 on timing, building and bindings still hold.
 
 ## 0.1.0
 
