@@ -2,7 +2,7 @@
 
 6 cases withheld pending maintainer contact: 095-enc-header-bad-length, 096-enc-payload-newline, 099-enc-header-invalid-utf8, 100-enc-payload-invalid-utf8, 160-claims-exp-type-string, 173-claims-nbf-type-bool
 
-- Date (UTC): 2026-12-22T15:36:18Z
+- Date (UTC): 2026-12-22T15:57:18Z
 - Machine: Linux 7.0.0-48-generic #48-Ubuntu SMP PREEMPT_DYNAMIC Wed Dec  2 13:12:37 UTC 2026 x86_64; CPU: Intel(R) Xeon(R) Gold 6148 CPU @ 2.40GHz
 - Corpus: `attacks/tokens.jsonl` sha256 `3b25492832ae2213959ac69cdf4aacbd92b652f72b79308f2fab8ab0bb3d9c10`
 
@@ -14,20 +14,20 @@ KNOWN = FAIL-ACCEPTED with no advisory but already public (linked issue, PR, cha
 
 | library@version | role | advisory | image id |
 |---|---|---|---|
-| provenjwt@0.2.0-dev | this project |  | `sha256:0d99d91d415e5131056e32181534d35945f499253f5d89a75c926e9f6de3bf32` |
-| pyjwt@2.15.1 | latest |  | `sha256:422e3d807eedb1ebc37af68d6e6f806bb2b96a7f7b6b9ec80a429913f86e8f56` |
-| pyjwt@2.11.0 | vulnerable | GHSA-752w-5fwx-jx9f / CVE-2026-32597 | `sha256:abb61f4c9352bdcb49850dba6b8b14af40024d3244b505977c4f7fbcbab9d748` |
-| python-jose@3.5.0 | latest |  | `sha256:e668285947a36e06dca14c3b1bab03a3787a91fc48ecc10780dad783e6162231` |
-| python-jose@3.3.0 | vulnerable | GHSA-6c5p-j8vq-pqhj / CVE-2024-33663 | `sha256:3b6ca89e7a53059a92811e2fbb2b6d9d747868c09614c510cb1f4486eb0aed8b` |
-| authlib@1.9.12 | latest |  | `sha256:f4cbbf727df9f9be1dbbf78df14fa57305d3b73d55677ed36b172710671c4dfa` |
-| authlib@1.8.0 | vulnerable | GHSA-7vr2-2fgp-9w7p / CVE-2026-114615 | `sha256:d63a583f0c156aa8ea3b5586e3b377a2aaab284321f0056509381b841c6b1803` |
-| jsonwebtoken-node@9.0.3 | latest |  | `sha256:e4105a786bd55291600fe2733b5bc14f8262a0f30609eee63859df1f1e38330e` |
-| jsonwebtoken-node@8.5.1 | vulnerable | GHSA-qwph-4952-7xr6 / CVE-2022-23540 | `sha256:fc5f0e895de1bc6cbbf9248f37c25037706be164501f340108816b7dafd15777` |
-| jose-node@6.3.1 | latest |  | `sha256:b4ef585863331927ea4dba1ce5f9878d1f1fbf30960ce1dd6137c5bac0d06588` |
-| jsonwebtoken-rust@12.0.0 | latest |  | `sha256:dc38312a3b1f57a40f9a3cf29e2da8f6e880ff49bbb14acec37abad7f1cd2d54` |
-| jsonwebtoken-rust@10.2.0 | vulnerable | GHSA-h395-gr6q-cpjc / CVE-2026-25537 | `sha256:de8157abbe9e63b0ea027ff0c8ecf0a4278ed693107a46859cca1331369664e2` |
+| provenjwt@0.2.0 | this project |  | `sha256:f0f182eed5fde95c64ddc3f8cb66d31f438098e01be9ae9cc8f7bfd5c98eaef4` |
+| pyjwt@2.15.1 | latest |  | `sha256:d32f34e92a69870f58201896be136cec499682c1384eb6d2cc6152b0b7f51b7d` |
+| pyjwt@2.11.0 | vulnerable | GHSA-752w-5fwx-jx9f / CVE-2026-32597 | `sha256:45b35873e6b3a5f6fe77eb7d903410a6d8b98b25d7fa8ca2fd69689f905d69a4` |
+| python-jose@3.5.0 | latest |  | `sha256:ab9c2153ba6dec6eff317fa62e8427b2592e3cc568704f47fe1aab7b6adc51e7` |
+| python-jose@3.3.0 | vulnerable | GHSA-6c5p-j8vq-pqhj / CVE-2024-33663 | `sha256:f940d007b95b50f9c656f26ce530c07a0061cebfc1c3150578483a682a23fc09` |
+| authlib@1.9.12 | latest |  | `sha256:10cd1ccb2a65e27af771e9a1290510e89879e8275d2fc42813510135f334dfd7` |
+| authlib@1.8.0 | vulnerable | GHSA-7vr2-2fgp-9w7p / CVE-2026-114615 | `sha256:267d0b34a8778d571b1496c3ec610e6ff433fa934223ba223dba58ff9ba15256` |
+| jsonwebtoken-node@9.0.3 | latest |  | `sha256:cd7114460f8bbfe82a7fb24e567a0794bda598eacd3be86e8bd3eabbb9e0bda6` |
+| jsonwebtoken-node@8.5.1 | vulnerable | GHSA-qwph-4952-7xr6 / CVE-2022-23540 | `sha256:3f7573923e95c569dab06a4b64d7586fbd8fb8c8cb9365187c255810ec7a7231` |
+| jose-node@6.3.1 | latest |  | `sha256:8c3cf025719b62c3ba84759214f837e1a2853ed46924410404f40192c2f2c51a` |
+| jsonwebtoken-rust@12.0.0 | latest |  | `sha256:c1da54eea9cd0f9eceb632202b40c082c5724ff1e581e67c2e380ddfe4fdfc28` |
+| jsonwebtoken-rust@10.2.0 | vulnerable | GHSA-h395-gr6q-cpjc / CVE-2026-25537 | `sha256:0fdacad36180bf48a46d9693ca3f7b61b1c6e12e6875cdddeaad87986f5af839` |
 
-| case | profile | expected | provenjwt@0.2.0-dev | pyjwt@2.15.1 | pyjwt@2.11.0 | python-jose@3.5.0 | python-jose@3.3.0 | authlib@1.9.12 | authlib@1.8.0 | jsonwebtoken-node@9.0.3 | jsonwebtoken-node@8.5.1 | jose-node@6.3.1 | jsonwebtoken-rust@12.0.0 | jsonwebtoken-rust@10.2.0 |
+| case | profile | expected | provenjwt@0.2.0 | pyjwt@2.15.1 | pyjwt@2.11.0 | python-jose@3.5.0 | python-jose@3.3.0 | authlib@1.9.12 | authlib@1.8.0 | jsonwebtoken-node@9.0.3 | jsonwebtoken-node@8.5.1 | jose-node@6.3.1 | jsonwebtoken-rust@12.0.0 | jsonwebtoken-rust@10.2.0 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 001-benign-minimal | rfc | accept | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
 | 002-benign-typ-kid | rfc | accept | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS |
