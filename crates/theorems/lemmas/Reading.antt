@@ -13,7 +13,7 @@ from Rattle.jwt_spec.specs.Bytes use bind, contains
 from Rattle.jwt_spec.specs.Json use View, json_nat, json_other, json_string, json_strings, lookup
 from Rattle.jwt_spec.specs.Payload use
     Claims, as_audience, as_text, as_time, aud_name, claims_of, exp_name, iss_name, nbf_name, optional
-from Rattle.jwt_spec.specs.Policy use Config, aud_ok, claims_ok, exp_ok, iss_ok, nbf_ok
+from Rattle.jwt_spec.specs.Policy use Config, aud_ok, claims_ok, exp_ok, exp_there, iss_ok, nbf_ok
 from Rattle.jwt_theorems.specs.Lemmas.Basics use
     and_true, bind_go, bind_some, contains_complete, contains_sound, false_true, none_some, same_complete,
     same_sound, some_inj, true_and
@@ -182,6 +182,18 @@ aud_back (Some w) (Some g) holds =
   let one = holds.0 w refl in
   contains_complete g w (subst (λ (x : List (List ℕ)). OneOf w x) (sym (some_inj one.1)) one.2)
 
+there_holds : (required : Bool) (got : Option ℕ) → exp_there required got ≡ true →
+  required ≡ true → (e : ℕ) × (got ≡ Some e)
+there_holds false got ok is = absurd (false_true is)
+there_holds true None ok is = absurd (false_true ok)
+there_holds true (Some e) ok is = (e, refl)
+
+there_back : (required : Bool) (got : Option ℕ) → (required ≡ true → (e : ℕ) × (got ≡ Some e)) →
+  exp_there required got ≡ true
+there_back false got holds = refl
+there_back true None holds = absurd (none_some (holds refl).1)
+there_back true (Some e) holds = refl
+
 abbrev pub ClaimsHold : Config → ℕ → Claims → Type 0
 ClaimsHold config now c =
   ((e : ℕ) → c.exp ≡ Some e → now < e + config.leeway)
@@ -190,23 +202,28 @@ ClaimsHold config now c =
     × ((want : List ℕ) → config.expected_aud ≡ Some want →
         (got : List (List ℕ)) × (c.aud ≡ Some got) × OneOf want got)
     × (config.expected_aud ≡ None → c.aud ≡ None)
+    × (config.require_exp ≡ true → (e : ℕ) × (c.exp ≡ Some e))
 
 pub claims_hold : (config : Config) (now : ℕ) (c : Claims) →
   claims_ok config now c ≡ true → ClaimsHold config now c
 claims_hold config now c ok =
-  let three = and_true _ (aud_ok config.expected_aud c.aud) ok in
+  let four = and_true _ (exp_there config.require_exp c.exp) ok in
+  let three = and_true _ (aud_ok config.expected_aud c.aud) four.0 in
   let two = and_true _ (iss_ok config.expected_iss c.iss) three.0 in
   let one = and_true (exp_ok now config.leeway c.exp) (nbf_ok now config.leeway c.nbf) two.0 in
   let aud = aud_holds config.expected_aud c.aud three.1 in
   (exp_holds now config.leeway c.exp one.0, nbf_holds now config.leeway c.nbf one.1,
-    iss_holds config.expected_iss c.iss two.1, aud.0, aud.1)
+    iss_holds config.expected_iss c.iss two.1, aud.0, aud.1,
+    there_holds config.require_exp c.exp four.1)
 
 pub claims_ok_back : (config : Config) (now : ℕ) (c : Claims) →
   ClaimsHold config now c → claims_ok config now c ≡ true
-claims_ok_back config now c (exp, nbf, iss, aud, no_aud) =
-  true_and _ (aud_ok config.expected_aud c.aud)
-    (true_and _ (iss_ok config.expected_iss c.iss)
-      (true_and (exp_ok now config.leeway c.exp) (nbf_ok now config.leeway c.nbf)
-        (exp_back now config.leeway c.exp exp) (nbf_back now config.leeway c.nbf nbf))
-      (iss_back config.expected_iss c.iss iss))
-    (aud_back config.expected_aud c.aud (aud, no_aud))
+claims_ok_back config now c (exp, nbf, iss, aud, no_aud, there) =
+  true_and _ (exp_there config.require_exp c.exp)
+    (true_and _ (aud_ok config.expected_aud c.aud)
+      (true_and _ (iss_ok config.expected_iss c.iss)
+        (true_and (exp_ok now config.leeway c.exp) (nbf_ok now config.leeway c.nbf)
+          (exp_back now config.leeway c.exp exp) (nbf_back now config.leeway c.nbf nbf))
+        (iss_back config.expected_iss c.iss iss))
+      (aud_back config.expected_aud c.aud (aud, no_aud)))
+    (there_back config.require_exp c.exp there)

@@ -17,13 +17,14 @@ from Rattle.jwt_spec.specs.Json use
     View, json_nat, json_object, json_other, json_string, json_strings, lookup
 from Rattle.jwt_spec.specs.Jws use Pieces, pieces, signing_input
 from Rattle.jwt_spec.specs.Payload use as_text, exp_name, nbf_name
-from Rattle.jwt_spec.specs.Policy use alg_name, hs256, none_name
+from Rattle.jwt_spec.specs.Policy use alg_name, application_jwt_type, cty_name, hs256, jwt_type, none_name
 from Rattle.jwt_theorems.specs.Lemmas.Accepted use accepted_iff_valid
 from Rattle.jwt_theorems.specs.Lemmas.Basics use
     bind_go, bind_some, contains_complete, contains_sound, none_some, refused_if, same_complete, same_sound,
     some_inj
 from Rattle.jwt_theorems.specs.Lemmas.Encoding use decoded_is_encoded, encoding_unique
-from Rattle.jwt_theorems.specs.Lemmas.Keys use lookup_is_absence, lookup_is_membership
+from Rattle.jwt_theorems.specs.Lemmas.Keys use
+    lookup_is_absence, lookup_is_membership, no_key_twice_inside, object_distinct
 from Rattle.jwt_theorems.specs.Lemmas.Mac use mac_32
 from Rattle.jwt_theorems.specs.Lemmas.Parts use pieces_of_token
 use Rattle.jwt_theorems.specs.Statements as S
@@ -42,6 +43,12 @@ lookup_membership = lookup_is_membership
 
 pub lookup_absence : S.LookupIsAbsence
 lookup_absence = lookup_is_absence
+
+pub no_key_twice : S.NoKeyTwice
+no_key_twice = object_distinct
+
+pub no_key_twice_in_nested : S.NoKeyTwiceInside
+no_key_twice_in_nested = no_key_twice_inside
 
 pub token_pieces : S.PiecesOfToken
 token_pieces = pieces_of_token
@@ -136,6 +143,39 @@ audience_matches token config now c want e =
 pub no_audience_expected : S.NoAudienceExpected
 no_audience_expected token config now c e =
   ((accepted_iff_valid token config now c).0 e).no_audience_expected
+
+pub expiry_required : S.ExpiryRequired
+expiry_required token config now c e = ((accepted_iff_valid token config now c).0 e).expiry_required
+
+-- ---- A nested JWT
+
+pub nested_fails : S.NestedFails
+nested_fails token config now t header cty is view found names_jwt = refused_if (verify_spec token config now) λ c e.
+  let v = (accepted_iff_valid token config now c).0 e in
+  let same_pieces = some_inj (sym (parts_are token config now c v) ∙ is) in
+  let seen : header_view (parts_of v) ≡ Some v.header_members =
+    bind_go (b64_decode v.header) json_object _ v.header_text v.header_decodes v.header_parses in
+  let same_header : v.header_members ≡ header =
+    some_inj (sym (subst (λ (p : Pieces). header_view p ≡ Some v.header_members) same_pieces seen) ∙ view) in
+  let found_here : lookup cty_name v.header_members ≡ Some (json_string cty) =
+    subst (λ (m : List (List ℕ × View)). lookup cty_name m ≡ Some (json_string cty)) (sym same_header) found in
+  elim v.not_nested [
+    | inl absent ↦ none_some (sym absent ∙ found_here)
+    | inr other ↦
+        let same_text : cty ≡ other.0 = text_inj (some_inj (sym found_here ∙ other.1)) in
+        elim names_jwt [
+          | inl short ↦ other.2 (subst (λ (t : List ℕ). map ascii_lower t ≡ jwt_type) same_text short)
+          | inr long ↦ other.3 (subst (λ (t : List ℕ). map ascii_lower t ≡ application_jwt_type) same_text long)
+        ]
+  ]
+  where
+    text_or : View → List ℕ → List ℕ
+    text_or (json_string t) other = t
+    text_or (json_strings ts) other = other
+    text_or (json_nat n) other = other
+    text_or json_other other = other
+    text_inj : {a b : List ℕ} → json_string a ≡ json_string b → a ≡ b
+    text_inj {a} e = ap (λ (v : View). text_or v a) e
 
 -- ---- A time of the wrong type
 

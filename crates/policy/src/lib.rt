@@ -6,7 +6,8 @@ use jwt_bytes::same_bytes;
 use jwt_view::View;
 use std::marker::Model;
 
-ghost { from Rattle.jwt_spec.specs.Bytes use contains };
+ghost { from std.List use map };
+ghost { from Rattle.jwt_spec.specs.Bytes use ascii_lower, contains };
 ghost { from Rattle.jwt_spec.specs.Json use decimal, has_key, lookup };
 ghost { from Rattle.jwt_spec.specs.Jws use parts, pieces, signing_input };
 ghost {
@@ -15,7 +16,8 @@ ghost {
 };
 ghost {
     from Rattle.jwt_spec.specs.Policy use
-        Config as ConfigSpec, alg_name, alg_ok, aud_ok, claims_ok, exp_ok, header_ok, iss_ok, key_ok, nbf_ok
+        Config as ConfigSpec, alg_name, alg_ok, aud_ok, claims_ok, cty_name, cty_ok, exp_ok, exp_there, header_ok, iss_ok, is_jwt_type,
+        key_ok, nbf_ok
 };
 
 /// The server's settings.
@@ -30,6 +32,8 @@ pub struct Config {
     pub expected_iss: Option<Vec<u8>>,
     /// If `Some`, the token's `aud` must be or contain exactly this. If `None`, it may have no `aud`.
     pub expected_aud: Option<Vec<u8>>,
+    /// Whether to refuse a token without `exp`, which would never expire.
+    pub require_exp: bool,
     /// Seconds of clock skew allowed for `exp` and `nbf`, usually a few minutes at most. It has no upper limit.
     pub leeway: u64,
 }
@@ -37,11 +41,12 @@ pub struct Config {
 impl Model for Config {
     ghost Value = { ConfigSpec };
     ghost Config = {
-        λ allowed_algs key expected_iss expected_aud leeway. record {
+        λ allowed_algs key expected_iss expected_aud require_exp leeway. record {
             allowed_algs = allowed_algs;
             key = key;
             expected_iss = expected_iss;
             expected_aud = expected_aud;
+            require_exp = require_exp;
             leeway = leeway;
         }
     };
@@ -53,7 +58,7 @@ pub struct Claims {
     /// The payload's JSON text, for the caller's own claims. It is one valid JSON object, but nobody has checked
     /// the types or values of other claims, such as `sub` and `iat`.
     pub payload: Vec<u8>,
-    /// `None` if the token has no `exp`. Such a token never expires, so refuse it here if you need an expiry.
+    /// `None` if the token has no `exp`, so that it never expires. `Config::require_exp` refuses such a token.
     pub exp: Option<u64>,
     pub nbf: Option<u64>,
     /// What the token says. It is only checked if `Config::expected_iss` is `Some`.
@@ -137,6 +142,16 @@ pub fn exp_ok(now: u64, leeway: u64, exp: Option<u64>) -> bool
     }
 }
 
+#[total]
+pub fn exp_there(required: bool, exp: Option<u64>) -> bool
+    ensures { result ≡ exp_there required exp }
+{
+    match exp {
+        None => !required,
+        Some(_) => true,
+    }
+}
+
 /// nbf ≤ now + leeway, written so that nothing overflows.
 #[total]
 pub fn nbf_ok(now: u64, leeway: u64, nbf: Option<u64>) -> bool
@@ -195,6 +210,7 @@ pub fn claims_ok(config: &Config, now: u64, claims: &Claims) -> bool
         && nbf_ok(now, config.leeway, claims.nbf)
         && iss_ok(&config.expected_iss, &claims.iss)
         && aud_ok(&config.expected_aud, &claims.aud)
+        && exp_there(config.require_exp, claims.exp)
 }
 
 /// The value of a member. The parser refuses repeated keys, so there is at most one.
@@ -239,11 +255,43 @@ pub fn alg_ok(allowed: &[Vec<u8>], header: &[(Vec<u8>, View)]) -> bool
     }
 }
 
+/// The text with 'A'-'Z' made small.
+#[total]
+fn lowered(text: &[u8]) -> Vec<u8>
+    ensures { result ≡ map ascii_lower text.now }
+{
+    let mut small = Vec::new();
+    for &c in text {
+        small.push(if c >= 65 && c <= 90 { c + 32 } else { c });
+    }
+    small
+}
+
+#[total]
+fn is_jwt_type(text: &[u8]) -> bool
+    ensures { result ≡ is_jwt_type text.now }
+{
+    let small = lowered(text);
+    same_bytes(&small, b"jwt") || same_bytes(&small, b"application/jwt")
+}
+
+/// The header doesn't say that the payload is another JWT.
+#[total]
+pub fn cty_ok(header: &[(Vec<u8>, View)]) -> bool
+    ensures { result ≡ cty_ok (lookup cty_name header.now) }
+{
+    match lookup(b"cty", header) {
+        None => true,
+        Some(View::Str(text)) => !is_jwt_type(text),
+        Some(_) => false,
+    }
+}
+
 #[total]
 pub fn header_ok(allowed: &[Vec<u8>], header: &[(Vec<u8>, View)]) -> bool
     ensures { result ≡ header_ok allowed.now header.now }
 {
-    !has_key(b"crit", header) && alg_ok(allowed, header)
+    !has_key(b"crit", header) && cty_ok(header) && alg_ok(allowed, header)
 }
 
 /// The value of decimal digits, if it fits.

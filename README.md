@@ -68,11 +68,11 @@ The MAC is **always** HMAC-SHA256 with `config.key`. The header's `alg` is check
 | 2 | **`none` is never accepted.** No case variant of `none` is accepted, and neither is any token with an empty signature. |
 | 3 | **The key is long enough.** `Ok` ⇒ the HMAC key is at least 32 bytes (RFC 7518 §3.2) and is exactly `config.key`. |
 | 4 | **The signature is correct.** `Ok` ⇒ signature = HMAC-SHA256(`config.key`, `header_b64 "." payload_b64`), over the token's own bytes. |
-| 5 | **Claims fail closed.** If `exp`/`nbf` is present but is not a JSON integer ⇒ `Err`, never "skip". A token **without** `exp` is accepted, see [below](#what-the-caller-must-do). `Ok` ⇒ `now < exp + leeway` and `nbf ≤ now + leeway`. |
+| 5 | **Claims fail closed.** If `exp`/`nbf` is present but is not a JSON integer ⇒ `Err`, never "skip". With `require_exp`, a token without `exp` ⇒ `Err`. `Ok` ⇒ `now < exp + leeway` and `nbf ≤ now + leeway`. |
 | 6 | **Exactly the spec.** `Ok` ⇔ every rule above holds. This is an equality with a short, readable specification, not a list of one-way checks. |
 | 7 | **Total.** `verify` is `#[total]`: it never panics and always terminates, for **every** byte string, with no `requires`. It can still abort if the machine runs out of memory or stack. |
 
-The specification itself, not a theorem about it, fixes what counts as base64url and JSON: canonical base64url only, strict UTF-8, no duplicate keys at any depth, at most 32 levels, at most 64 KiB for a token.
+The specification itself, not a theorem about it, fixes what counts as base64url and JSON: canonical base64url only, strict UTF-8, no duplicate keys at any depth, at most 32 levels, at most 64 KiB for a token. That no accepted object has a duplicate key, at any depth, is a theorem too. A header with `cty: "JWT"` (a nested JWT) is refused.
 
 v0.1 scope: verification only, compact JWS, HS256, and the claims `exp`, `nbf`, `iss`, `aud`. EdDSA comes later. RSA and JWE are out of scope.
 
@@ -80,10 +80,10 @@ v0.1 scope: verification only, compact JWS, HS256, and the claims `exp`, `nbf`, 
 
 `Ok` means that the rules above hold, and no more than that.
 
-- **Require `exp` if you need it.** RFC 7519 makes it optional, so a token without it never expires. Check `claims.exp`.
+- **Set `require_exp: true`** unless you want tokens that never expire. RFC 7519 makes `exp` optional.
 - **Name the issuer.** With `expected_iss: None`, any `iss` passes and is returned as it stands.
 - **Check your own claims.** `claims.payload` is one valid JSON object, but the types of `sub`, `iat` and the rest are not checked.
-- **Use one key for one kind of token.** `typ` and `cty` are not read or returned. This includes `cty: "JWT"`, which RFC 7519 §7.2 would treat as a nested JWT.
+- **Use one key for one kind of token.** `typ` is not read or returned.
 - **Use a random, secret key.** Only its length is checked. A public key or a password configured as `config.key` lets others sign.
 - **Pass the right time, and a small `leeway`.** Both are in seconds, and neither has a limit.
 
@@ -122,7 +122,7 @@ The contract of `verify` is a statement about Rattle's MIR. A program that uses 
 | [`jwt_base64url`](crates/base64url), [`jwt_bytes`](crates/bytes) | strict decoding, byte comparison |
 | `hmac`, `sha256` | third party, see above |
 
-Theorem 7 is `#[total]` on every function. To test that the proofs bind, we planted fifteen bugs (a skipped check, an off-by-one in `exp`, a depth limit of 33, a weakened theorem and so on), and the build refused each one. `verify` also gives the expected answer on all 158 tokens of the corpus.
+Theorem 7 is `#[total]` on every function. To test that the proofs bind, we planted 21 bugs (a skipped check, an off-by-one in `exp`, a depth limit of 33, a weakened theorem and so on), and the build refused each one. `verify` also gives the expected answer on all 158 tokens of the corpus, and on 11 more for `require_exp` and `cty`.
 
 ```sh
 bazel build //...                                                        # checks every proof

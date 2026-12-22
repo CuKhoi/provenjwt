@@ -16,7 +16,8 @@ from Rattle.jwt_spec.specs.Json use
 from Rattle.jwt_theorems.specs.Lemmas.Basics use
     bind_some, check_some, false_true, none_some, one_first, one_later, one_none, refused_if, same_complete,
     same_sound, some_inj
-from Rattle.jwt_theorems.specs.Statements use LookupIsAbsence, LookupIsMembership, OneOf
+from Rattle.jwt_theorems.specs.Statements use
+    Distinct, LookupIsAbsence, LookupIsMembership, NoKeyTwice, NoKeyTwiceInside, OneOf
 
 abbrev Members : Type 0
 Members = List (List ℕ × View)
@@ -94,10 +95,6 @@ key_missing (m ∷ rest) key e = elim (split_test (same m.0 key)) [
   ]
 
 -- ---- No key stands twice
-
-abbrev Distinct : Members → Type 0
-Distinct [] = ⊤
-Distinct (m ∷ rest) = (lookup m.0 rest ≡ None) × Distinct rest
 
 add_other : (seen : Members) (key other : List ℕ) (v : View) →
   same key other ≡ false → lookup other seen ≡ None → lookup other (seen ++ [ (key, v) ]) ≡ None
@@ -214,7 +211,10 @@ finish_some (Some r) members e = elim (cond_some (is_empty (skip_ws r.1)) _ _ me
     | inr more ↦ absurd (none_some more.1)
   ]
 
-object_distinct : (text : List ℕ) (members : Members) → json_object text ≡ Some members → Distinct members
+pub no_key_twice_inside : NoKeyTwiceInside
+no_key_twice_inside fuel depth s members rest e = members_distinct fuel depth true [] s (members, rest) tt e
+
+pub object_distinct : NoKeyTwice
 object_distinct text members e =
   let valid = check_some (utf8_valid text) _ members e in
   let brace = bind_some (after_byte 123 text) _ members valid.1 in

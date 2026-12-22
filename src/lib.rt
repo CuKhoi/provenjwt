@@ -30,11 +30,12 @@ pub enum Error {
     KeyTooShort,
     /// The signature is not base64url, or is not the MAC of the token under the key.
     BadSignature,
-    /// The header is not base64url of one JSON object, has `crit`, or its `alg` is not allowed.
+    /// The header is not base64url of one JSON object, has `crit`, says that the payload is
+    /// another JWT, or its `alg` is not allowed.
     BadHeader,
     /// The payload is not base64url of one JSON object, or a claim has the wrong type.
     BadPayload,
-    /// Expired, not valid yet, or for another issuer or audience.
+    /// Expired, without the `exp` that the server requires, not valid yet, or for another issuer or audience.
     ClaimsRejected,
 }
 
@@ -42,8 +43,8 @@ pub enum Error {
 ///
 /// The signature is checked before the header and the payload are parsed.
 ///
-/// It accepts a token without `exp`, and one with any `iss` if the configuration names none.
-/// It doesn't read `typ` or `cty`, so give each kind of token its own key.
+/// It accepts a token without `exp` unless the configuration requires one, and any `iss` if it names none.
+/// It doesn't read `typ`, so give each kind of token its own key.
 #[total]
 pub fn verify(token: &[u8], config: &Config, now: u64) -> Result<Claims, Error>
     ensures { ok_of result ≡ verify_spec token.now config.now now }

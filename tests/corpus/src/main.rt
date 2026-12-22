@@ -44,6 +44,7 @@ fn run(text: &[u8]) -> Option<bool> {
     let (algs, rest) = cut(rest, b'\n');
     let (iss, rest) = cut(rest, b'\n');
     let (aud, rest) = cut(rest, b'\n');
+    let (require_exp, rest) = cut(rest, b'\n');
     let (leeway, now) = cut(rest, b'\n');
     let token = decode(token)?;
     let config = Config {
@@ -51,6 +52,7 @@ fn run(text: &[u8]) -> Option<bool> {
         allowed_algs: names(algs)?,
         expected_iss: optional(iss)?,
         expected_aud: optional(aud)?,
+        require_exp: number(require_exp)? != 0,
         leeway: number(leeway)?,
     };
     let now = number(now)?;

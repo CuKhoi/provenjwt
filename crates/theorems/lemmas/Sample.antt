@@ -67,7 +67,8 @@ token = header ++ [ 46 ] ++ payload ++ [ 46 ] ++ signature
 
 abbrev pub config : Config
 config = record {
-  allowed_algs = [ hs256 ]; key = key; expected_iss = Some issuer; expected_aud = Some audience; leeway = 0 }
+  allowed_algs = [ hs256 ]; key = key; expected_iss = Some issuer; expected_aud = Some audience;
+  require_exp = true; leeway = 0 }
 
 abbrev pub claims : Claims
 claims = record {

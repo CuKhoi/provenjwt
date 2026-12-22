@@ -17,7 +17,7 @@ from native.List use
 from std.List use Perm, append-nil, append_assoc, map, reverse
 use std.List.Perm
 from std.Path use ap, subst, sym, ◌∙◌
-from Rattle.jwt_spec.specs.Bytes use contains, same
+from Rattle.jwt_spec.specs.Bytes use ascii_lower, contains, same
 from Rattle.jwt_spec.specs.Json use View, has_key, json_nat, json_other, json_string, json_strings, lookup
 from Rattle.jwt_spec.specs.Payload use Claims
 
@@ -31,6 +31,8 @@ pub record Config : Type 0 where
   pub expected_iss : Option (List ℕ)
   -- if `Some`, the token's `aud` must be or contain exactly this
   pub expected_aud : Option (List ℕ)
+  -- if `true`, the token must have `exp`
+  pub require_exp : Bool
   -- seconds of clock skew allowed for `exp` and `nbf`
   pub leeway : ℕ
 
@@ -53,6 +55,17 @@ alg_name = [ 97, 108, 103 ] -- "alg"
 abbrev pub crit_name : List ℕ
 crit_name = [ 99, 114, 105, 116 ] -- "crit"
 
+abbrev pub cty_name : List ℕ
+cty_name = [ 99, 116, 121 ] -- "cty"
+
+-- The two ways to write the media type of a JWT in `cty`, in small letters (RFC 7515 §4.1.10, RFC 7519 §5.2).
+abbrev pub jwt_type : List ℕ
+jwt_type = [ 106, 119, 116 ] -- "jwt"
+
+abbrev pub application_jwt_type : List ℕ
+application_jwt_type = -- "application/jwt"
+  [ 97, 112, 112, 108, 105, 99, 97, 116, 105, 111, 110, 47, 106, 119, 116 ]
+
 -- `alg` is a string, it is "HS256", and the server allows it.
 -- So "none", "None", "NONE", "hs256" and a missing `alg` all fail, and so does an entry of
 -- `allowed_algs` other than "HS256".
@@ -60,9 +73,21 @@ abbrev pub alg_ok : List (List ℕ) → Option View → Bool
 alg_ok allowed (Some (json_string alg)) = same alg hs256 && contains allowed alg
 alg_ok _ _ = false
 
+-- Names of media types ignore letter case (RFC 2045 §5.1).
+abbrev pub is_jwt_type : List ℕ → Bool
+is_jwt_type t = same (map ascii_lower t) jwt_type || same (map ascii_lower t) application_jwt_type
+
+-- `cty` says that the payload is another JWT (RFC 7519 §7.2, step 8). We don't read nested ones, so that refuses.
+-- A `cty` that is no string refuses too. Any other content type is the caller's matter.
+abbrev pub cty_ok : Option View → Bool
+cty_ok None = true
+cty_ok (Some (json_string t)) = not (is_jwt_type t)
+cty_ok (Some _) = false
+
 -- No `crit` at all: we know no extension (RFC 7515 §4.1.11). Other header fields, `typ` too, are not read.
 abbrev pub header_ok : List (List ℕ) → List (List ℕ × View) → Bool
-header_ok allowed header = not (has_key crit_name header) && alg_ok allowed (lookup alg_name header)
+header_ok allowed header =
+  not (has_key crit_name header) && cty_ok (lookup cty_name header) && alg_ok allowed (lookup alg_name header)
 
 -- An HS256 key has at least 32 bytes (256 bits, RFC 7518 §3.2). A shorter key refuses every token.
 abbrev pub MIN_KEY_LEN : ℕ
@@ -75,6 +100,12 @@ key_ok key = leb MIN_KEY_LEN (length key)
 abbrev pub exp_ok : ℕ → ℕ → Option ℕ → Bool
 exp_ok now leeway None = true
 exp_ok now leeway (Some exp) = ltb now (exp + leeway)
+
+-- RFC 7519 makes `exp` optional, so the server says whether it must be there.
+abbrev pub exp_there : Bool → Option ℕ → Bool
+exp_there false exp = true
+exp_there true None = false
+exp_there true (Some exp) = true
 
 -- nbf ≤ now + leeway (RFC 7519 §4.1.5)
 abbrev pub nbf_ok : ℕ → ℕ → Option ℕ → Bool
@@ -101,3 +132,4 @@ claims_ok config now c =
     && nbf_ok now config.leeway c.nbf
     && iss_ok config.expected_iss c.iss
     && aud_ok config.expected_aud c.aud
+    && exp_there config.require_exp c.exp

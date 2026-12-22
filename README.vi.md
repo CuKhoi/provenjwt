@@ -37,18 +37,18 @@ Mỗi lỗi trên được vá bằng một bản sửa kèm một test. provenj
 2. **Không bao giờ nhận `none`**, dù viết hoa thường kiểu gì. Token có chữ ký rỗng luôn bị từ chối.
 3. **Khóa dài ít nhất 32 byte** (RFC 7518 §3.2), và khóa dùng để kiểm tra đúng là `config.key`.
 4. **Chữ ký đúng**: bằng HMAC-SHA256 của đúng các byte `header.payload` trong token.
-5. **Claims không bao giờ bị "bỏ qua"**: `exp`/`nbf` có mặt mà không phải số nguyên JSON thì từ chối. Token **không có** `exp` vẫn được nhận, xem mục bên dưới. Nếu trả `Ok` thì `now < exp + leeway` và `nbf ≤ now + leeway`.
+5. **Claims không bao giờ bị "bỏ qua"**: `exp`/`nbf` có mặt mà không phải số nguyên JSON thì từ chối. Nếu bật `require_exp`, token không có `exp` cũng bị từ chối. Nếu trả `Ok` thì `now < exp + leeway` và `nbf ≤ now + leeway`.
 6. **Đúng bằng đặc tả**: `Ok` khi và chỉ khi mọi điều kiện trên đều đúng.
 7. **Luôn kết thúc, không panic** với mọi chuỗi đầu vào, trừ khi máy hết bộ nhớ hoặc stack.
 
-Đặc tả quy định thêm: token dài hơn 64 KiB, JSON lồng quá 32 tầng, hoặc có khóa trùng đều bị từ chối.
+Đặc tả quy định thêm: token dài hơn 64 KiB, JSON lồng quá 32 tầng, hoặc có khóa trùng đều bị từ chối (khóa trùng ở mọi tầng đã có định lý). Header có `cty: "JWT"` (JWT lồng nhau) cũng bị từ chối.
 
 ## Người dùng phải tự làm gì
 
-- **Bắt buộc `exp` nếu cần.** RFC 7519 cho phép thiếu `exp`, nên token thiếu nó không bao giờ hết hạn. Hãy kiểm tra `claims.exp`.
+- **Đặt `require_exp: true`**, trừ khi bạn muốn có token không bao giờ hết hạn. RFC 7519 cho phép thiếu `exp`.
 - **Khai báo issuer.** Nếu `expected_iss` là `None`, `iss` nào cũng được nhận và trả về nguyên như vậy.
 - **Tự kiểm tra claim riêng.** `claims.payload` là một object JSON hợp lệ, nhưng kiểu của `sub`, `iat`… chưa được kiểm tra.
-- **Mỗi loại token một khóa.** `typ` và `cty` không được đọc và không được trả về, kể cả `cty: "JWT"` mà RFC 7519 §7.2 coi là JWT lồng nhau.
+- **Mỗi loại token một khóa.** `typ` không được đọc và không được trả về.
 - **Khóa phải ngẫu nhiên và bí mật.** Thư viện chỉ kiểm tra độ dài.
 - **Truyền đúng giờ, và `leeway` nhỏ.** Cả hai tính bằng giây và không có giới hạn trên.
 

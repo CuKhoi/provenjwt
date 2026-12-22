@@ -224,7 +224,7 @@ Phục vụ: định lý 1 (đọc `alg`), định lý 5 (đọc `exp`, `nbf`, `
 
 Spec **không** tự định nghĩa HMAC hay SHA-256. Nó lấy `hmac_sha256_spec key msg` từ `hmac/specs/Lib.antt` của crate `hmac` trong rattle-seeds (bên thứ ba, Apache-2.0). Đây là file duy nhất nhắc tên đó, nên đổi nguồn chỉ sửa một dòng.
 
-Cảnh báo: spec của seed **chưa được tin**. Trước khi dựa vào định lý nào, cần đọc lại `hmac/specs/Lib.antt` và spec `sha256` mà nó dùng. Cả hai đã được chép nguyên vẹn vào `third_party/rattle-seeds/` (file `hmac/specs/Lib.antt` giống hệt bản trong `rattle-seeds-ro`), và `BUILD.bazel` đã khai báo crate `hmac`. Nhưng chưa build và chưa ai rà lại.
+Mọi định lý đều dựa vào spec của seed. Nó đã được đối chiếu với FIPS 180-4 và RFC 2104 (xem `docs/seeds-audit.md`). `hmac/specs/Lib.antt` và spec `sha256` mà nó dùng đã được chép nguyên vẹn vào `third_party/rattle-seeds/` (file `hmac/specs/Lib.antt` giống hệt bản trong `rattle-seeds-ro`), và `BUILD.bazel` đã khai báo crate `hmac`. Cả hai build được kèm chứng minh.
 
 Phục vụ: định lý 4.
 
@@ -308,6 +308,7 @@ Phục vụ: định lý 5.
 | `key` | `List ℕ` | key HMAC |
 | `expected_iss` | `Option (List ℕ)` | `Some x` thì `iss` phải đúng là `x` |
 | `expected_aud` | `Option (List ℕ)` | `Some x` thì `aud` phải là hoặc chứa `x` |
+| `require_exp` | `Bool` | bật thì token phải có `exp` |
 | `leeway` | `ℕ` | số giây cho phép đồng hồ lệch |
 
 Struct `Config` bên Rust sẽ được nhìn thành bản ghi này qua `impl Model` (GUIDE.md, "Invariants and models"). Ví dụ phác thảo, cũng chưa kiểm:
@@ -315,8 +316,9 @@ Struct `Config` bên Rust sẽ được nhìn thành bản ghi này qua `impl Mo
 ```rattle
 impl Model for Config {
     ghost Value = { specs.Config };
-    ghost Config = { λ algs key iss aud leeway.
-        record { allowed_algs = algs; key = key; expected_iss = iss; expected_aud = aud; leeway = leeway } };
+    ghost Config = { λ algs key iss aud require_exp leeway.
+        record { allowed_algs = algs; key = key; expected_iss = iss; expected_aud = aud; require_exp = require_exp;
+                 leeway = leeway } };
 }
 ```
 
@@ -351,7 +353,7 @@ Trong AnTT, mẫu `(Some (json_string alg))` chỉ khớp khi `Some` và `json_s
 
 ### `header_ok`
 
-Không có `crit` (dù giá trị là gì) **và** `alg_ok`. `crit` là danh sách phần mở rộng mà bên nhận *bắt buộc* phải hiểu (RFC 7515 §4.1.11). Ta không hiểu phần mở rộng nào, nên phải từ chối. Các trường khác của header, kể cả `typ` và `kid`, không được đọc nhưng vẫn phải là JSON đúng.
+Không có `crit` (dù giá trị là gì), `cty_ok`, **và** `alg_ok`. `cty_ok` từ chối `cty` là `JWT`/`application/jwt` (JWT lồng nhau) hoặc không phải chuỗi. `crit` là danh sách phần mở rộng mà bên nhận *bắt buộc* phải hiểu (RFC 7515 §4.1.11). Ta không hiểu phần mở rộng nào, nên phải từ chối. Các trường khác của header, kể cả `typ` và `kid`, không được đọc nhưng vẫn phải là JSON đúng.
 
 Ví dụ: `{"alg":"HS256","crit":["exp"]}` = `eyJhbGciOiJIUzI1NiIsImNyaXQiOlsiZXhwIl19` → từ chối.
 
@@ -363,7 +365,7 @@ Ví dụ: key mẫu `secret-key-for-tests-only-32byte` dài đúng 32 byte → q
 
 ### `exp_ok`, `nbf_ok`
 
-- `exp` có thì phải `now < exp + leeway`.
+- `exp` có thì phải `now < exp + leeway`. Không có thì chỉ bị từ chối khi bật `require_exp` (`exp_there`).
 - `nbf` có thì phải `nbf ≤ now + leeway`.
 
 Leeway luôn được **cộng** vào vế bên kia, không trừ. Lý do: trong AnTT, phép trừ số tự nhiên dừng ở 0 (`3 - 5 = 0`), nên `nbf - leeway ≤ now` sẽ sai nghĩa khi `leeway > nbf`.
@@ -528,6 +530,10 @@ Tất cả đã chốt. Ghi lại để biết vì sao spec như hiện tại.
 9. **Spec HMAC của seed.** Đã chốt (bạn duyệt 2026-12-22): giữ nguyên, chưa đổi gì. Việc còn phải làm trước giai đoạn chứng minh: đọc lại spec HMAC và SHA-256 của seed (so với RFC 2104 và FIPS 180-4, chạy vector test RFC 4231 qua `antt nf`), rồi build thử crate `third_party/rattle-seeds/hmac` đã chép sẵn.
 
 10. **Định lý "mỗi token chỉ có một cách viết".** Đã chốt (bạn duyệt 2026-12-22): **để sang giai đoạn 2**. Khi đó thêm `b64_encode` (khoảng 10 dòng) và phát biểu `b64_decode s ≡ Some b → s ≡ b64_encode b`. Ở giai đoạn 1, tính chất này chỉ được bảo đảm bởi định nghĩa `groups`, chưa có định lý.
+
+11. **Bắt buộc có `exp`.** Đã chốt (bạn duyệt 2026-12-22, sau khi soi lại đặc tả): thêm `require_exp : Bool` vào `Config`. Bật lên thì token không có `exp` bị từ chối (`exp_there` trong `Policy.antt`).
+
+12. **`cty`.** Đã chốt (bạn duyệt 2026-12-22): từ chối `cty` là `JWT` hay `application/jwt`, không phân biệt hoa thường (RFC 7519 §7.2 bước 8 coi đó là JWT lồng nhau, mà ta không đọc loại này). `cty` không phải chuỗi cũng bị từ chối. Giá trị khác, ví dụ `json`, vẫn được nhận (`cty_ok` trong `Policy.antt`).
 
 ---
 

@@ -49,7 +49,7 @@ in_range lo hi c = leb lo c && leb c hi
 abbrev pub is_digit : ℕ → Bool
 is_digit c = in_range 48 57 c
 
--- 'A'-'Z' to 'a'-'z', other bytes unchanged. Only theorem 2 uses it, to name every case of "none".
+-- 'A'-'Z' to 'a'-'z', other bytes unchanged. For names whose letter case doesn't matter.
 abbrev pub ascii_lower : ℕ → ℕ
 ascii_lower c = cond (in_range 65 90 c) (c + 32) c
 

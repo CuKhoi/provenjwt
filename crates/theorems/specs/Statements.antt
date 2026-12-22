@@ -16,14 +16,16 @@ from RattleGenerated.Prelude use
 from native.List use get_elem?
 from std.List use append_assoc, map
 from std.Path use ap, subst, sym, ◌∙◌
-from Rattle.jwt_spec.specs use Claims, Config, alg_of, payload_view, verify_spec
+from Rattle.jwt_spec.specs use Claims, Config, alg_of, header_view, payload_view, verify_spec
 from Rattle.jwt_spec.specs.Base64url use b64_decode
 from Rattle.jwt_spec.specs.Bytes use ascii_lower, contains, same
 from Rattle.jwt_spec.specs.Hmac use hmac_sha256_spec
-from Rattle.jwt_spec.specs.Json use View, json_nat, json_object, json_other, json_string, json_strings, lookup
+from Rattle.jwt_spec.specs.Json use
+    View, json_members, json_nat, json_object, json_other, json_string, json_strings, lookup
 from Rattle.jwt_spec.specs.Jws use Pieces, pieces, signing_input
 from Rattle.jwt_spec.specs.Payload use as_time, aud_name, exp_name, iss_name, nbf_name
-from Rattle.jwt_spec.specs.Policy use alg_name, crit_name, hs256, none_name
+from Rattle.jwt_spec.specs.Policy use
+    alg_name, application_jwt_type, crit_name, cty_name, hs256, jwt_type, none_name
 
 -- ---- Words that the theorems use
 
@@ -77,8 +79,6 @@ abbrev pub ContainsIsMembership : Type 0
 ContainsIsMembership = (list : List (List ℕ)) (x : List ℕ) → (contains list x ≡ true) ↔ OneOf x list
 
 -- In an object that was read, `lookup` finds exactly the members, so no key has two different views.
--- This doesn't say that no key stands twice: many values share the view `json_other`. `json_members` in the
--- specification refuses a key that stands twice, at every depth, but no theorem states that.
 abbrev pub LookupIsMembership : Type 0
 LookupIsMembership = (text : List ℕ) (members : List (List ℕ × View)) →
   json_object text ≡ Some members →
@@ -88,6 +88,28 @@ LookupIsMembership = (text : List ℕ) (members : List (List ℕ × View)) →
 abbrev pub LookupIsAbsence : Type 0
 LookupIsAbsence = (members : List (List ℕ × View)) (key : List ℕ) →
   (lookup key members ≡ None) ↔ ((v : View) → ¬ OneOf (key, v) members)
+
+-- No key stands twice among these members: none is found again after its place.
+abbrev pub Distinct : List (List ℕ × View) → Type 0
+Distinct [] = ⊤
+Distinct (m ∷ rest) = (lookup m.0 rest ≡ None) × Distinct rest
+
+-- An object with a key that stands twice is refused, even if both have the same value.
+abbrev pub NoKeyTwice : Type 0
+NoKeyTwice = (text : List ℕ) (members : List (List ℕ × View)) →
+  json_object text ≡ Some members → Distinct members
+
+-- The same for objects inside others. `json_value` reads each one with this call, whatever the depth.
+abbrev pub NoKeyTwiceInside : Type 0
+NoKeyTwiceInside = (fuel depth : ℕ) (s : List ℕ) (members : List (List ℕ × View)) (rest : List ℕ) →
+  json_members fuel depth true [] s ≡ Some (members, rest) → Distinct members
+
+-- `cty` is absent, or a string that doesn't say "JWT", in any letter case.
+abbrev pub NotNested : List (List ℕ × View) → Type 0
+NotNested header =
+  (lookup cty_name header ≡ None)
+    ⊎ ((t : List ℕ) × (lookup cty_name header ≡ Some (json_string t))
+        × (map ascii_lower t ≢ jwt_type) × (map ascii_lower t ≢ application_jwt_type))
 
 -- ---- Theorem 1: the server picks the algorithm
 
@@ -150,6 +172,19 @@ TimesHold = (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) →
   ((e : ℕ) → c.exp ≡ Some e → now < e + config.leeway)
     × ((n : ℕ) → c.nbf ≡ Some n → n ≤ now + config.leeway)
 
+-- A server that requires `exp` accepts no token without it.
+abbrev pub ExpiryRequired : Type 0
+ExpiryRequired = (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) →
+  Accepted token config now c → config.require_exp ≡ true → (e : ℕ) × (c.exp ≡ Some e)
+
+-- A token whose header says that the payload is another JWT is refused, whatever the settings.
+abbrev pub NestedFails : Type 0
+NestedFails = (token : List ℕ) (config : Config) (now : ℕ) (t : Pieces)
+    (header : List (List ℕ × View)) (cty : List ℕ) →
+  pieces token ≡ Some t → header_view t ≡ Some header → lookup cty_name header ≡ Some (json_string cty) →
+  (map ascii_lower cty ≡ jwt_type) ⊎ (map ascii_lower cty ≡ application_jwt_type) →
+  Refused token config now
+
 -- An `exp` or `nbf` that is present and is not such a number refuses the token, whatever the settings.
 abbrev pub BadTimeFails : Type 0
 BadTimeFails = (token : List ℕ) (config : Config) (now : ℕ)
@@ -190,12 +225,13 @@ pub record IsValid (token : List ℕ) (config : Config) (now : ℕ) (claims : Cl
   pub key_long_enough : 32 ≤ length config.key
   pub signature_right :
     b64_decode signature ≡ Some (hmac_sha256_spec config.key (header ++ [ 46 ] ++ payload))
-  -- the header: one JSON object, no `crit`, and `alg` is "HS256", which the server allows
+  -- the header: one JSON object, no `crit`, no nested JWT, and `alg` is "HS256", which the server allows
   pub header_text : List ℕ
   pub header_members : List (List ℕ × View)
   pub header_decodes : b64_decode header ≡ Some header_text
   pub header_parses : json_object header_text ≡ Some header_members
   pub no_crit : lookup crit_name header_members ≡ None
+  pub not_nested : NotNested header_members
   pub alg_is_hs256 : lookup alg_name header_members ≡ Some (json_string hs256)
   pub alg_allowed : OneOf hs256 config.allowed_algs
   -- the payload: one JSON object, and the claims are read from it
@@ -213,6 +249,7 @@ pub record IsValid (token : List ℕ) (config : Config) (now : ℕ) (claims : Cl
   pub audience_expected : (want : List ℕ) → config.expected_aud ≡ Some want →
     (got : List (List ℕ)) × (claims.aud ≡ Some got) × OneOf want got
   pub no_audience_expected : config.expected_aud ≡ None → claims.aud ≡ None
+  pub expiry_required : config.require_exp ≡ true → (e : ℕ) × (claims.exp ≡ Some e)
 
 abbrev pub AcceptedIffValid : Type 0
 AcceptedIffValid = (token : List ℕ) (config : Config) (now : ℕ) (claims : Claims) →
