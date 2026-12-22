@@ -21,13 +21,13 @@ pub mod Jws
 pub mod Payload
 pub mod Policy
 pub from Payload use Claims
-pub from Policy use Config
+pub from Policy use Config, Key, read_key
 from Base64url use b64_decode
 from Bytes use bind, check
 from Json use View, json_nat, json_object, json_other, json_string, json_strings, lookup
 from Jws use Pieces, parts, pieces, signature_ok, signing_input
-from Payload use as_text, claims_of
-from Policy use MAX_TOKEN_LEN, alg_name, claims_ok, header_ok, key_ok
+from Payload use as_text, claims_of, optional
+from Policy use MAX_HEADER_LEN, MAX_TOKEN_LEN, alg_name, choose, claims_ok, header_ok, key_ok, kid_name
 
 -- The import block of skills/rattle/SKILL.md, pasted whole.
 from Prim.Native.Nat use suc, zero
@@ -58,15 +58,25 @@ alg_of token = bind (pieces token) λ t. bind (header_view t) λ header. bind (l
 abbrev pub payload_view : Pieces → Option (List ℕ × List (List ℕ × View))
 payload_view t = bind (b64_decode t.payload) λ text. bind (json_object text) λ members. Some (text, members)
 
+-- The server's key for a header, which is still in base64url. The header's `kid` chooses among the
+-- server's keys and brings none of its own. A `kid` that is no string refuses the token.
+abbrev pub key_for : List Key → List ℕ → Option Key
+key_for keys header =
+  bind (bind (b64_decode header) json_object) λ members.
+  bind (optional as_text (lookup kid_name members)) λ kid.
+  choose kid keys
+
 -- ---- The result
 
 -- Every test, one after the other. Their order says nothing of the code's order: only
 -- whether all pass, and then the claims, are specified.
 abbrev pub verify_pieces : Config → ℕ → Pieces → Option Claims
 verify_pieces config now t =
-  bind (check (key_ok config.key)) λ _.
+  bind (check (leb (length t.header) MAX_HEADER_LEN)) λ _.
+  bind (key_for config.keys t.header) λ key.
+  bind (check (key_ok key.secret)) λ _.
   bind (b64_decode t.signature) λ mac.
-  bind (check (signature_ok config.key (signing_input t) mac)) λ _.
+  bind (check (signature_ok key.secret (signing_input t) mac)) λ _.
   bind (header_view t) λ header.
   bind (check (header_ok config.allowed_algs header)) λ _.
   bind (payload_view t) λ payload.

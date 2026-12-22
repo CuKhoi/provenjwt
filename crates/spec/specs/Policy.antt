@@ -17,16 +17,23 @@ from native.List use
 from std.List use Perm, append-nil, append_assoc, map, reverse
 use std.List.Perm
 from std.Path use ap, subst, sym, ◌∙◌
-from Rattle.jwt_spec.specs.Bytes use ascii_lower, contains, same
-from Rattle.jwt_spec.specs.Json use View, has_key, json_nat, json_other, json_string, json_strings, lookup
-from Rattle.jwt_spec.specs.Payload use Claims
+from Rattle.jwt_spec.specs.Bytes use ascii_lower, bind, check, contains, same
+from Rattle.jwt_spec.specs.Json use View, has_key, json_nat, json_object, json_other, json_string, json_strings, lookup
+from Rattle.jwt_spec.specs.Base64url use b64_decode
+from Rattle.jwt_spec.specs.Payload use Claims, as_text, optional
+
+-- One HS256 key. The code makes one only by reading a JWK, see `read_key` below.
+pub record Key : Type 0 where
+  -- its name, which a token's header may ask for
+  pub kid : Option (List ℕ)
+  pub secret : List ℕ
 
 -- The server's settings. The code's `Config` is seen as this through `impl Model`.
 pub record Config : Type 0 where
   -- names of algorithms that the server accepts, compared byte-exactly with the header's `alg`
   pub allowed_algs : List (List ℕ)
-  -- the HMAC key
-  pub key : List ℕ
+  -- the keys that may have signed a token
+  pub keys : List Key
   -- if `Some`, the token's `iss` must be exactly this
   pub expected_iss : Option (List ℕ)
   -- if `Some`, the token's `aud` must be or contain exactly this
@@ -40,6 +47,11 @@ pub record Config : Type 0 where
 -- stays total with no `requires`.
 abbrev pub MAX_TOKEN_LEN : ℕ
 MAX_TOKEN_LEN = 65536
+
+-- The same for the header's text in base64url. It must be read before the signature can be checked,
+-- so anyone can make the server do that work.
+abbrev pub MAX_HEADER_LEN : ℕ
+MAX_HEADER_LEN = 4096
 
 -- The only algorithm of v0.1. The MAC is always HMAC-SHA256, whatever the header says.
 abbrev pub hs256 : List ℕ
@@ -133,3 +145,105 @@ claims_ok config now c =
     && iss_ok config.expected_iss c.iss
     && aud_ok config.expected_aud c.aud
     && exp_there config.require_exp c.exp
+
+-- ---- Reading a key from a JWK (RFC 7517)
+
+abbrev pub kid_name : List ℕ
+kid_name = [ 107, 105, 100 ] -- "kid"
+
+abbrev pub kty_name : List ℕ
+kty_name = [ 107, 116, 121 ] -- "kty"
+
+-- The key type of a shared secret. RSA and elliptic-curve keys have others.
+abbrev pub oct : List ℕ
+oct = [ 111, 99, 116 ] -- "oct"
+
+abbrev pub use_name : List ℕ
+use_name = [ 117, 115, 101 ] -- "use"
+
+abbrev pub sig : List ℕ
+sig = [ 115, 105, 103 ] -- "sig"
+
+abbrev pub key_ops_name : List ℕ
+key_ops_name = [ 107, 101, 121, 95, 111, 112, 115 ] -- "key_ops"
+
+abbrev pub verify_op : List ℕ
+verify_op = [ 118, 101, 114, 105, 102, 121 ] -- "verify"
+
+abbrev pub sign_op : List ℕ
+sign_op = [ 115, 105, 103, 110 ] -- "sign"
+
+abbrev pub k_name : List ℕ
+k_name = [ 107 ] -- "k"
+
+-- The member is there, and it is exactly this string.
+abbrev pub is_text : List ℕ → Option View → Bool
+is_text want (Some (json_string t)) = same t want
+is_text want _ = false
+
+-- `use` and `key_ops` are optional. If there, they must let the key verify signatures.
+abbrev pub use_ok : Option View → Bool
+use_ok None = true
+use_ok (Some v) = is_text sig (Some v)
+
+-- "verify", alone or with "sign". RFC 7517 §4.3 forbids an operation twice, and others don't go with signatures.
+abbrev pub only_signs : List (List ℕ) → Bool
+only_signs (a ∷ []) = same a verify_op
+only_signs (a ∷ b ∷ []) = (same a verify_op && same b sign_op) || (same a sign_op && same b verify_op)
+only_signs _ = false
+
+abbrev pub ops_ok : Option View → Bool
+ops_ok None = true
+ops_ok (Some (json_strings ops)) = only_signs ops
+ops_ok (Some _) = false
+
+-- `kty` and `alg` must both be there. So a public key is no HS256 key, and neither is a secret
+-- that doesn't say what it is for.
+abbrev pub jwk_ok : List (List ℕ × View) → Bool
+jwk_ok members =
+  is_text oct (lookup kty_name members)
+    && is_text hs256 (lookup alg_name members)
+    && use_ok (lookup use_name members)
+    && ops_ok (lookup key_ops_name members)
+
+abbrev pub key_of : List (List ℕ × View) → Option Key
+key_of members =
+  bind (check (jwk_ok members)) λ _.
+  bind (optional as_text (lookup kid_name members)) λ kid.
+  bind (lookup k_name members) λ v.
+  bind (as_text v) λ text.
+  bind (b64_decode text) λ secret.
+  bind (check (key_ok secret)) λ _.
+  Some (record { kid = kid; secret = secret })
+
+-- The key that a JWK's text stands for.
+abbrev pub read_key : List ℕ → Option Key
+read_key text = bind (json_object text) key_of
+
+-- ---- Choosing the key of a token
+
+-- A server with a single key has nothing to choose: if one side has no name, there is nothing to compare.
+abbrev pub fits : Option (List ℕ) → Option (List ℕ) → Bool
+fits None name = true
+fits (Some asked) None = true
+fits (Some asked) (Some name) = same asked name
+
+abbrev pub named : List ℕ → Option (List ℕ) → Bool
+named asked None = false
+named asked (Some name) = same asked name
+
+abbrev pub any_named : List ℕ → List Key → Bool
+any_named asked [] = false
+any_named asked (key ∷ rest) = named asked key.kid || any_named asked rest
+
+-- The only key with this name. None at all refuses the token, and so do two.
+abbrev pub only_named : List ℕ → List Key → Option Key
+only_named asked [] = None
+only_named asked (key ∷ rest) =
+  cond (named asked key.kid) (cond (any_named asked rest) None (Some key)) (only_named asked rest)
+
+-- With several keys the token must name one, exactly. No key is tried because it might fit.
+abbrev pub choose : Option (List ℕ) → List Key → Option Key
+choose kid [] = None
+choose kid (key ∷ []) = cond (fits kid key.kid) (Some key) None
+choose kid (key ∷ next ∷ rest) = bind kid λ asked. only_named asked (key ∷ next ∷ rest)

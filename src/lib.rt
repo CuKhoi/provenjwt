@@ -5,13 +5,14 @@
 
 #![targets("x86_64-linux")]
 
-pub use jwt_policy::{Claims, Config};
+pub use jwt_policy::{Claims, Config, Key, read_key};
 
 use hmac::hmac_sha256;
 use jwt_base64url::decode;
 use jwt_bytes::same_secret;
 use jwt_json::parse_object;
-use jwt_policy::{claims_of, claims_ok, header_ok, key_ok, split};
+use jwt_policy::{choose, claims_of, claims_ok, header_ok, key_ok, kid_of, split};
+use jwt_view::View;
 use std::vec::Vec;
 
 ghost { from Rattle.jwt_spec.specs use ok_of, verify_spec };
@@ -19,19 +20,23 @@ ghost { from Rattle.jwt_spec.specs use ok_of, verify_spec };
 /// Longer tokens are refused before any decoding, which bounds the work of one call.
 const MAX_TOKEN_LEN: usize = 65536;
 
-/// Why a token was refused. A hint for logs: that it is refused is proved, the reason is not.
+/// The same for the header in base64url, which anyone can make the server read.
+const MAX_HEADER_LEN: usize = 4096;
+
+/// Why a token was refused. A hint for logs: that it is refused is proved, the reason is not. Don't show it to
+/// the sender, who could learn from it which `kid`s the server has.
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Drop)]
 pub enum Error {
-    /// Longer than 64 KiB.
+    /// Longer than 64 KiB, or the header is longer than 4 KiB.
     TooLong,
     /// Not three parts joined by two dots.
     Malformed,
-    /// The configured key has fewer than 32 bytes. This is a mistake of the server, not of the token.
-    KeyTooShort,
+    /// The header's `kid` is not that of exactly one key, or it has none and the server has several keys.
+    UnknownKey,
     /// The signature is not base64url, or is not the MAC of the token under the key.
     BadSignature,
     /// The header is not base64url of one JSON object, has `crit`, says that the payload is
-    /// another JWT, or its `alg` is not allowed.
+    /// another JWT, its `kid` is no string, or its `alg` is not allowed.
     BadHeader,
     /// The payload is not base64url of one JSON object, or a claim has the wrong type.
     BadPayload,
@@ -41,7 +46,7 @@ pub enum Error {
 
 /// Checks `token` at the time `now`, in seconds since 1970 (UTC).
 ///
-/// The signature is checked before the header and the payload are parsed.
+/// The header is read first, since its `kid` chooses the key. The payload is only read once the signature is right.
 ///
 /// It accepts a token without `exp` unless the configuration requires one, and any `iss` if it names none.
 /// It doesn't read `typ`, so give each kind of token its own key.
@@ -55,14 +60,27 @@ pub fn verify(token: &[u8], config: &Config, now: u64) -> Result<Claims, Error>
     let Some((header, payload, signature, input)) = split(token) else {
         return Err(Error::Malformed);
     };
-    if !key_ok(&config.key) {
-        return Err(Error::KeyTooShort);
+    if header.len() > MAX_HEADER_LEN {
+        return Err(Error::TooLong);
     }
-    if !signature_accepted(&config.key, input, signature) {
-        return Err(Error::BadSignature);
-    }
-    if !header_accepted(&config.allowed_algs, header) {
+    let Some(members) = object_in(header) else {
         return Err(Error::BadHeader);
+    };
+    if !header_ok(&config.allowed_algs, &members) {
+        return Err(Error::BadHeader);
+    }
+    let Some(kid) = kid_of(&members) else {
+        return Err(Error::BadHeader);
+    };
+    let Some(key) = choose(&kid, &config.keys) else {
+        return Err(Error::UnknownKey);
+    };
+    // `read_key` makes no shorter key, so this never refuses one.
+    if !key_ok(key.secret()) {
+        return Err(Error::UnknownKey);
+    }
+    if !signature_accepted(key.secret(), input, signature) {
+        return Err(Error::BadSignature);
     }
     let Some(claims) = claims_in(payload) else {
         return Err(Error::BadPayload);
@@ -86,13 +104,13 @@ fn signature_accepted(key: &[u8], input: &[u8], signature: &[u8]) -> bool
     same_secret(&mac, &expected)
 }
 
+/// The members of a header that is still in base64url.
 #[total]
-fn header_accepted(allowed: &[Vec<u8>], header: &[u8]) -> bool
-    ensures { result ≡ specs.header_accepted allowed.now header.now }
+fn object_in(part: &[u8]) -> Option<Vec<(Vec<u8>, View)>>
+    ensures { result ≡ specs.object_in part.now }
 {
-    let Some(text) = decode(header) else { return false };
-    let Some(members) = parse_object(&text) else { return false };
-    header_ok(allowed, &members)
+    let Some(text) = decode(part) else { return None };
+    parse_object(&text)
 }
 
 /// The claims of a payload that is still in base64url.

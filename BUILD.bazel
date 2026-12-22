@@ -12,6 +12,7 @@ rattle_library(
         "//crates/json:jwt_json",
         "//crates/policy:jwt_policy",
         "//crates/spec:jwt_spec",
+        "//crates/view:jwt_view",
         "//third_party/rattle-seeds/hmac",
         "@rattle//library/std",
     ],

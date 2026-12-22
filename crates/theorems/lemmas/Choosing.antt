@@ -1,0 +1,250 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+-- `choose` finds a key exactly if it is the only one that fits, and `read_key` only makes HS256 keys.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, inl, inr, leb, length, ltb, not, refl, true, ℕ,
+    ⊤, ◌%◌, ◌&&◌, ◌*◌, ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌^◌, ◌||◌, ◌↔◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?
+from std.List use append_assoc, map
+from std.Path use ap, subst, sym, ◌∙◌
+from Rattle.jwt_spec.specs.Base64url use b64_decode
+from Rattle.jwt_spec.specs.Bytes use bind, same
+from Rattle.jwt_spec.specs.Json use View, json_nat, json_object, json_other, json_string, json_strings, lookup
+from Rattle.jwt_spec.specs.Payload use as_text, optional
+from Rattle.jwt_spec.specs.Policy use
+    Key, alg_name, any_named, choose, fits, hs256, is_text, jwk_ok, k_name, key_of, key_ok, key_ops_name, kid_name,
+    kty_name, named, oct, only_named, only_signs, ops_ok, read_key, sig, sign_op, use_name, use_ok, verify_op
+from Rattle.jwt_theorems.specs.Lemmas.Basics use
+    and_true, bind_go, bind_some, check_some, false_true, none_some, or_true, refused_if, same_complete, same_sound, some_inj
+from Rattle.jwt_theorems.specs.Lemmas.Keys use cond_some, split_test
+from Rattle.jwt_theorems.specs.Lemmas.Reading use text_of
+from Rattle.jwt_theorems.specs.Statements use
+    Fits, HmacJwk, OnlyNamed, OtherKeysRefused, ReadKeyIsHmac, TextRead, TheKey
+
+-- ---- The test `fits`
+
+abbrev Agree : Option (List ℕ) → Option (List ℕ) → Type 0
+Agree kid own = (asked name : List ℕ) → kid ≡ Some asked → own ≡ Some name → asked ≡ name
+
+agree : (kid own : Option (List ℕ)) → fits kid own ≡ true → Agree kid own
+agree None own ok asked name p q = absurd (none_some p)
+agree (Some a) None ok asked name p q = absurd (none_some q)
+agree (Some a) (Some b) ok asked name p q = sym (some_inj p) ∙ same_sound a b ok ∙ some_inj q
+
+agree_back : (kid own : Option (List ℕ)) → Agree kid own → fits kid own ≡ true
+agree_back None own all = refl
+agree_back (Some a) None all = refl
+agree_back (Some a) (Some b) all = same_complete a b (all a b refl refl)
+
+-- ---- The test `named`
+
+has_name : (asked : List ℕ) (own : Option (List ℕ)) → named asked own ≡ true → own ≡ Some asked
+has_name asked None ok = absurd (false_true ok)
+has_name asked (Some name) ok = ap (λ (n : List ℕ). Some n) (sym (same_sound asked name ok))
+
+is_named : (asked : List ℕ) (own : Option (List ℕ)) → own ≡ Some asked → named asked own ≡ true
+is_named asked None e = absurd (none_some e)
+is_named asked (Some name) e = same_complete asked name (sym (some_inj e))
+
+-- ---- The test `any_named`
+
+some_named : (kid : List ℕ) (keys : List Key) → any_named kid keys ≡ true →
+  (j : ℕ) × ((other : Key) × (get_elem? keys j ≡ Some other) × other.kid ≡ Some kid)
+some_named kid [] e = absurd (false_true e)
+some_named kid (key ∷ rest) e = elim (or_true (named kid key.kid) (any_named kid rest) e) [
+    | inl here ↦ (zero, (key, refl, has_name kid key.kid here))
+    | inr later ↦
+        let found = some_named kid rest later in
+        (suc found.0, (found.1.0, found.1.1, found.1.2))
+  ]
+
+or_right : (a b : Bool) → b ≡ true → a || b ≡ true
+or_right true b e = refl
+or_right false b e = e
+
+or_left : (a b : Bool) → a ≡ true → a || b ≡ true
+or_left true b e = refl
+or_left false b e = absurd (false_true e)
+
+named_any : (kid : List ℕ) (keys : List Key) (j : ℕ) (other : Key) →
+  get_elem? keys j ≡ Some other → other.kid ≡ Some kid → any_named kid keys ≡ true
+named_any kid [] j other at fit = absurd (none_some at)
+named_any kid (key ∷ rest) zero other at fit =
+  or_left (named kid key.kid) (any_named kid rest)
+    (is_named kid key.kid (subst (λ (k : Key). k.kid ≡ Some kid) (sym (some_inj at)) fit))
+named_any kid (key ∷ rest) (suc j) other at fit =
+  or_right (named kid key.kid) (any_named kid rest) (named_any kid rest j other at fit)
+
+-- ---- `only_named`
+
+both_ways : {b : Bool} → b ≡ true → b ≡ false → ⊥
+both_ways p q = false_true (sym q ∙ p)
+
+only_sound : (kid : List ℕ) (keys : List Key) (key : Key) → only_named kid keys ≡ Some key → OnlyNamed kid keys key
+only_sound kid [] key e = absurd (none_some e)
+only_sound kid (first ∷ rest) key e =
+  elim (cond_some (named kid first.kid) (cond (any_named kid rest) None (Some first)) (only_named kid rest) key e) [
+    | inl here ↦ elim (cond_some (any_named kid rest) None (Some first) key here.1) [
+        | inl two ↦ absurd (none_some two.1)
+        | inr one ↦
+            (zero, one.1, subst (λ (k : Key). k.kid ≡ Some kid) (some_inj one.1) (has_name kid first.kid here.0), alone one.0)
+      ]
+    | inr later ↦
+        let found = only_sound kid rest key later.1 in
+        (suc found.0, found.1, found.2, others found.0 later.0 found.3)
+  ]
+  where
+    alone : any_named kid rest ≡ false →
+      (j : ℕ) (other : Key) → get_elem? (first ∷ rest) j ≡ Some other → other.kid ≡ Some kid → j ≡ 0
+    alone none zero other at fit = refl
+    alone none (suc j) other at fit = absurd (both_ways (named_any kid rest j other at fit) none)
+    others : (i : ℕ) → named kid first.kid ≡ false →
+      ((j : ℕ) (other : Key) → get_elem? rest j ≡ Some other → other.kid ≡ Some kid → j ≡ i) →
+      (j : ℕ) (other : Key) → get_elem? (first ∷ rest) j ≡ Some other → other.kid ≡ Some kid → j ≡ suc i
+    others i miss unique zero other at fit =
+      absurd (both_ways (is_named kid first.kid (subst (λ (k : Key). k.kid ≡ Some kid) (sym (some_inj at)) fit)) miss)
+    others i miss unique (suc j) other at fit = ap suc (unique j other at fit)
+
+only_complete : (kid : List ℕ) (keys : List Key) (key : Key) → OnlyNamed kid keys key → only_named kid keys ≡ Some key
+only_complete kid [] key (i, at, fit, unique) = absurd (none_some at)
+only_complete kid (first ∷ rest) key (zero, at, fit, unique) =
+  ap (λ (b : Bool). cond b (cond (any_named kid rest) None (Some first)) (only_named kid rest)) first_fits
+    ∙ ap (λ (b : Bool). cond b None (Some first)) alone ∙ at
+  where
+    first_fits : named kid first.kid ≡ true
+    first_fits = is_named kid first.kid (subst (λ (k : Key). k.kid ≡ Some kid) (sym (some_inj at)) fit)
+    alone : any_named kid rest ≡ false
+    alone = elim (split_test (any_named kid rest)) [
+        | inl some ↦
+            let found = some_named kid rest some in
+            let same_place : suc found.0 ≡ 0 = unique (suc found.0) found.1.0 found.1.1 found.1.2 in
+            absurd omega
+        | inr none ↦ none
+      ]
+only_complete kid (first ∷ rest) key (suc i, at, fit, unique) =
+  ap (λ (b : Bool). cond b (cond (any_named kid rest) None (Some first)) (only_named kid rest)) not_first
+    ∙ only_complete kid rest key (i, at, fit, λ j other there fits_too. down j other there fits_too)
+  where
+    down : (j : ℕ) (other : Key) → get_elem? rest j ≡ Some other → other.kid ≡ Some kid → j ≡ i
+    down j other there fits_too =
+      let same_place : suc j ≡ suc i = unique (suc j) other there fits_too in
+      omega
+    not_first : named kid first.kid ≡ false
+    not_first = elim (split_test (named kid first.kid)) [
+        | inl first_fits ↦
+            let same_place : 0 ≡ suc i = unique 0 first refl (has_name kid first.kid first_fits) in
+            absurd omega
+        | inr miss ↦ miss
+      ]
+
+-- ---- `choose`
+
+pub choose_sound : (kid : Option (List ℕ)) (keys : List Key) (key : Key) → choose kid keys ≡ Some key → TheKey kid keys key
+choose_sound kid [] key e = absurd (none_some e)
+choose_sound kid (first ∷ []) key e = elim (cond_some (fits kid first.kid) (Some first) None key e) [
+    | inl yes_it ↦
+        let is = some_inj yes_it.1 in
+        inl (ap (λ (k : Key). [ k ]) is, subst (λ (k : Key). Fits kid k) is (agree kid first.kid yes_it.0))
+    | inr other ↦ absurd (none_some other.1)
+  ]
+choose_sound kid (first ∷ next ∷ rest) key e =
+  let asked = bind_some kid (λ a. only_named a (first ∷ next ∷ rest)) key e in
+  inr (asked.0, asked.1, only_sound asked.0 (first ∷ next ∷ rest) key asked.2)
+
+alone : (kid : Option (List ℕ)) (key : Key) → Fits kid key → choose kid [ key ] ≡ Some key
+alone kid key fit = ap (λ (b : Bool). cond b (Some key) None) (agree_back kid key.kid fit)
+
+pub choose_complete : (kid : Option (List ℕ)) (keys : List Key) (key : Key) → TheKey kid keys key → choose kid keys ≡ Some key
+choose_complete kid keys key (inl (is, fit)) =
+  ap (λ (ks : List Key). choose kid ks) is ∙ alone kid key fit
+choose_complete kid [] key (inr (asked, kid_is, (i, at, name, unique))) = absurd (none_some at)
+choose_complete kid (first ∷ []) key (inr (asked, kid_is, (suc i, at, name, unique))) = absurd (none_some at)
+choose_complete kid (first ∷ []) key (inr (asked, kid_is, (zero, at, name, unique))) =
+  ap (λ (k : Key). choose kid [ k ]) (some_inj at) ∙ alone kid key fit
+  where
+    fit : Fits kid key
+    fit a n p q = some_inj (sym p ∙ kid_is) ∙ some_inj (sym name ∙ q)
+choose_complete kid (first ∷ next ∷ rest) key (inr (asked, kid_is, only)) =
+  bind_go kid (λ a. only_named a (first ∷ next ∷ rest)) key asked kid_is
+    (only_complete asked (first ∷ next ∷ rest) key only)
+
+-- ---- `read_key`
+
+is_text_sound : (want : List ℕ) (found : Option View) → is_text want found ≡ true → found ≡ Some (json_string want)
+is_text_sound want (Some (json_string t)) e = ap (λ (x : List ℕ). Some (json_string x)) (same_sound t want e)
+is_text_sound want (Some (json_strings ts)) e = absurd (false_true e)
+is_text_sound want (Some (json_nat n)) e = absurd (false_true e)
+is_text_sound want (Some json_other) e = absurd (false_true e)
+is_text_sound want None e = absurd (false_true e)
+
+as_text_sound : (v : View) (t : List ℕ) → as_text v ≡ Some t → v ≡ json_string t
+as_text_sound (json_string x) t e = ap (λ (y : List ℕ). json_string y) (some_inj e)
+as_text_sound (json_strings ts) t e = absurd (none_some e)
+as_text_sound (json_nat n) t e = absurd (none_some e)
+as_text_sound json_other t e = absurd (none_some e)
+
+use_sound : (found : Option View) → use_ok found ≡ true → (found ≡ None) ⊎ (found ≡ Some (json_string sig))
+use_sound None e = inl refl
+use_sound (Some v) e = inr (is_text_sound sig (Some v) e)
+
+abbrev OpsHold : Option View → Type 0
+OpsHold found =
+  (found ≡ None)
+    ⊎ (found ≡ Some (json_strings [ verify_op ]))
+    ⊎ (found ≡ Some (json_strings [ verify_op, sign_op ]))
+    ⊎ (found ≡ Some (json_strings [ sign_op, verify_op ]))
+
+two : (a b x y : List ℕ) → same a x && same b y ≡ true →
+  Some (json_strings [ a, b ]) ≡ Some (json_strings [ x, y ])
+two a b x y e =
+  let both = and_true (same a x) (same b y) e in
+  λ i. Some (json_strings [ same_sound a x both.0 i, same_sound b y both.1 i ])
+
+ops_sound : (found : Option View) → ops_ok found ≡ true → OpsHold found
+ops_sound None e = inl refl
+ops_sound (Some (json_strings [])) e = absurd (false_true e)
+ops_sound (Some (json_strings (a ∷ []))) e =
+  inr (inl (ap (λ (x : List ℕ). Some (json_strings [ x ])) (same_sound a verify_op e)))
+ops_sound (Some (json_strings (a ∷ b ∷ []))) e =
+  elim (or_true (same a verify_op && same b sign_op) (same a sign_op && same b verify_op) e) [
+    | inl p ↦ inr (inr (inl (two a b verify_op sign_op p)))
+    | inr p ↦ inr (inr (inr (two a b sign_op verify_op p)))
+  ]
+ops_sound (Some (json_strings (a ∷ b ∷ c ∷ rest))) e = absurd (false_true e)
+ops_sound (Some (json_string t)) e = absurd (false_true e)
+ops_sound (Some (json_nat n)) e = absurd (false_true e)
+ops_sound (Some json_other) e = absurd (false_true e)
+
+pub read_key_is_hmac : ReadKeyIsHmac
+read_key_is_hmac jwk key e =
+  let read = bind_some (json_object jwk) key_of key e in
+  let members = read.0 in
+  let ok = check_some (jwk_ok members) _ key read.2 in
+  let kid = bind_some (optional as_text (lookup kid_name members)) _ key ok.1 in
+  let view = bind_some (lookup k_name members) _ key kid.2 in
+  let text = bind_some (as_text view.0) _ key view.2 in
+  let secret = bind_some (b64_decode text.0) _ key text.2 in
+  let long = check_some (key_ok secret.0) _ key secret.2 in
+  let made : record { kid = kid.0; secret = secret.0 } ≡ key = some_inj long.1 in
+  let is_oct = is_text oct (lookup kty_name members) in
+  let is_hs256 = is_text hs256 (lookup alg_name members) in
+  let usable = use_ok (lookup use_name members) in
+  let front = and_true (is_oct && is_hs256 && usable) (ops_ok (lookup key_ops_name members)) ok.0 in
+  let middle = and_true (is_oct && is_hs256) usable front.0 in
+  let types = and_true is_oct is_hs256 middle.0 in
+  (members, read.1, is_text_sound oct _ types.0, is_text_sound hs256 _ types.1, use_sound _ middle.1, ops_sound _ front.1,
+    subst (λ (k : Key). TextRead kid_name members k.kid) made (text_of _ kid.0 kid.1),
+    (text.0, view.1 ∙ ap (λ (v : View). Some v) (as_text_sound view.0 text.0 text.1),
+      secret.1 ∙ ap (λ (k : Key). Some k.secret) made),
+    subst (λ (k : Key). 32 ≤ length k.secret) made (grind_qf only (long.0)))
+
+pub other_keys_refused : OtherKeysRefused
+other_keys_refused jwk members is differs = refused_if (read_key jwk) λ key e.
+  let hmac = read_key_is_hmac jwk key e in
+  let same_members : hmac.0 ≡ members = some_inj (sym hmac.1 ∙ is) in
+  elim differs [
+    | inl kty ↦ kty (subst (λ (m : List (List ℕ × View)). lookup kty_name m ≡ Some (json_string oct)) same_members hmac.2)
+    | inr alg ↦ alg (subst (λ (m : List (List ℕ × View)). lookup alg_name m ≡ Some (json_string hs256)) same_members hmac.3)
+  ]

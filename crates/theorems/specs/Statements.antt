@@ -16,7 +16,7 @@ from RattleGenerated.Prelude use
 from native.List use get_elem?
 from std.List use append_assoc, map
 from std.Path use ap, subst, sym, ◌∙◌
-from Rattle.jwt_spec.specs use Claims, Config, alg_of, header_view, payload_view, verify_spec
+from Rattle.jwt_spec.specs use Claims, Config, Key, alg_of, header_view, payload_view, read_key, verify_spec
 from Rattle.jwt_spec.specs.Base64url use b64_decode
 from Rattle.jwt_spec.specs.Bytes use ascii_lower, contains, same
 from Rattle.jwt_spec.specs.Hmac use hmac_sha256_spec
@@ -25,7 +25,8 @@ from Rattle.jwt_spec.specs.Json use
 from Rattle.jwt_spec.specs.Jws use Pieces, pieces, signing_input
 from Rattle.jwt_spec.specs.Payload use as_time, aud_name, exp_name, iss_name, nbf_name
 from Rattle.jwt_spec.specs.Policy use
-    alg_name, application_jwt_type, crit_name, cty_name, hs256, jwt_type, none_name
+    alg_name, application_jwt_type, crit_name, cty_name, hs256, jwt_type, k_name, key_ops_name, kid_name, kty_name,
+    none_name, oct, sig, sign_op, use_name, verify_op
 
 -- ---- Words that the theorems use
 
@@ -111,6 +112,50 @@ NotNested header =
     ⊎ ((t : List ℕ) × (lookup cty_name header ≡ Some (json_string t))
         × (map ascii_lower t ≢ jwt_type) × (map ascii_lower t ≢ application_jwt_type))
 
+-- ---- Words about keys
+
+-- If both have a name, it is the same name. `kid` is what the token's header asks for.
+abbrev pub Fits : Option (List ℕ) → Key → Type 0
+Fits kid key = (asked name : List ℕ) → kid ≡ Some asked → key.kid ≡ Some name → asked ≡ name
+
+-- `key` has this name, and the key at any other place hasn't.
+abbrev pub OnlyNamed : List ℕ → List Key → Key → Type 0
+OnlyNamed asked keys key =
+  (i : ℕ) × (get_elem? keys i ≡ Some key) × (key.kid ≡ Some asked)
+    × ((j : ℕ) (other : Key) → get_elem? keys j ≡ Some other → other.kid ≡ Some asked → j ≡ i)
+
+-- Either the server has this key only, and the names don't differ, or the token names it and no other.
+abbrev pub TheKey : Option (List ℕ) → List Key → Key → Type 0
+TheKey kid keys key =
+  ((keys ≡ [ key ]) × Fits kid key) ⊎ ((asked : List ℕ) × (kid ≡ Some asked) × OnlyNamed asked keys key)
+
+-- `key` is the server's key for the `kid` in the token's own header, or for its lack of one.
+abbrev pub KeyOfToken : List ℕ → Config → Key → Type 0
+KeyOfToken token config key =
+  (t : Pieces) × (pieces token ≡ Some t)
+    × ((header : List (List ℕ × View)) × (header_view t ≡ Some header)
+      × ((kid : Option (List ℕ)) × TextRead kid_name header kid × TheKey kid config.keys key))
+
+-- The text is a JWK of an HS256 secret, and `key` is what it says: `k` in base64url is the secret.
+abbrev pub HmacJwk : List ℕ → Key → Type 0
+HmacJwk jwk key =
+  (members : List (List ℕ × View))
+    × (json_object jwk ≡ Some members)
+    × (lookup kty_name members ≡ Some (json_string oct))
+    × (lookup alg_name members ≡ Some (json_string hs256))
+    × ((lookup use_name members ≡ None) ⊎ (lookup use_name members ≡ Some (json_string sig)))
+    × ((lookup key_ops_name members ≡ None)
+      ⊎ (lookup key_ops_name members ≡ Some (json_strings [ verify_op ]))
+      ⊎ (lookup key_ops_name members ≡ Some (json_strings [ verify_op, sign_op ]))
+      ⊎ (lookup key_ops_name members ≡ Some (json_strings [ sign_op, verify_op ])))
+    × TextRead kid_name members key.kid
+    × ((k : List ℕ) × (lookup k_name members ≡ Some (json_string k)) × (b64_decode k ≡ Some key.secret))
+    × (32 ≤ length key.secret)
+
+-- Every key of the server was read from the text of some JWK. In the code, this is the only way to make one.
+abbrev pub KeysWereRead : List Key → Type 0
+KeysWereRead keys = (i : ℕ) (key : Key) → get_elem? keys i ≡ Some key → (jwk : List ℕ) × (read_key jwk ≡ Some key)
+
 -- ---- Theorem 1: the server picks the algorithm
 
 -- An accepted token's header has an `alg`, it is exactly "HS256", and the server allows it.
@@ -134,7 +179,18 @@ EmptySignatureFails = (token : List ℕ) (config : Config) (now : ℕ) (t : Piec
 
 abbrev pub KeyLongEnough : Type 0
 KeyLongEnough = (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) →
-  Accepted token config now c → 32 ≤ length config.key
+  Accepted token config now c → (key : Key) × KeyOfToken token config key × (32 ≤ length key.secret)
+
+-- A key that was read is an HS256 secret, and its JWK says so.
+abbrev pub ReadKeyIsHmac : Type 0
+ReadKeyIsHmac = (jwk : List ℕ) (key : Key) → read_key jwk ≡ Some key → HmacJwk jwk key
+
+-- So a JWK of another type is refused, such as the public key of RSA or of an elliptic curve.
+abbrev pub OtherKeysRefused : Type 0
+OtherKeysRefused = (jwk : List ℕ) (members : List (List ℕ × View)) →
+  json_object jwk ≡ Some members →
+  (lookup kty_name members ≢ Some (json_string oct)) ⊎ (lookup alg_name members ≢ Some (json_string hs256)) →
+  read_key jwk ≡ None
 
 -- ---- Theorem 4: the signature is right, over the token's own bytes
 
@@ -150,7 +206,18 @@ SignatureIsRight = (token : List ℕ) (config : Config) (now : ℕ) (c : Claims)
   Accepted token config now c →
   (t : Pieces)
     × (pieces token ≡ Some t)
-    × (b64_decode t.signature ≡ Some (hmac_sha256_spec config.key (t.header ++ [ 46 ] ++ t.payload)))
+    × ((key : Key) × KeyOfToken token config key
+      × (b64_decode t.signature ≡ Some (hmac_sha256_spec key.secret (t.header ++ [ 46 ] ++ t.payload))))
+
+-- From the JWK's text to the signature: whatever the token says, what signed it is the `k` of a JWK
+-- that the server has, and that JWK says "oct" and "HS256".
+abbrev pub NoKeyConfusion : Type 0
+NoKeyConfusion = (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) →
+  KeysWereRead config.keys → Accepted token config now c →
+  (t : Pieces) × (pieces token ≡ Some t)
+    × ((key : Key) × OneOf key config.keys
+      × ((jwk : List ℕ) × HmacJwk jwk key)
+      × (b64_decode t.signature ≡ Some (hmac_sha256_spec key.secret (t.header ++ [ 46 ] ++ t.payload))))
 
 -- ---- Theorem 5: claims fail closed
 
@@ -212,19 +279,16 @@ NoAudienceExpected = (token : List ℕ) (config : Config) (now : ℕ) (c : Claim
 -- Every rule, in one place. `b64_decode` and `json_object` are the specification's own readers: what they
 -- accept, such as UTF-8 and a depth of at most 32, is defined there and has no statement here.
 pub record IsValid (token : List ℕ) (config : Config) (now : ℕ) (claims : Claims) : Type 0 where
-  -- the token: at most 64 KiB, three parts joined by two dots
+  -- the token: at most 64 KiB, with a header of at most 4 KiB, three parts joined by two dots
   pub header : List ℕ
   pub payload : List ℕ
   pub signature : List ℕ
   pub not_too_long : length token ≤ 65536
+  pub header_not_too_long : length header ≤ 4096
   pub three_parts : token ≡ header ++ [ 46 ] ++ payload ++ [ 46 ] ++ signature
   pub no_dot_in_header : NoDot header
   pub no_dot_in_payload : NoDot payload
   pub no_dot_in_signature : NoDot signature
-  -- the signature
-  pub key_long_enough : 32 ≤ length config.key
-  pub signature_right :
-    b64_decode signature ≡ Some (hmac_sha256_spec config.key (header ++ [ 46 ] ++ payload))
   -- the header: one JSON object, no `crit`, no nested JWT, and `alg` is "HS256", which the server allows
   pub header_text : List ℕ
   pub header_members : List (List ℕ × View)
@@ -234,6 +298,15 @@ pub record IsValid (token : List ℕ) (config : Config) (now : ℕ) (claims : Cl
   pub not_nested : NotNested header_members
   pub alg_is_hs256 : lookup alg_name header_members ≡ Some (json_string hs256)
   pub alg_allowed : OneOf hs256 config.allowed_algs
+  -- the key: the one that the header's `kid` names, or the server's only one
+  pub key_id : Option (List ℕ)
+  pub key_id_read : TextRead kid_name header_members key_id
+  pub key : Key
+  pub key_is_the_one : TheKey key_id config.keys key
+  pub key_long_enough : 32 ≤ length key.secret
+  -- the signature
+  pub signature_right :
+    b64_decode signature ≡ Some (hmac_sha256_spec key.secret (header ++ [ 46 ] ++ payload))
   -- the payload: one JSON object, and the claims are read from it
   pub payload_members : List (List ℕ × View)
   pub payload_decodes : b64_decode payload ≡ Some claims.payload
@@ -281,12 +354,12 @@ DecodedIsEncoded = (a x : List ℕ) → b64_decode a ≡ Some x → a ≡ b64_en
 abbrev pub EncodingUnique : Type 0
 EncodingUnique = (a b x : List ℕ) → b64_decode a ≡ Some x → b64_decode b ≡ Some x → a ≡ b
 
--- So a signature can't be written again in another way: under one key, two accepted tokens
+-- So a signature can't be written again in another way: with the same server keys, two accepted tokens
 -- with the same header and payload texts are the same token.
 abbrev pub SignatureNotMalleable : Type 0
 SignatureNotMalleable = (token₁ token₂ : List ℕ) (config₁ config₂ : Config) (now₁ now₂ : ℕ)
     (c₁ c₂ : Claims) (t₁ t₂ : Pieces) →
   Accepted token₁ config₁ now₁ c₁ → Accepted token₂ config₂ now₂ c₂ →
   pieces token₁ ≡ Some t₁ → pieces token₂ ≡ Some t₂ →
-  config₁.key ≡ config₂.key → t₁.header ≡ t₂.header → t₁.payload ≡ t₂.payload →
+  config₁.keys ≡ config₂.keys → t₁.header ≡ t₂.header → t₁.payload ≡ t₂.payload →
   token₁ ≡ token₂

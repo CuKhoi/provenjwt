@@ -2,7 +2,9 @@
 
 #![targets("x86_64-linux")]
 
+use jwt_base64url::decode;
 use jwt_bytes::same_bytes;
+use jwt_json::parse_object;
 use jwt_view::View;
 use std::marker::Model;
 
@@ -16,18 +18,31 @@ ghost {
 };
 ghost {
     from Rattle.jwt_spec.specs.Policy use
-        Config as ConfigSpec, alg_name, alg_ok, aud_ok, claims_ok, cty_name, cty_ok, exp_ok, exp_there, header_ok, iss_ok, is_jwt_type,
-        key_ok, nbf_ok
+        Config as ConfigSpec, Key as KeySpec, alg_name, alg_ok, any_named, aud_ok, choose, claims_ok, cty_name, cty_ok, exp_ok,
+        exp_there, fits, header_ok, is_jwt_type, is_text, iss_ok, jwk_ok, key_of, key_ok, key_ops_name, kid_name, named,
+        nbf_ok, only_named, only_signs, ops_ok, read_key, use_name, use_ok
 };
+
+/// One HS256 key. Only `read_key` makes one, from a JWK that says so. The bytes of a public key are no `Key`.
+#[derive(Drop)]
+pub struct Key {
+    kid: Option<Vec<u8>>,
+    secret: Vec<u8>,
+}
+
+impl Model for Key {
+    ghost Value = { KeySpec };
+    ghost Key = { λ kid secret. record { kid = kid; secret = secret } };
+}
 
 /// The server's settings.
 #[derive(Drop)]
 pub struct Config {
     /// Names of algorithms that the server accepts. Only "HS256" can ever match.
     pub allowed_algs: Vec<Vec<u8>>,
-    /// The HMAC key: a random secret. Under 32 bytes, it refuses every token. Nothing else about it is checked,
-    /// so a guessable key or a public one lets anyone sign.
-    pub key: Vec<u8>,
+    /// The keys that may have signed a token. With several, the token's `kid` must name exactly one of them, so
+    /// give each its own `kid`. With one, a token without a `kid` is fine, and so is a key without.
+    pub keys: Vec<Key>,
     /// If `Some`, the token's `iss` must be exactly this. If `None`, any `iss` passes, and so does having none.
     pub expected_iss: Option<Vec<u8>>,
     /// If `Some`, the token's `aud` must be or contain exactly this. If `None`, it may have no `aud`.
@@ -41,9 +56,9 @@ pub struct Config {
 impl Model for Config {
     ghost Value = { ConfigSpec };
     ghost Config = {
-        λ allowed_algs key expected_iss expected_aud require_exp leeway. record {
+        λ allowed_algs keys expected_iss expected_aud require_exp leeway. record {
             allowed_algs = allowed_algs;
-            key = key;
+            keys = keys;
             expected_iss = expected_iss;
             expected_aud = expected_aud;
             require_exp = require_exp;
@@ -122,6 +137,185 @@ pub fn split(token: &[u8]) -> Option<(&[u8], &[u8], &[u8], &[u8])>
     }
     let (input, _) = token.split_at(header.len() + 1 + payload.len());
     Some((header, payload, signature, input))
+}
+
+impl Key {
+    #[total]
+    pub fn secret(&self) -> &[u8]
+        ensures { result.now ≡ self.now.secret }
+    {
+        &self.secret
+    }
+}
+
+/// Whether the member `name` is there and is exactly the string `want`.
+#[total]
+fn says(name: &[u8], want: &[u8], members: &[(Vec<u8>, View)]) -> bool
+    ensures { result ≡ is_text want.now (lookup name.now members.now) }
+{
+    match lookup(name, members) {
+        Some(View::Str(text)) => same_bytes(text, want),
+        _ => false,
+    }
+}
+
+#[total]
+fn use_ok(members: &[(Vec<u8>, View)]) -> bool
+    ensures { result ≡ use_ok (lookup use_name members.now) }
+{
+    match lookup(b"use", members) {
+        None => true,
+        Some(View::Str(text)) => same_bytes(text, b"sig"),
+        Some(_) => false,
+    }
+}
+
+/// "verify", alone or with "sign".
+#[total]
+fn only_signs(ops: &[Vec<u8>]) -> bool
+    ensures { result ≡ only_signs ops.now }
+{
+    match ops {
+        [a] => same_bytes(a, b"verify"),
+        [a, b] => {
+            same_bytes(a, b"verify") && same_bytes(b, b"sign") || same_bytes(a, b"sign") && same_bytes(b, b"verify")
+        }
+        _ => false,
+    }
+}
+
+#[total]
+fn ops_ok(members: &[(Vec<u8>, View)]) -> bool
+    ensures { result ≡ ops_ok (lookup key_ops_name members.now) }
+{
+    match lookup(b"key_ops", members) {
+        None => true,
+        Some(View::Strs(ops)) => only_signs(ops),
+        Some(_) => false,
+    }
+}
+
+#[total]
+fn jwk_ok(members: &[(Vec<u8>, View)]) -> bool
+    ensures { result ≡ jwk_ok members.now }
+{
+    says(b"kty", b"oct", members) && says(b"alg", b"HS256", members) && use_ok(members) && ops_ok(members)
+}
+
+/// The key in a JWK's members. `None` unless it is a shared secret for HS256, of 32 bytes or more.
+#[total]
+fn key_of(members: &[(Vec<u8>, View)]) -> Option<Key>
+    ensures { result ≡ key_of members.now }
+{
+    if !jwk_ok(members) {
+        return None;
+    }
+    let Some(kid) = kid_of(members) else { return None };
+    let Some(View::Str(text)) = lookup(b"k", members) else { return None };
+    let Some(secret) = decode(text) else { return None };
+    if !key_ok(&secret) {
+        return None;
+    }
+    Some(Key { kid, secret })
+}
+
+/// Reads a key from the text of a JWK (RFC 7517), such as
+/// `{"kty":"oct","alg":"HS256","kid":"2026-12","k":"..."}`, where `k` is the secret in base64url.
+///
+/// `None` unless it says `"kty":"oct"` and `"alg":"HS256"`, may verify signatures, and has a secret of at
+/// least 32 bytes. So a public key in its own format is refused. Nobody can check that the secret is random,
+/// or that it isn't a public key that somebody wrapped as a secret.
+#[total]
+pub fn read_key(jwk: &[u8]) -> Option<Key>
+    ensures { result ≡ read_key jwk.now }
+{
+    let Some(members) = parse_object(jwk) else { return None };
+    key_of(&members)
+}
+
+/// The `kid` of a header or of a JWK. `Some(None)` if it is missing, `None` if it is no string.
+#[total]
+pub fn kid_of(members: &[(Vec<u8>, View)]) -> Option<Option<Vec<u8>>>
+    ensures { result ≡ optional as_text (lookup kid_name members.now) }
+{
+    text_claim(b"kid", members)
+}
+
+/// For a server's only key.
+#[total]
+fn fits(asked: &Option<Vec<u8>>, key: &Key) -> bool
+    ensures { result ≡ fits asked.now key.now.kid }
+{
+    let Some(asked) = asked else { return true };
+    match &key.kid {
+        None => true,
+        Some(name) => same_bytes(asked, name),
+    }
+}
+
+#[total]
+fn named(asked: &[u8], key: &Key) -> bool
+    ensures { result ≡ named asked.now key.now.kid }
+{
+    match &key.kid {
+        None => false,
+        Some(name) => same_bytes(asked, name),
+    }
+}
+
+#[total]
+fn any_named(asked: &[u8], keys: &[Key]) -> bool
+    ensures { result ≡ any_named asked.now keys.now }
+{
+    let mut i = 0;
+    while i < keys.len() {
+        if named(asked, &keys[i]) {
+            return true;
+        }
+        i += 1;
+    }
+    false
+}
+
+/// `None` if no key has this name, or more than one.
+#[total]
+fn only_named<'a>(asked: &[u8], keys: &'a [Key]) -> Option<&'a Key>
+    ensures {
+        elim result [
+            | None ↦ only_named asked.now keys.now ≡ None
+            | Some key ↦ only_named asked.now keys.now ≡ Some key.now
+        ]
+    }
+{
+    let mut i = 0;
+    while i < keys.len() {
+        if named(asked, &keys[i]) {
+            let (_, rest) = keys.split_at(i + 1);
+            return if any_named(asked, rest) { None } else { Some(&keys[i]) };
+        }
+        i += 1;
+    }
+    None
+}
+
+/// The key for a token whose header has this `kid`, see `Config::keys`.
+#[total]
+pub fn choose<'a>(kid: &Option<Vec<u8>>, keys: &'a [Key]) -> Option<&'a Key>
+    ensures {
+        elim result [
+            | None ↦ choose kid.now keys.now ≡ None
+            | Some key ↦ choose kid.now keys.now ≡ Some key.now
+        ]
+    }
+{
+    match keys {
+        [] => None,
+        [key] => if fits(kid, key) { Some(key) } else { None },
+        _ => {
+            let Some(asked) = kid else { return None };
+            only_named(asked, keys)
+        }
+    }
 }
 
 #[total]

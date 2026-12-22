@@ -8,6 +8,7 @@ pub mod Mac
 pub mod Keys
 pub mod Reading
 pub mod Encoding
+pub mod Choosing
 pub mod Accepted
 pub mod Theorems
 pub mod Sample

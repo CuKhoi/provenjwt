@@ -254,7 +254,7 @@ Chữ ký đã giải mã dài đúng 32 byte **và** bằng từng byte `hmac_s
 
 Code phải so sánh trong **thời gian hằng** (constant time): thời gian so không phụ thuộc vào byte nào khác, để kẻ tấn công không đo được. Rattle không chứng minh được điều này, nên nó **không nằm trong spec**. Đây là phần được tin (trusted), chỉ kiểm bằng test.
 
-Phục vụ: định lý 2 (chữ ký rỗng), định lý 3 (key dùng chính là `config.key`), định lý 4.
+Phục vụ: định lý 2 (chữ ký rỗng), định lý 3 và 4 (key là khóa đã chọn theo `kid`).
 
 ---
 
@@ -305,7 +305,7 @@ Phục vụ: định lý 5.
 | Trường | Kiểu | Ý nghĩa |
 |---|---|---|
 | `allowed_algs` | `List (List ℕ)` | thuật toán server cho phép, so từng byte với `alg` |
-| `key` | `List ℕ` | key HMAC |
+| `keys` | `List Key` | các khóa của máy chủ, mỗi khóa có `kid` (có thể không có) và `secret` |
 | `expected_iss` | `Option (List ℕ)` | `Some x` thì `iss` phải đúng là `x` |
 | `expected_aud` | `Option (List ℕ)` | `Some x` thì `aud` phải là hoặc chứa `x` |
 | `require_exp` | `Bool` | bật thì token phải có `exp` |
@@ -316,8 +316,8 @@ Struct `Config` bên Rust sẽ được nhìn thành bản ghi này qua `impl Mo
 ```rattle
 impl Model for Config {
     ghost Value = { specs.Config };
-    ghost Config = { λ algs key iss aud require_exp leeway.
-        record { allowed_algs = algs; key = key; expected_iss = iss; expected_aud = aud; require_exp = require_exp;
+    ghost Config = { λ algs keys iss aud require_exp leeway.
+        record { allowed_algs = algs; keys = keys; expected_iss = iss; expected_aud = aud; require_exp = require_exp;
                  leeway = leeway } };
 }
 ```
@@ -408,7 +408,7 @@ Các bước có **tên riêng**, để định lý có thể nói "`alg` của 
 
 ### `verify_pieces`, `verify_spec`
 
-`verify_spec token config now` = độ dài token ≤ `MAX_TOKEN_LEN`, cắt token thành 3 phần, rồi `verify_pieces`: key dài ít nhất 32 byte, chữ ký đúng, header đúng, payload đọc được, claim đúng kiểu, claim qua kiểm → `Some claims`. Một bước hỏng → `None`.
+`verify_spec token config now` = độ dài token ≤ `MAX_TOKEN_LEN`, cắt token thành 3 phần, rồi `verify_pieces`: header dài tối đa 4 KiB, chọn được đúng một khóa theo `kid`, khóa dài ít nhất 32 byte, chữ ký đúng, header đúng, payload đọc được, claim đúng kiểu, claim qua kiểm → `Some claims`. Một bước hỏng → `None`.
 
 Token mẫu với `allowed_algs = ["HS256"]`, `expected_iss = "auth.example"`, `expected_aud = "api"`, `leeway = 0`, `now = 1767222000` → `Some claims`, với `exp = Some 1767225600`, `nbf = Some 1767222000`, `iss = Some "auth.example"`, `aud = Some ["api"]`.
 
@@ -448,24 +448,27 @@ EmptySignatureFails = (token : List ℕ) (config : Config) (now : ℕ) (t : Piec
   pieces token ≡ Some t → t.signature ≡ [] → verify_spec token config now ≡ None
 ```
 
-**3. Key đủ dài: length ≥ 32.**
+**3. Đúng một khóa, dài ít nhất 32 byte.** `KeyOfToken` nói: khóa này là khóa duy nhất có tên bằng `kid` trong header của chính token, hoặc là khóa duy nhất của máy chủ và hai tên không khác nhau.
 
 ```antt
 KeyLongEnough : Type 0
 KeyLongEnough = (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) →
-  verify_spec token config now ≡ Some c → MIN_KEY_LEN ≤ length config.key
+  Accepted token config now c → (key : Key) × KeyOfToken token config key × (32 ≤ length key.secret)
 ```
-
-"Key dùng đúng là `config.key`" nằm trong định lý 4.
 
 **4. Chữ ký đúng**, trên byte gốc của token.
 
 ```antt
 SignatureIsRight : Type 0
-SignatureIsRight = (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) (t : Pieces) →
-  verify_spec token config now ≡ Some c → pieces token ≡ Some t →
-  b64_decode t.signature ≡ Some (hmac_sha256_spec config.key (t.header ++ [ 46 ] ++ t.payload))
+SignatureIsRight = (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) →
+  Accepted token config now c →
+  (t : Pieces)
+    × (pieces token ≡ Some t)
+    × ((key : Key) × KeyOfToken token config key
+      × (b64_decode t.signature ≡ Some (hmac_sha256_spec key.secret (t.header ++ [ 46 ] ++ t.payload))))
 ```
+
+`NoKeyConfusion` nối thêm đoạn đầu: nếu mọi khóa đều do `read_key` đọc ra, thì khóa đó là `k` của một JWK ghi `"kty":"oct"` và `"alg":"HS256"`. `OtherKeysRefused` nói JWK loại khác (như khóa công khai RSA) không bao giờ thành khóa.
 
 **5. Claim fail-closed.**
 

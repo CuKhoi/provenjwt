@@ -27,7 +27,7 @@ TimeOf found got =
   ((found ≡ None) × (got ≡ None))
     ⊎ ((n : ℕ) × (found ≡ Some (json_nat n)) × (n < 2 ^ 64) × (got ≡ Some n))
 
-abbrev TextOf : Option View → Option (List ℕ) → Type 0
+abbrev pub TextOf : Option View → Option (List ℕ) → Type 0
 TextOf found got =
   ((found ≡ None) × (got ≡ None))
     ⊎ ((t : List ℕ) × (found ≡ Some (json_string t)) × (got ≡ Some t))
@@ -63,14 +63,14 @@ time_back found got (inr r) =
     small : as_time (json_nat r.0) ≡ Some r.0
     small = ap (λ (b : Bool). cond b (Some r.0) None) test
 
-text_of : (found : Option View) (got : Option (List ℕ)) → optional as_text found ≡ Some got → TextOf found got
+pub text_of : (found : Option View) (got : Option (List ℕ)) → optional as_text found ≡ Some got → TextOf found got
 text_of None got e = inl (refl, sym (some_inj e))
 text_of (Some (json_string t)) got e = inr (t, refl, sym (some_inj e))
 text_of (Some (json_strings ts)) got e = absurd (none_some e)
 text_of (Some (json_nat n)) got e = absurd (none_some e)
 text_of (Some json_other) got e = absurd (none_some e)
 
-text_back : (found : Option View) (got : Option (List ℕ)) → TextOf found got → optional as_text found ≡ Some got
+pub text_back : (found : Option View) (got : Option (List ℕ)) → TextOf found got → optional as_text found ≡ Some got
 text_back found got (inl r) =
   subst (λ (o : Option View). optional as_text o ≡ Some got) (sym r.0)
     (ap (λ (g : Option (List ℕ)). Some g) (sym r.1))

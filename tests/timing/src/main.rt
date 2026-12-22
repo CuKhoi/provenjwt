@@ -5,7 +5,7 @@
 
 use core::hint::black_box;
 use jwt_bytes::{same_bytes, same_secret};
-use provenjwt::{Config, verify};
+use provenjwt::{Config, Key, read_key, verify};
 use std::time::Instant;
 
 const SAMPLES: usize = 100000;
@@ -27,10 +27,27 @@ fn classes(right: &[u8], first: usize, last: usize) -> Vec<Vec<u8>> {
     all
 }
 
+/// The key with this secret.
+fn key(secret: &[u8]) -> Key {
+    const DIGITS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut jwk = br#"{"kty":"oct","alg":"HS256","k":""#.to_vec();
+    for three in secret.chunks(3) {
+        let mut bits: u32 = 0;
+        for i in 0..3 {
+            bits = bits << 8 | if i < three.len() { three[i] as u32 } else { 0 };
+        }
+        for i in 0..three.len() + 1 {
+            jwk.push(DIGITS[(bits >> (18 - 6 * i) & 63) as usize]);
+        }
+    }
+    jwk.extend_from_slice(b"\"}");
+    read_key(&jwk).unwrap()
+}
+
 #[unconfined]
 fn main() {
     let config = Config {
-        key: KEY.to_vec(),
+        keys: vec![key(KEY)],
         allowed_algs: vec![b"HS256".to_vec()],
         expected_iss: None,
         expected_aud: None,
@@ -56,7 +73,7 @@ fn main() {
         places.push(wrong);
     }
     let mut other = Config {
-        key: KEY.to_vec(),
+        keys: vec![key(KEY)],
         allowed_algs: vec![b"HS256".to_vec()],
         expected_iss: None,
         expected_aud: None,
@@ -75,7 +92,12 @@ fn main() {
 
             guess.copy_from_slice(if function == 4 { &places[class] } else { &guesses[class % 4] });
             token.copy_from_slice(&tokens[class % 4]);
-            other.key.copy_from_slice(&keys[class % 4]);
+            if function == 3 {
+                // Reading a key takes time that depends on it, and leaves caches and predictors in a state
+                // that does too. That is not the measurement, so a call that is the same for every class follows.
+                other.keys = vec![key(&keys[class])];
+                black_box(verify(black_box(TOKEN), &config, 0).is_ok());
+            }
 
             let start = Instant::now();
             match function {

@@ -9,7 +9,7 @@ from RattleGenerated.Prelude use
 from native.List use get_elem?
 from std.List use append_assoc, map
 from std.Path use ap, subst, sym, ◌∙◌
-from Rattle.jwt_spec.specs use Claims, Config, alg_of, header_view, payload_view, verify_spec
+from Rattle.jwt_spec.specs use Claims, Config, Key, alg_of, header_view, key_for, payload_view, verify_spec
 from Rattle.jwt_spec.specs.Base64url use b64_decode
 from Rattle.jwt_spec.specs.Bytes use ascii_lower, bind
 from Rattle.jwt_spec.specs.Hmac use hmac_sha256_spec
@@ -18,17 +18,18 @@ from Rattle.jwt_spec.specs.Json use
 from Rattle.jwt_spec.specs.Jws use Pieces, pieces, signing_input
 from Rattle.jwt_spec.specs.Payload use as_text, exp_name, nbf_name
 from Rattle.jwt_spec.specs.Policy use alg_name, application_jwt_type, cty_name, hs256, jwt_type, none_name
-from Rattle.jwt_theorems.specs.Lemmas.Accepted use accepted_iff_valid
+from Rattle.jwt_theorems.specs.Lemmas.Accepted use accepted_iff_valid, accepted_pieces
 from Rattle.jwt_theorems.specs.Lemmas.Basics use
     bind_go, bind_some, contains_complete, contains_sound, none_some, refused_if, same_complete, same_sound,
     some_inj
+from Rattle.jwt_theorems.specs.Lemmas.Choosing use other_keys_refused, read_key_is_hmac
 from Rattle.jwt_theorems.specs.Lemmas.Encoding use decoded_is_encoded, encoding_unique
 from Rattle.jwt_theorems.specs.Lemmas.Keys use
     lookup_is_absence, lookup_is_membership, no_key_twice_inside, object_distinct
 from Rattle.jwt_theorems.specs.Lemmas.Mac use mac_32
 from Rattle.jwt_theorems.specs.Lemmas.Parts use pieces_of_token
 use Rattle.jwt_theorems.specs.Statements as S
-from Rattle.jwt_theorems.specs.Statements use Accepted, HasPayload, IsValid, OneOf, TimeRead
+from Rattle.jwt_theorems.specs.Statements use Accepted, HasPayload, IsValid, KeyOfToken, OneOf, TimeRead
 
 -- ---- Proved in the other files
 
@@ -62,6 +63,12 @@ encoding_is_canonical = decoded_is_encoded
 pub encoding_is_unique : S.EncodingUnique
 encoding_is_unique = encoding_unique
 
+pub read_key_hmac : S.ReadKeyIsHmac
+read_key_hmac = read_key_is_hmac
+
+pub other_keys : S.OtherKeysRefused
+other_keys = other_keys_refused
+
 -- ---- From `IsValid`
 
 -- The token's parts as a record.
@@ -94,29 +101,54 @@ none_never_passes token config now alg is none = refused_if (verify_spec token c
   let same_alg : alg ≡ hs256 = some_inj (sym is ∙ chosen.1) ∙ chosen.2 in
   hs256_not_none (subst (λ (a : List ℕ). map ascii_lower a ≡ none_name) same_alg none)
 
+key_of_token : (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) (v : IsValid token config now c) →
+  KeyOfToken token config v.key
+key_of_token token config now c v =
+  (parts_of v, parts_are token config now c v,
+    (v.header_members, bind_go (b64_decode v.header) json_object _ v.header_text v.header_decodes v.header_parses,
+      (v.key_id, v.key_id_read, v.key_is_the_one)))
+
 pub key_long_enough : S.KeyLongEnough
-key_long_enough token config now c e = ((accepted_iff_valid token config now c).0 e).key_long_enough
+key_long_enough token config now c e =
+  let v = (accepted_iff_valid token config now c).0 e in
+  (v.key, key_of_token token config now c v, v.key_long_enough)
 
 pub signature_is_right : S.SignatureIsRight
 signature_is_right token config now c e =
   let v = (accepted_iff_valid token config now c).0 e in
-  (parts_of v, parts_are token config now c v, v.signature_right)
+  (parts_of v, parts_are token config now c v, (v.key, key_of_token token config now c v, v.signature_right))
 
--- The same for the pieces that the caller names.
+one_of : (kid : Option (List ℕ)) (keys : List Key) (key : Key) → S.TheKey kid keys key → OneOf key keys
+one_of kid keys key (inl (is, fit)) = (0, ap (λ (ks : List Key). get_elem? ks 0) is)
+one_of kid keys key (inr (asked, kid_is, (i, at, name, unique))) = (i, at)
+
+pub no_key_confusion : S.NoKeyConfusion
+no_key_confusion token config now c were_read e =
+  let v = (accepted_iff_valid token config now c).0 e in
+  let place = one_of v.key_id config.keys v.key v.key_is_the_one in
+  let source = were_read place.0 v.key place.1 in
+  (parts_of v, parts_are token config now c v,
+    (v.key, place, (source.0, read_key_is_hmac source.0 v.key source.1), v.signature_right))
+
+-- The key and the signature of the pieces that the caller names.
+abbrev Signed : Config → Pieces → Type 0
+Signed config t =
+  (key : Key) × (key_for config.keys t.header ≡ Some key)
+    × (b64_decode t.signature ≡ Some (hmac_sha256_spec key.secret (signing_input t)))
+
 signature_of : (token : List ℕ) (config : Config) (now : ℕ) (c : Claims) (t : Pieces) →
-  Accepted token config now c → pieces token ≡ Some t →
-  b64_decode t.signature ≡ Some (hmac_sha256_spec config.key (signing_input t))
+  Accepted token config now c → pieces token ≡ Some t → Signed config t
 signature_of token config now c t e is =
-  let right = signature_is_right token config now c e in
-  subst (λ (p : Pieces). b64_decode p.signature ≡ Some (hmac_sha256_spec config.key (signing_input p)))
-    (some_inj (sym right.1 ∙ is)) right.2
+  let all = accepted_pieces token config now c e in
+  let p = all.1.2 in
+  subst (Signed config) (some_inj (sym all.1.1 ∙ is)) (p.key, p.key_is, p.mac)
 
 pub empty_signature_fails : S.EmptySignatureFails
 empty_signature_fails token config now t is empty = refused_if (verify_spec token config now) λ c e.
   let right = signature_of token config now c t e is in
-  let nothing : Some [] ≡ Some (hmac_sha256_spec config.key (signing_input t)) =
-    subst (λ (s : List ℕ). b64_decode s ≡ Some (hmac_sha256_spec config.key (signing_input t))) empty right in
-  let zero_is : 0 ≡ 32 = ap length (some_inj nothing) ∙ mac_32 config.key (signing_input t) in
+  let mac = hmac_sha256_spec right.0.secret (signing_input t) in
+  let nothing : Some [] ≡ Some mac = subst (λ (s : List ℕ). b64_decode s ≡ Some mac) empty right.2 in
+  let zero_is : 0 ≡ 32 = ap length (some_inj nothing) ∙ mac_32 right.0.secret (signing_input t) in
   absurd omega
 
 pub claims_from_payload : S.ClaimsFromPayload
@@ -218,12 +250,13 @@ bad_time_fails token config now text members name v payload which one bad =
 -- ---- One signature text
 
 pub signature_not_malleable : S.SignatureNotMalleable
-signature_not_malleable token₁ token₂ config₁ config₂ now₁ now₂ c₁ c₂ t₁ t₂ e₁ e₂ p₁ p₂ key header payload =
+signature_not_malleable token₁ token₂ config₁ config₂ now₁ now₂ c₁ c₂ t₁ t₂ e₁ e₂ p₁ p₂ keys header payload =
   let s₁ = signature_of token₁ config₁ now₁ c₁ t₁ e₁ p₁ in
   let s₂ = signature_of token₂ config₂ now₂ c₂ t₂ e₂ p₂ in
-  let macs : hmac_sha256_spec config₂.key (signing_input t₂) ≡ hmac_sha256_spec config₁.key (signing_input t₁) =
-    λ i. hmac_sha256_spec (sym key i) (sym header i ++ [ 46 ] ++ sym payload i) in
-  let signature = encoding_unique t₁.signature t₂.signature _ s₁ (s₂ ∙ ap (λ (m : List ℕ). Some m) macs) in
+  let key : s₂.0 ≡ s₁.0 = some_inj (sym s₂.1 ∙ (λ i. key_for (sym keys i) (sym header i)) ∙ s₁.1) in
+  let macs : hmac_sha256_spec s₂.0.secret (signing_input t₂) ≡ hmac_sha256_spec s₁.0.secret (signing_input t₁) =
+    λ i. hmac_sha256_spec (key i).secret (sym header i ++ [ 46 ] ++ sym payload i) in
+  let signature = encoding_unique t₁.signature t₂.signature _ s₁.2 (s₂.2 ∙ ap (λ (m : List ℕ). Some m) macs) in
   ((pieces_of_token token₁ t₁).0 p₁).0
     ∙ (λ i. header i ++ [ 46 ] ++ payload i ++ [ 46 ] ++ signature i)
     ∙ sym ((pieces_of_token token₂ t₂).0 p₂).0

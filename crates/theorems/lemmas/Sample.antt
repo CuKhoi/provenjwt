@@ -10,7 +10,7 @@ from RattleGenerated.Prelude use
 from native.List use get_elem?
 from std.List use append_assoc, map
 from std.Path use ap, subst, sym, ◌∙◌
-from Rattle.jwt_spec.specs use Claims, Config, verify_spec
+from Rattle.jwt_spec.specs use Claims, Config, Key, read_key, verify_spec
 from Rattle.jwt_spec.specs.Policy use hs256
 from Rattle.hmac.specs use hmac_sha256_spec, xor_pad_block
 from Rattle.sha256.specs use sha256_compress_words_spec, sha256_finalize_rem, sha256_loop_fuel, sha256_pad_byte
@@ -65,9 +65,21 @@ audience = [ 97, 112, 105 ] -- "api"
 abbrev pub token : List ℕ
 token = header ++ [ 46 ] ++ payload ++ [ 46 ] ++ signature
 
+-- {"kty":"oct","alg":"HS256","k":"c2VjcmV0LWtleS1mb3ItdGVzdHMtb25seS0zMmJ5dGU"}
+abbrev pub jwk : List ℕ
+jwk = [
+    123, 34, 107, 116, 121, 34, 58, 34, 111, 99, 116, 34, 44, 34, 97, 108, 103, 34, 58, 34, 72, 83,
+    50, 53, 54, 34, 44, 34, 107, 34, 58, 34, 99, 50, 86, 106, 99, 109, 86, 48, 76, 87, 116, 108,
+    101, 83, 49, 109, 98, 51, 73, 116, 100, 71, 86, 122, 100, 72, 77, 116, 98, 50, 53, 115, 101,
+    83, 48, 122, 77, 109, 74, 53, 100, 71, 85, 34, 125
+  ]
+
+abbrev pub server_key : Key
+server_key = record { kid = None; secret = key }
+
 abbrev pub config : Config
 config = record {
-  allowed_algs = [ hs256 ]; key = key; expected_iss = Some issuer; expected_aud = Some audience;
+  allowed_algs = [ hs256 ]; keys = [ server_key ]; expected_iss = Some issuer; expected_aud = Some audience;
   require_exp = true; leeway = 0 }
 
 abbrev pub claims : Claims
@@ -77,6 +89,27 @@ claims = record {
 pub sample_accepted : Accepted token config 1767222000 claims
 unfolding hmac_sha256_spec xor_pad_block sha256_compress_words_spec sha256_finalize_rem sha256_loop_fuel sha256_pad_byte
 sample_accepted = refl
+
+pub sample_key : read_key jwk ≡ Some server_key
+sample_key = refl
+
+-- A public key makes no key, and neither does one that also says HS256 and has a `k`:
+-- {"kty":"RSA","alg":"RS256","e":"AQAB","n":"sXch"}
+-- {"kty":"RSA","alg":"HS256","k":"c2VjcmV0LWtleS1mb3ItdGVzdHMtb25seS0zMmJ5dGU"}
+pub public_key_refused : read_key [
+    123, 34, 107, 116, 121, 34, 58, 34, 82, 83, 65, 34, 44, 34, 97, 108, 103, 34, 58, 34, 82, 83,
+    50, 53, 54, 34, 44, 34, 101, 34, 58, 34, 65, 81, 65, 66, 34, 44, 34, 110, 34, 58, 34, 115, 88,
+    99, 104, 34, 125
+  ] ≡ None
+public_key_refused = refl
+
+pub disguised_key_refused : read_key [
+    123, 34, 107, 116, 121, 34, 58, 34, 82, 83, 65, 34, 44, 34, 97, 108, 103, 34, 58, 34, 72, 83,
+    50, 53, 54, 34, 44, 34, 107, 34, 58, 34, 99, 50, 86, 106, 99, 109, 86, 48, 76, 87, 116, 108,
+    101, 83, 49, 109, 98, 51, 73, 116, 100, 71, 86, 122, 100, 72, 77, 116, 98, 50, 53, 115, 101,
+    83, 48, 122, 77, 109, 74, 53, 100, 71, 85, 34, 125
+  ] ≡ None
+disguised_key_refused = refl
 
 -- One second later than its last, it is expired.
 pub sample_expired : Refused token config 1767225600

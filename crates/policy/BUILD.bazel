@@ -5,7 +5,9 @@ package(default_visibility = ["//visibility:public"])
 rattle_library(
     name = "jwt_policy",
     deps = [
+        "//crates/base64url:jwt_base64url",
         "//crates/bytes:jwt_bytes",
+        "//crates/json:jwt_json",
         "//crates/spec:jwt_spec",
         "//crates/view:jwt_view",
         "@rattle//library/std",

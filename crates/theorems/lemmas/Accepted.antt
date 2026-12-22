@@ -9,24 +9,26 @@ from RattleGenerated.Prelude use
 from native.List use get_elem?
 from std.List use append_assoc, map
 from std.Path use ap, subst, sym, ◌∙◌
-from Rattle.jwt_spec.specs use Claims, Config, header_view, payload_view, verify_pieces, verify_spec
+from Rattle.jwt_spec.specs use Claims, Config, Key, header_view, key_for, payload_view, verify_pieces, verify_spec
 from Rattle.jwt_spec.specs.Base64url use b64_decode
 from Rattle.jwt_spec.specs.Bytes use ascii_lower, bind, contains, same
 from Rattle.jwt_spec.specs.Hmac use hmac_sha256_spec
 from Rattle.jwt_spec.specs.Json use
     View, has_key, json_nat, json_object, json_other, json_string, json_strings, lookup
 from Rattle.jwt_spec.specs.Jws use Pieces, pieces, signature_ok, signing_input
-from Rattle.jwt_spec.specs.Payload use claims_of
+from Rattle.jwt_spec.specs.Payload use as_text, claims_of, optional
 from Rattle.jwt_spec.specs.Policy use
-    MAX_TOKEN_LEN, alg_name, alg_ok, application_jwt_type, claims_ok, crit_name, cty_name, cty_ok, header_ok,
-    hs256, jwt_type, key_ok
+    MAX_HEADER_LEN, MAX_TOKEN_LEN, alg_name, alg_ok, application_jwt_type, choose, claims_ok, crit_name, cty_name, cty_ok, header_ok,
+    hs256, jwt_type, key_ok, kid_name
 from Rattle.jwt_theorems.specs.Lemmas.Basics use
     and_true, bind_go, bind_some, check_go, check_some, contains_complete, contains_sound, false_true,
     none_some, same_complete, same_refl, same_sound, some_inj, true_and
+from Rattle.jwt_theorems.specs.Lemmas.Choosing use choose_complete, choose_sound
 from Rattle.jwt_theorems.specs.Lemmas.Keys use key_missing, no_key, split_test
 from Rattle.jwt_theorems.specs.Lemmas.Mac use mac_32
 from Rattle.jwt_theorems.specs.Lemmas.Parts use pieces_of_token
-from Rattle.jwt_theorems.specs.Lemmas.Reading use claims_back, claims_hold, claims_ok_back, claims_read
+from Rattle.jwt_theorems.specs.Lemmas.Reading use
+    claims_back, claims_hold, claims_ok_back, claims_read, text_back, text_of
 from Rattle.jwt_theorems.specs.Statements use Accepted, AcceptedIffValid, IsValid, NotNested, OneOf
 
 abbrev Members : Type 0
@@ -121,8 +123,11 @@ header_back allowed header (crit, cty, alg, one) =
 -- ---- The steps of `verify_pieces`
 
 pub record Passed (config : Config) (now : ℕ) (t : Pieces) (c : Claims) : Type 0 where
-  pub key : 32 ≤ length config.key
-  pub mac : b64_decode t.signature ≡ Some (hmac_sha256_spec config.key (signing_input t))
+  pub header_short : length t.header ≤ 4096
+  pub key : Key
+  pub key_is : key_for config.keys t.header ≡ Some key
+  pub long : 32 ≤ length key.secret
+  pub mac : b64_decode t.signature ≡ Some (hmac_sha256_spec key.secret (signing_input t))
   pub header : Members
   pub header_is : header_view t ≡ Some header
   pub header_passes : header_ok config.allowed_algs header ≡ true
@@ -134,19 +139,25 @@ pub record Passed (config : Config) (now : ℕ) (t : Pieces) (c : Claims) : Type
 passed : (config : Config) (now : ℕ) (t : Pieces) (c : Claims) →
   verify_pieces config now t ≡ Some c → Passed config now t c
 passed config now t c e =
-  let key = check_some (key_ok config.key) _ c e in
-  let mac = bind_some (b64_decode t.signature) _ c key.1 in
-  let mac_ok = check_some (signature_ok config.key (signing_input t) mac.0) _ c mac.2 in
+  let short = check_some (leb (length t.header) MAX_HEADER_LEN) _ c e in
+  let chosen = bind_some (key_for config.keys t.header) _ c short.1 in
+  let secret = chosen.0.secret in
+  let long = check_some (key_ok secret) _ c chosen.2 in
+  let mac = bind_some (b64_decode t.signature) _ c long.1 in
+  let mac_ok = check_some (signature_ok secret (signing_input t) mac.0) _ c mac.2 in
   let header = bind_some (header_view t) _ c mac_ok.1 in
   let header_passes = check_some (header_ok config.allowed_algs header.0) _ c header.2 in
   let payload = bind_some (payload_view t) _ c header_passes.1 in
   let claims = bind_some (claims_of payload.0.0 payload.0.1) _ c payload.2 in
   let claims_pass = check_some (claims_ok config now claims.0) _ c claims.2 in
-  let is_mac = same_sound mac.0 (hmac_sha256_spec config.key (signing_input t))
+  let is_mac = same_sound mac.0 (hmac_sha256_spec secret (signing_input t))
       (and_true (eqb (length mac.0) 32) _ mac_ok.0).1 in
   let these = some_inj claims_pass.1 in
   record {
-    key = grind_qf only (key.0);
+    header_short = grind_qf only (short.0);
+    key = chosen.0;
+    key_is = chosen.1;
+    long = grind_qf only (long.0);
     mac = mac.1 ∙ ap (λ (m : List ℕ). Some m) is_mac;
     header = header.0;
     header_is = header.1;
@@ -165,15 +176,17 @@ mac_passes key input =
 all_passed : (config : Config) (now : ℕ) (t : Pieces) (c : Claims) →
   Passed config now t c → verify_pieces config now t ≡ Some c
 all_passed config now t c p =
-  check_go (key_ok config.key) _ c (grind_qf only (p.key))
+  check_go (leb (length t.header) MAX_HEADER_LEN) _ c (grind_qf only (p.header_short))
+   (bind_go (key_for config.keys t.header) _ c p.key p.key_is
+   (check_go (key_ok p.key.secret) _ c (grind_qf only (p.long))
     (bind_go (b64_decode t.signature) _ c _ p.mac
-      (check_go (signature_ok config.key (signing_input t) (hmac_sha256_spec config.key (signing_input t))) _ c
-        (mac_passes config.key (signing_input t))
+      (check_go (signature_ok p.key.secret (signing_input t) (hmac_sha256_spec p.key.secret (signing_input t))) _ c
+        (mac_passes p.key.secret (signing_input t))
         (bind_go (header_view t) _ c p.header p.header_is
           (check_go (header_ok config.allowed_algs p.header) _ c p.header_passes
             (bind_go (payload_view t) _ c p.payload p.payload_is
               (bind_go (claims_of p.payload.0 p.payload.1) _ c c p.claims_are
-                (check_go (claims_ok config now c) _ c p.claims_pass refl)))))))
+                (check_go (claims_ok config now c) _ c p.claims_pass refl)))))))))
 
 -- ---- The whole
 
@@ -193,6 +206,10 @@ valid token config now c e =
   let joined = (pieces_of_token token t).0 all.1.1 in
   let head = bind_some (b64_decode t.header) json_object p.header p.header_is in
   let rules = header_holds config.allowed_algs p.header p.header_passes in
+  let found = bind_some (header_view t) _ p.key p.key_is in
+  let kid = bind_some (optional as_text (lookup kid_name p.header)) _ p.key
+      (subst (λ (m : Members). bind (optional as_text (lookup kid_name m)) (λ k. choose k config.keys) ≡ Some p.key)
+        (some_inj (sym found.1 ∙ p.header_is)) found.2) in
   let text = bind_some (b64_decode t.payload) _ p.payload p.payload_is in
   let members = bind_some (json_object text.0) _ p.payload text.2 in
   let view = some_inj members.2 in
@@ -204,12 +221,11 @@ valid token config now c e =
     payload = t.payload;
     signature = t.signature;
     not_too_long = all.0;
+    header_not_too_long = p.header_short;
     three_parts = joined.0;
     no_dot_in_header = joined.1;
     no_dot_in_payload = joined.2;
     no_dot_in_signature = joined.3;
-    key_long_enough = p.key;
-    signature_right = p.mac;
     header_text = head.0;
     header_members = p.header;
     header_decodes = head.1;
@@ -218,6 +234,12 @@ valid token config now c e =
     not_nested = rules.1;
     alg_is_hs256 = rules.2;
     alg_allowed = rules.3;
+    key_id = kid.0;
+    key_id_read = text_of _ kid.0 kid.1;
+    key = p.key;
+    key_is_the_one = choose_sound kid.0 config.keys p.key kid.2;
+    key_long_enough = p.long;
+    signature_right = p.mac;
     payload_members = members.0;
     payload_decodes = text.1 ∙ ap (λ (x : List ℕ). Some x) read.0;
     payload_parses = subst (λ (x : List ℕ). json_object x ≡ Some members.0) read.0 members.1;
@@ -239,11 +261,17 @@ accepted token config now c v =
   let t : Pieces = record { header = v.header; payload = v.payload; signature = v.signature } in
   let cut = (pieces_of_token token t).1
       (v.three_parts, v.no_dot_in_header, v.no_dot_in_payload, v.no_dot_in_signature) in
+  let header_is = bind_go (b64_decode v.header) json_object _ v.header_text v.header_decodes v.header_parses in
   let steps : Passed config now t c = record {
-      key = v.key_long_enough;
+      header_short = v.header_not_too_long;
+      key = v.key;
+      key_is = bind_go (header_view t) _ v.key v.header_members header_is
+        (bind_go (optional as_text (lookup kid_name v.header_members)) _ v.key v.key_id (text_back _ v.key_id v.key_id_read)
+          (choose_complete v.key_id config.keys v.key v.key_is_the_one));
+      long = v.key_long_enough;
       mac = v.signature_right;
       header = v.header_members;
-      header_is = bind_go (b64_decode v.header) json_object _ v.header_text v.header_decodes v.header_parses;
+      header_is = header_is;
       header_passes = header_back config.allowed_algs v.header_members 
         (v.no_crit, v.not_nested, v.alg_is_hs256, v.alg_allowed);
       payload = (c.payload, v.payload_members);

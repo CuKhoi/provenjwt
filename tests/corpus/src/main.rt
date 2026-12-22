@@ -5,7 +5,7 @@
 
 use core::str;
 use jwt_base64url::decode;
-use provenjwt::{Config, verify};
+use provenjwt::{Config, read_key, verify};
 use std::io::{self, Errno};
 
 const INPUT: u32 = 0;
@@ -47,8 +47,14 @@ fn run(text: &[u8]) -> Option<bool> {
     let (require_exp, rest) = cut(rest, b'\n');
     let (leeway, now) = cut(rest, b'\n');
     let token = decode(token)?;
+    let mut keys = Vec::new();
+    for jwk in names(key)? {
+        // A server whose key is refused has no key, so it accepts nothing.
+        let Some(key) = read_key(&jwk) else { return Some(false) };
+        keys.push(key);
+    }
     let config = Config {
-        key: decode(key)?,
+        keys,
         allowed_algs: names(algs)?,
         expected_iss: optional(iss)?,
         expected_aud: optional(aud)?,
