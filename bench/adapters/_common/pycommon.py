@@ -98,6 +98,10 @@ def key_of(cfg):
     return bytes.fromhex(cfg["key_hex"])
 
 
+class AdapterError(Exception):
+    """The adapter, not the library, can't run this case."""
+
+
 def emit(case_id, outcome, detail=""):
     print(json.dumps({"id": case_id, "outcome": outcome, "detail": detail[:DETAIL_MAX]}), flush=True)
 
@@ -123,6 +127,8 @@ def run(verify, clock_injected):
             continue
         try:
             verify(token, key, cfg)
+        except AdapterError as e:
+            emit(case_id, "error", f"adapter: {e}")
         except Exception as e:
             emit(case_id, "rejected", f"{type(e).__name__}: {e}")
         else:

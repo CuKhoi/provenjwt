@@ -2,6 +2,15 @@
   "_comment": "Looked up 2026-12-21. latest = newest stable release on the registry. vulnerable = last release before the fix of the named advisory. Only advisories reachable through a compact HS256 JWS, an explicit algorithm allow list and a key passed directly are used for vulnerable pins (no JWE, JWKS client, DoS or OAuth flow advisories).",
   "libraries": [
     {
+      "library": "provenjwt",
+      "adapter": "provenjwt",
+      "package": "provenjwt",
+      "ecosystem": "bazel",
+      "versions": [
+        {"version": "0.1.0", "role": "this project", "source": "//tests/corpus of this repository"}
+      ]
+    },
+    {
       "library": "pyjwt",
       "adapter": "pyjwt",
       "package": "PyJWT",

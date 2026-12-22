@@ -1,14 +1,14 @@
 //! jsonwebtoken (crate) adapter: decode() with Validation built as the crate docs show.
 //! Same stdin/stdout contract as bench/adapters/_common/pycommon.py.
 //!
-//! The crate reads the clock itself (get_current_timestamp), so config.now cannot
-//! be injected. A case whose numeric exp/nbf verdict differs between config.now and
-//! the wall clock is reported as "error" / "clock not injectable".
+//! The crate reads the clock itself (get_current_timestamp), so this program has its own
+//! `clock_gettime`, which gives config.now.
 
 use std::io::{self, BufRead, Write};
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 use std::str::FromStr;
+use std::sync::atomic::{AtomicI64, Ordering::Relaxed};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use jsonwebtoken::{decode, Algorithm, DecodingKey, Validation};
@@ -75,19 +75,32 @@ fn load_token(case: &Value) -> Result<String, String> {
     std::fs::read_to_string(p).map_err(|e| e.to_string())
 }
 
-/// True if a numeric exp/nbf gives a different verdict at config.now than at the wall clock.
-fn clock_sensitive(token: &str, now: f64, leeway: f64) -> bool {
-    let Ok(data) = jsonwebtoken::dangerous::insecure_decode::<Value>(token) else {
-        return false;
-    };
-    let wall = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0);
-    let exp_bad = |v: f64, t: f64| v <= t - leeway;
-    let nbf_bad = |v: f64, t: f64| v > t + leeway;
-    let differs = |name: &str, bad: &dyn Fn(f64, f64) -> bool| match data.claims.get(name) {
-        Some(Value::Number(n)) => n.as_f64().is_some_and(|v| bad(v, now) != bad(v, wall)),
-        _ => false,
-    };
-    differs("exp", &exp_bad) || differs("nbf", &nbf_bad)
+/// The case's `config.now`, or `REAL` for the system's own clock.
+static NOW: AtomicI64 = AtomicI64::new(REAL);
+const REAL: i64 = i64::MIN;
+
+#[repr(C)]
+pub struct Timespec {
+    seconds: i64,
+    nanos: i64,
+}
+
+extern "C" {
+    fn syscall(number: i64, ...) -> i64;
+}
+
+/// Stands in for libc's function, which std's SystemTime::now calls. That is how config.now
+/// reaches the crate, whose API has no parameter for it.
+#[no_mangle]
+pub unsafe extern "C" fn clock_gettime(clock: i32, time: *mut Timespec) -> i32 {
+    const CLOCK_REALTIME: i32 = 0;
+    const SYS_CLOCK_GETTIME: i64 = if cfg!(target_arch = "aarch64") { 113 } else { 228 };
+    let now = NOW.load(Relaxed);
+    if clock == CLOCK_REALTIME && now != REAL {
+        time.write(Timespec { seconds: now, nanos: 0 });
+        return 0;
+    }
+    syscall(SYS_CLOCK_GETTIME, clock, time) as i32
 }
 
 /// Outer Err: adapter problem. Inner Err: the library refused the key (a rejection).
@@ -124,7 +137,7 @@ fn run_case(case: &Value) -> Outcome {
             })
             .collect::<Result<Vec<_>, _>>()?;
         let leeway = cfg["leeway"].as_u64().unwrap_or(0);
-        let now = cfg["now"].as_f64().ok_or("now missing")?;
+        let now = cfg["now"].as_i64().ok_or("now missing")?;
         let key = import_key(cfg)?;
         Ok((token, algs, leeway, now, key))
     })();
@@ -132,7 +145,8 @@ fn run_case(case: &Value) -> Outcome {
         Ok(p) => p,
         Err(e) => return Outcome::Error(format!("adapter: {e}")),
     };
-    if clock_sensitive(&token, now, leeway as f64) {
+    NOW.store(now, Relaxed);
+    if SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs() as i64).ok() != Some(now) {
         return Outcome::Error("clock not injectable".into());
     }
     let key = match key {
@@ -142,6 +156,10 @@ fn run_case(case: &Value) -> Outcome {
     let mut v = Validation::new(Algorithm::HS256);
     v.algorithms = algs;
     v.leeway = leeway;
+    v.validate_nbf = true; // off by default, and the corpus is about verifiers that check it
+    // The crate requires exp unless told otherwise, and the case says whether it is required.
+    let required: &[&str] = if cfg["require_exp"].as_bool() == Some(true) { &["exp"] } else { &[] };
+    v.set_required_spec_claims(required);
     if let Some(iss) = cfg["expected_iss"].as_str() {
         v.set_issuer(&[iss]);
     }

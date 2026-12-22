@@ -1,9 +1,10 @@
 // jsonwebtoken adapter: jwt.verify with an explicit algorithms list (README of jsonwebtoken).
 import { createPublicKey } from 'node:crypto';
 import jwt from 'jsonwebtoken';
-import { run } from './common.mjs';
+import { AdapterError, run } from './common.mjs';
 
 await run((token, key, cfg) => {
+  if (cfg.require_exp) throw new AdapterError('the library has no option to require exp');
   // jsonwebtoken takes a string key as an HMAC secret or a PEM public key
   // (README, jwt.verify). A JWK must be converted first, as an application would.
   // The PEM path stays a plain string so 8.5.1 still shows CVE-2022-23541.

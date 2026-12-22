@@ -3,3 +3,5 @@ results/UNTRIAGED.md
 UNTRIAGED.md
 __pycache__/
 private/
+# Built from //tests/corpus.
+adapters/provenjwt/verify-one

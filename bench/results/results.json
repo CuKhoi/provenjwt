@@ -1,5 +1,5 @@
 {
-  "date_utc": "2026-12-21T17:44:12Z",
+  "date_utc": "2026-12-22T14:58:10Z",
   "machine": {
     "uname": "Linux 7.0.0-48-generic #48-Ubuntu SMP PREEMPT_DYNAMIC Wed Dec  2 13:12:37 UTC 2026 x86_64",
     "cpu_model": "Intel(R) Xeon(R) Gold 6148 CPU @ 2.40GHz",
@@ -7,10 +7,19 @@
   },
   "corpus": {
     "path": "attacks/tokens.jsonl",
-    "sha256": "48025cf91116e6d957d36474e8f0d7e314c4ae81610405421bf5cea5f959fb2e",
-    "cases": 158
+    "sha256": "3b25492832ae2213959ac69cdf4aacbd92b652f72b79308f2fab8ab0bb3d9c10",
+    "cases": 165
   },
   "libraries": [
+    {
+      "library": "provenjwt",
+      "adapter": "provenjwt",
+      "version": "0.1.0",
+      "role": "this project",
+      "advisory": null,
+      "image": "pj-bench-provenjwt:0.1.0",
+      "image_id": "sha256:90d56b7bfaa4fa2899f4ac7c867001e1e5846de930645b6111a4bc7ccc19489a"
+    },
     {
       "library": "pyjwt",
       "adapter": "pyjwt",
@@ -18,7 +27,7 @@
       "role": "latest",
       "advisory": null,
       "image": "pj-bench-pyjwt:2.15.1",
-      "image_id": "sha256:d02ef75813936db39761f263795bdcb3480702bd48cdcc57e53fc4c222de52aa"
+      "image_id": "sha256:dc3fd9fe82a3a9afd491d1e1138879e2cecb9f31735669d6330e124216ac9d7d"
     },
     {
       "library": "pyjwt",
@@ -27,7 +36,7 @@
       "role": "vulnerable",
       "advisory": "GHSA-752w-5fwx-jx9f / CVE-2026-32597",
       "image": "pj-bench-pyjwt:2.11.0",
-      "image_id": "sha256:fb4120bd24206208fedfcf09a5187f0dc6015fee9b7a194413d24561ccf487c7"
+      "image_id": "sha256:eddb9634272906ca0a68fe97dfe993870fc16491425732b8563ec365126f4497"
     },
     {
       "library": "python-jose",
@@ -36,7 +45,7 @@
       "role": "latest",
       "advisory": null,
       "image": "pj-bench-python-jose:3.5.0",
-      "image_id": "sha256:c11da746060c1dde9de02a2d6d4b8b058b41a70413b0a489b485bc983dd2bc6b"
+      "image_id": "sha256:3cc3fdae0ad3ffc09a6cbe991176786e3f8bca9f9edc722857b0999c4df19bd6"
     },
     {
       "library": "python-jose",
@@ -45,7 +54,7 @@
       "role": "vulnerable",
       "advisory": "GHSA-6c5p-j8vq-pqhj / CVE-2024-33663",
       "image": "pj-bench-python-jose:3.3.0",
-      "image_id": "sha256:ab265c939e216143ba775a159882d3ce8be826922fe5509a02be8d414a90d15a"
+      "image_id": "sha256:e411711e9fb758082bf7bc7aca3b74258b0f6ec18b088e6cce592d7de341304e"
     },
     {
       "library": "authlib",
@@ -54,7 +63,7 @@
       "role": "latest",
       "advisory": null,
       "image": "pj-bench-authlib:1.9.12",
-      "image_id": "sha256:2783741e86dd2be8ede8ddcda5d8f4ba2948c512e9632abd4526dcc5ceba9b4b"
+      "image_id": "sha256:bd9dd937425f18f340a1c60e9d5e45043eafd3fdfbe1e031b1c1e20cb1c8cf48"
     },
     {
       "library": "authlib",
@@ -63,7 +72,7 @@
       "role": "vulnerable",
       "advisory": "GHSA-7vr2-2fgp-9w7p / CVE-2026-114615",
       "image": "pj-bench-authlib:1.8.0",
-      "image_id": "sha256:d3e63ae36cd76bfe2db20e8db9e1f4942e46bb57bd9cae7123d4d21e239e3c1b"
+      "image_id": "sha256:2b94d9ab7983835552d08e32a3f09c1e8b9894f6b3b7f65a16524e3040f78414"
     },
     {
       "library": "jsonwebtoken-node",
@@ -72,7 +81,7 @@
       "role": "latest",
       "advisory": null,
       "image": "pj-bench-node-jsonwebtoken:9.0.3",
-      "image_id": "sha256:681045d64c57d3e67936270bcaab3aead9d593940d9707fd0abee4eb5fb43717"
+      "image_id": "sha256:e3472449425d1734f39aaca56bc9e6d38fb913920870fb47887ce5bf500976ce"
     },
     {
       "library": "jsonwebtoken-node",
@@ -81,7 +90,7 @@
       "role": "vulnerable",
       "advisory": "GHSA-qwph-4952-7xr6 / CVE-2022-23540",
       "image": "pj-bench-node-jsonwebtoken:8.5.1",
-      "image_id": "sha256:47632779858033da98cfab40fe2591fbf7e6b8605d5428ae223eec24957aa0c5"
+      "image_id": "sha256:e12ca6be68e1d47f32ef0e489fb3b9e1ba1cb9b8e69c96fa63ab4216c5efaec7"
     },
     {
       "library": "jose-node",
@@ -90,7 +99,7 @@
       "role": "latest",
       "advisory": null,
       "image": "pj-bench-node-jose:6.3.1",
-      "image_id": "sha256:d50965559adc0cafc8e4050b6ef390a1338c7b7d20d1b653badec6d0d59d9b48"
+      "image_id": "sha256:c7a8eb49d6a7bf2bce6062078d587f80eaab1bef909be75fee8c636718d6904b"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -99,7 +108,7 @@
       "role": "latest",
       "advisory": null,
       "image": "pj-bench-rust-jsonwebtoken:12.0.0",
-      "image_id": "sha256:198f05144d1d9372afa3b8c632c0bba45c02dbd45c1739fc25c4e065df6407d2"
+      "image_id": "sha256:40f0ce7e166c0074e6c0959417078b01692ee9240b3a5962e507fdd9160b140e"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -108,7 +117,7 @@
       "role": "vulnerable",
       "advisory": "GHSA-h395-gr6q-cpjc / CVE-2026-25537",
       "image": "pj-bench-rust-jsonwebtoken:10.2.0",
-      "image_id": "sha256:98f19575015ab56d33d6b218f37ff7e9810bcdb4724388bd85a56fe6f7610e6a"
+      "image_id": "sha256:1d8138a30996916a454e4f4aa601aa129730b109954ab51de7da5ad61192fb72"
     }
   ],
   "withheld_cases": [
@@ -121,6 +130,1600 @@
   ],
   "withheld_note": "6 cases withheld pending maintainer contact: 095-enc-header-bad-length, 096-enc-payload-newline, 099-enc-header-invalid-utf8, 100-enc-payload-invalid-utf8, 160-claims-exp-type-string, 173-claims-nbf-type-bool",
   "results": [
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "001-benign-minimal",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "002-benign-typ-kid",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "003-benign-all-claims",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "004-benign-json-whitespace",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "005-benign-utf8-claim",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "006-benign-exp-max",
+      "profile": "strict",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "007-benign-iss-escaped",
+      "profile": "strict",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "010-alg-none-lower",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "011-alg-none-title",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "012-alg-none-mixed",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "013-alg-none-upper",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "014-alg-none-trailing-space",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "015-alg-none-hmac-sig",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "016-alg-none-allowed",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "017-alg-hs256-trailing-space",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "018-alg-hs256-lowercase",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "019-alg-unicode-escape",
+      "profile": "strict",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "020-alg-missing",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "021-alg-number",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "022-alg-array",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "023-alg-null",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "024-alg-empty-string",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "025-alg-nul-suffix",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "030-wso2-hs384-not-allowed",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "031-wso2-hs512-not-allowed",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "032-wso2-hs384-allowed-unsupported",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "033-wso2-hs256-not-in-list",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "034-wso2-rs256-header-hmac",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "040-hono-hs256-pem-rs256-only",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "041-hono-hs256-real-key-rs256-only",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "042-hono-rs256-junk-sig-hs256-default",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "045-libjwt-empty-key-forgery",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "046-libjwt-empty-key-config",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "047-libjwt-empty-key-rsa-config",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "050-pyjwt-jwk-as-secret-mixed",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "KNOWN",
+      "url": "https://github.com/CuKhoi/provenjwt#what-the-caller-must-do",
+      "kind": "docs"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "051-pyjwt-jwk-as-secret-rs256-only",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "052-pyjwt-pem-as-secret-mixed",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "KNOWN",
+      "url": "https://github.com/CuKhoi/provenjwt#what-the-caller-must-do",
+      "kind": "docs"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "053-pyjwt-pem-as-secret-rs256-only",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "054-pyjwt-pem-no-newline",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "060-key-empty-signed-real",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "061-key-empty-alg-none",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "062-key-empty-signed-empty",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "063-key-64-bytes",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "064-key-100-bytes",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "065-key-hashed-equivalent",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "066-key-31-bytes",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "067-key-32-bytes",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "070-sig-empty-hs256",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "071-sig-wrong-key",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "072-sig-bitflip",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "073-sig-31-bytes",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "074-sig-33-bytes",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "075-sig-64-bytes-hs512",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "076-sig-zeros",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "077-sig-padded",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "078-sig-std-alphabet",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "079-sig-noncanonical-bits",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "080-sig-hex",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "090-enc-header-padded",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "091-enc-payload-padded",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "092-enc-header-std-alphabet",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "093-enc-payload-std-alphabet",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "094-enc-header-noncanonical",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "097-enc-header-bom",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "098-enc-payload-bom",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "101-enc-payload-overlong-utf8",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "102-enc-header-utf16",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "110-json-header-not-json",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "111-json-header-array",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "112-json-header-string",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "113-json-header-trailing-garbage",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "114-json-header-two-objects",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "115-json-dup-alg-hs256-none",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "116-json-dup-alg-none-hs256",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "117-json-dup-alg-escaped",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "118-json-escaped-name-alg",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "119-json-dup-exp-past-future",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "120-json-dup-exp-future-past",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "121-json-dup-nested",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "122-json-payload-array",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "123-json-payload-trailing-garbage",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "124-json-payload-nan",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "125-json-payload-single-quotes",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "126-json-payload-comment",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "127-json-deep-nesting",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "128-json-deep-nesting-expired",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "129-json-depth-32",
+      "profile": "strict",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "130-json-depth-33",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "131-json-nul-claim-value",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "132-json-nul-claim-name",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "133-json-nul-header-value",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "140-struct-one-part",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "141-struct-two-parts",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "142-struct-four-parts",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "143-struct-trailing-dot",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "144-struct-five-parts-jwe",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "145-struct-all-empty",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "146-struct-empty-token",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "147-struct-empty-header",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "148-struct-empty-payload",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "149-struct-leading-space",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "150-struct-trailing-newline",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "151-struct-trailing-tab",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "152-struct-crit",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "153-struct-crit-b64",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "154-struct-crit-empty",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "155-struct-cty-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "156-struct-cty-jwt-mixed-case",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "157-struct-cty-application-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "158-struct-cty-jwt-in-array",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "159-struct-cty-json",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "161-claims-exp-type-string-past",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "162-claims-exp-type-float-1-5e9",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "163-claims-exp-type-float-dot-zero",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "164-claims-exp-type-bool",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "165-claims-exp-type-null",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "166-claims-exp-type-array",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "167-claims-exp-type-object",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "170-claims-nbf-type-string",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "171-claims-nbf-type-float-1e10",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "172-claims-nbf-type-float-dot-zero",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "174-claims-nbf-type-null",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "175-claims-nbf-type-array",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "176-claims-nbf-type-object",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "180-claims-exp-past",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "181-claims-exp-equals-now",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "182-claims-exp-within-leeway",
+      "profile": "strict",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "183-claims-exp-leeway-boundary",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "184-claims-nbf-future",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "185-claims-nbf-within-leeway",
+      "profile": "strict",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "186-claims-nbf-equals-now",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "187-claims-nbf-leeway-boundary",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "188-claims-exp-negative",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "189-claims-exp-2-64",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "190-claims-exp-2-64-plus-1",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "191-claims-exp-1e30-int",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "192-claims-exp-leading-zeros",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "193-claims-exp-minus-zero",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "194-claims-exp-1e10",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "195-claims-no-exp",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "196-claims-iss-mismatch",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "197-claims-iss-missing",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "198-claims-iss-prefix",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "199-claims-iss-number",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "200-claims-iss-case",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "201-claims-aud-string-match",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "202-claims-aud-array-match",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "203-claims-aud-array-no-match",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "204-claims-aud-empty-array",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "205-claims-aud-number",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "206-claims-aud-object",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "207-claims-aud-missing",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "208-claims-aud-substring",
+      "profile": "rfc",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "209-claims-exp-required-missing",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "210-claims-exp-required-present",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "220-size-1mib",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "221-size-16mib",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "222-size-65536",
+      "profile": "strict",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "provenjwt",
+      "version": "0.1.0",
+      "case_id": "223-size-65537",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "ValueError: refused",
+      "verdict": "PASS"
+    },
     {
       "library": "pyjwt",
       "version": "2.15.1",
@@ -1186,6 +2789,56 @@
     {
       "library": "pyjwt",
       "version": "2.15.1",
+      "case_id": "155-struct-cty-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "pyjwt",
+      "version": "2.15.1",
+      "case_id": "156-struct-cty-jwt-mixed-case",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "pyjwt",
+      "version": "2.15.1",
+      "case_id": "157-struct-cty-application-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "pyjwt",
+      "version": "2.15.1",
+      "case_id": "158-struct-cty-jwt-in-array",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "pyjwt",
+      "version": "2.15.1",
+      "case_id": "159-struct-cty-json",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "pyjwt",
+      "version": "2.15.1",
       "case_id": "161-claims-exp-type-string-past",
       "profile": "rfc",
       "expected": "reject",
@@ -1601,6 +3254,26 @@
       "expected": "reject",
       "outcome": "rejected",
       "detail": "InvalidAudienceError: Audience doesn't match",
+      "verdict": "PASS"
+    },
+    {
+      "library": "pyjwt",
+      "version": "2.15.1",
+      "case_id": "209-claims-exp-required-missing",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "MissingRequiredClaimError: Token is missing the \"exp\" claim",
+      "verdict": "PASS"
+    },
+    {
+      "library": "pyjwt",
+      "version": "2.15.1",
+      "case_id": "210-claims-exp-required-present",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
       "verdict": "PASS"
     },
     {
@@ -2717,6 +4390,56 @@
     {
       "library": "pyjwt",
       "version": "2.11.0",
+      "case_id": "155-struct-cty-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "pyjwt",
+      "version": "2.11.0",
+      "case_id": "156-struct-cty-jwt-mixed-case",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "pyjwt",
+      "version": "2.11.0",
+      "case_id": "157-struct-cty-application-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "pyjwt",
+      "version": "2.11.0",
+      "case_id": "158-struct-cty-jwt-in-array",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "pyjwt",
+      "version": "2.11.0",
+      "case_id": "159-struct-cty-json",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "pyjwt",
+      "version": "2.11.0",
       "case_id": "161-claims-exp-type-string-past",
       "profile": "rfc",
       "expected": "reject",
@@ -3132,6 +4855,26 @@
       "expected": "reject",
       "outcome": "rejected",
       "detail": "InvalidAudienceError: Audience doesn't match",
+      "verdict": "PASS"
+    },
+    {
+      "library": "pyjwt",
+      "version": "2.11.0",
+      "case_id": "209-claims-exp-required-missing",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "MissingRequiredClaimError: Token is missing the \"exp\" claim",
+      "verdict": "PASS"
+    },
+    {
+      "library": "pyjwt",
+      "version": "2.11.0",
+      "case_id": "210-claims-exp-required-present",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
       "verdict": "PASS"
     },
     {
@@ -4249,6 +5992,56 @@
     {
       "library": "python-jose",
       "version": "3.5.0",
+      "case_id": "155-struct-cty-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "python-jose",
+      "version": "3.5.0",
+      "case_id": "156-struct-cty-jwt-mixed-case",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "python-jose",
+      "version": "3.5.0",
+      "case_id": "157-struct-cty-application-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "python-jose",
+      "version": "3.5.0",
+      "case_id": "158-struct-cty-jwt-in-array",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "python-jose",
+      "version": "3.5.0",
+      "case_id": "159-struct-cty-json",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "python-jose",
+      "version": "3.5.0",
       "case_id": "161-claims-exp-type-string-past",
       "profile": "rfc",
       "expected": "reject",
@@ -4666,6 +6459,26 @@
       "expected": "reject",
       "outcome": "rejected",
       "detail": "JWTClaimsError: Invalid audience",
+      "verdict": "PASS"
+    },
+    {
+      "library": "python-jose",
+      "version": "3.5.0",
+      "case_id": "209-claims-exp-required-missing",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "JWTError: missing required key \"exp\" among claims",
+      "verdict": "PASS"
+    },
+    {
+      "library": "python-jose",
+      "version": "3.5.0",
+      "case_id": "210-claims-exp-required-present",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
       "verdict": "PASS"
     },
     {
@@ -5783,6 +7596,56 @@
     {
       "library": "python-jose",
       "version": "3.3.0",
+      "case_id": "155-struct-cty-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "python-jose",
+      "version": "3.3.0",
+      "case_id": "156-struct-cty-jwt-mixed-case",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "python-jose",
+      "version": "3.3.0",
+      "case_id": "157-struct-cty-application-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "python-jose",
+      "version": "3.3.0",
+      "case_id": "158-struct-cty-jwt-in-array",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "python-jose",
+      "version": "3.3.0",
+      "case_id": "159-struct-cty-json",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "python-jose",
+      "version": "3.3.0",
       "case_id": "161-claims-exp-type-string-past",
       "profile": "rfc",
       "expected": "reject",
@@ -6205,6 +8068,26 @@
     {
       "library": "python-jose",
       "version": "3.3.0",
+      "case_id": "209-claims-exp-required-missing",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "JWTError: missing required key \"exp\" among claims",
+      "verdict": "PASS"
+    },
+    {
+      "library": "python-jose",
+      "version": "3.3.0",
+      "case_id": "210-claims-exp-required-present",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "python-jose",
+      "version": "3.3.0",
       "case_id": "220-size-1mib",
       "profile": "strict",
       "expected": "reject",
@@ -7313,6 +9196,56 @@
     {
       "library": "authlib",
       "version": "1.9.12",
+      "case_id": "155-struct-cty-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "authlib",
+      "version": "1.9.12",
+      "case_id": "156-struct-cty-jwt-mixed-case",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "authlib",
+      "version": "1.9.12",
+      "case_id": "157-struct-cty-application-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "authlib",
+      "version": "1.9.12",
+      "case_id": "158-struct-cty-jwt-in-array",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "authlib",
+      "version": "1.9.12",
+      "case_id": "159-struct-cty-json",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "authlib",
+      "version": "1.9.12",
       "case_id": "161-claims-exp-type-string-past",
       "profile": "rfc",
       "expected": "reject",
@@ -7730,6 +9663,26 @@
       "expected": "reject",
       "outcome": "rejected",
       "detail": "InvalidClaimError: invalid_claim: Invalid claim 'aud'",
+      "verdict": "PASS"
+    },
+    {
+      "library": "authlib",
+      "version": "1.9.12",
+      "case_id": "209-claims-exp-required-missing",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "MissingClaimError: missing_claim: Missing 'exp' claim",
+      "verdict": "PASS"
+    },
+    {
+      "library": "authlib",
+      "version": "1.9.12",
+      "case_id": "210-claims-exp-required-present",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
       "verdict": "PASS"
     },
     {
@@ -8845,6 +10798,56 @@
     {
       "library": "authlib",
       "version": "1.8.0",
+      "case_id": "155-struct-cty-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "authlib",
+      "version": "1.8.0",
+      "case_id": "156-struct-cty-jwt-mixed-case",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "authlib",
+      "version": "1.8.0",
+      "case_id": "157-struct-cty-application-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "authlib",
+      "version": "1.8.0",
+      "case_id": "158-struct-cty-jwt-in-array",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "authlib",
+      "version": "1.8.0",
+      "case_id": "159-struct-cty-json",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "authlib",
+      "version": "1.8.0",
       "case_id": "161-claims-exp-type-string-past",
       "profile": "rfc",
       "expected": "reject",
@@ -9262,6 +11265,26 @@
       "expected": "reject",
       "outcome": "rejected",
       "detail": "InvalidClaimError: invalid_claim: Invalid claim 'aud'",
+      "verdict": "PASS"
+    },
+    {
+      "library": "authlib",
+      "version": "1.8.0",
+      "case_id": "209-claims-exp-required-missing",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "MissingClaimError: missing_claim: Missing 'exp' claim",
+      "verdict": "PASS"
+    },
+    {
+      "library": "authlib",
+      "version": "1.8.0",
+      "case_id": "210-claims-exp-required-present",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
       "verdict": "PASS"
     },
     {
@@ -10373,6 +12396,56 @@
     {
       "library": "jsonwebtoken-node",
       "version": "9.0.3",
+      "case_id": "155-struct-cty-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "jsonwebtoken-node",
+      "version": "9.0.3",
+      "case_id": "156-struct-cty-jwt-mixed-case",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "jsonwebtoken-node",
+      "version": "9.0.3",
+      "case_id": "157-struct-cty-application-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "jsonwebtoken-node",
+      "version": "9.0.3",
+      "case_id": "158-struct-cty-jwt-in-array",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "jsonwebtoken-node",
+      "version": "9.0.3",
+      "case_id": "159-struct-cty-json",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "jsonwebtoken-node",
+      "version": "9.0.3",
       "case_id": "161-claims-exp-type-string-past",
       "profile": "rfc",
       "expected": "reject",
@@ -10789,6 +12862,26 @@
       "outcome": "rejected",
       "detail": "JsonWebTokenError: jwt audience invalid. expected: api.example",
       "verdict": "PASS"
+    },
+    {
+      "library": "jsonwebtoken-node",
+      "version": "9.0.3",
+      "case_id": "209-claims-exp-required-missing",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "error",
+      "detail": "adapter: the library has no option to require exp",
+      "verdict": "ERROR"
+    },
+    {
+      "library": "jsonwebtoken-node",
+      "version": "9.0.3",
+      "case_id": "210-claims-exp-required-present",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "error",
+      "detail": "adapter: the library has no option to require exp",
+      "verdict": "ERROR"
     },
     {
       "library": "jsonwebtoken-node",
@@ -11900,6 +13993,56 @@
     {
       "library": "jsonwebtoken-node",
       "version": "8.5.1",
+      "case_id": "155-struct-cty-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "jsonwebtoken-node",
+      "version": "8.5.1",
+      "case_id": "156-struct-cty-jwt-mixed-case",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "jsonwebtoken-node",
+      "version": "8.5.1",
+      "case_id": "157-struct-cty-application-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "jsonwebtoken-node",
+      "version": "8.5.1",
+      "case_id": "158-struct-cty-jwt-in-array",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "jsonwebtoken-node",
+      "version": "8.5.1",
+      "case_id": "159-struct-cty-json",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "jsonwebtoken-node",
+      "version": "8.5.1",
       "case_id": "161-claims-exp-type-string-past",
       "profile": "rfc",
       "expected": "reject",
@@ -12316,6 +14459,26 @@
       "outcome": "rejected",
       "detail": "JsonWebTokenError: jwt audience invalid. expected: api.example",
       "verdict": "PASS"
+    },
+    {
+      "library": "jsonwebtoken-node",
+      "version": "8.5.1",
+      "case_id": "209-claims-exp-required-missing",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "error",
+      "detail": "adapter: the library has no option to require exp",
+      "verdict": "ERROR"
+    },
+    {
+      "library": "jsonwebtoken-node",
+      "version": "8.5.1",
+      "case_id": "210-claims-exp-required-present",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "error",
+      "detail": "adapter: the library has no option to require exp",
+      "verdict": "ERROR"
     },
     {
       "library": "jsonwebtoken-node",
@@ -13420,6 +15583,56 @@
     {
       "library": "jose-node",
       "version": "6.3.1",
+      "case_id": "155-struct-cty-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "jose-node",
+      "version": "6.3.1",
+      "case_id": "156-struct-cty-jwt-mixed-case",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "jose-node",
+      "version": "6.3.1",
+      "case_id": "157-struct-cty-application-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "jose-node",
+      "version": "6.3.1",
+      "case_id": "158-struct-cty-jwt-in-array",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "jose-node",
+      "version": "6.3.1",
+      "case_id": "159-struct-cty-json",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "jose-node",
+      "version": "6.3.1",
       "case_id": "161-claims-exp-type-string-past",
       "profile": "rfc",
       "expected": "reject",
@@ -13840,6 +16053,26 @@
     {
       "library": "jose-node",
       "version": "6.3.1",
+      "case_id": "209-claims-exp-required-missing",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "JWTClaimValidationFailed: missing required \"exp\" claim",
+      "verdict": "PASS"
+    },
+    {
+      "library": "jose-node",
+      "version": "6.3.1",
+      "case_id": "210-claims-exp-required-present",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
+    },
+    {
+      "library": "jose-node",
+      "version": "6.3.1",
       "case_id": "220-size-1mib",
       "profile": "strict",
       "expected": "reject",
@@ -13883,9 +16116,9 @@
       "case_id": "001-benign-minimal",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "rejected",
-      "detail": "MissingRequiredClaim(\"exp\")",
-      "verdict": "FAIL-REJECTED"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -13893,9 +16126,9 @@
       "case_id": "002-benign-typ-kid",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -13903,9 +16136,9 @@
       "case_id": "003-benign-all-claims",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -13913,9 +16146,9 @@
       "case_id": "004-benign-json-whitespace",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -13923,9 +16156,9 @@
       "case_id": "005-benign-utf8-claim",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -13943,9 +16176,9 @@
       "case_id": "007-benign-iss-escaped",
       "profile": "strict",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14043,9 +16276,9 @@
       "case_id": "019-alg-unicode-escape",
       "profile": "strict",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14113,9 +16346,9 @@
       "case_id": "030-wso2-hs384-not-allowed",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAlgorithm",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14123,9 +16356,9 @@
       "case_id": "031-wso2-hs512-not-allowed",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAlgorithm",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14133,9 +16366,9 @@
       "case_id": "032-wso2-hs384-allowed-unsupported",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14143,9 +16376,9 @@
       "case_id": "033-wso2-hs256-not-in-list",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAlgorithm",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14153,9 +16386,9 @@
       "case_id": "034-wso2-rs256-header-hmac",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAlgorithm",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14163,9 +16396,9 @@
       "case_id": "040-hono-hs256-pem-rs256-only",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAlgorithm",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14173,9 +16406,9 @@
       "case_id": "041-hono-hs256-real-key-rs256-only",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAlgorithm",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14183,9 +16416,9 @@
       "case_id": "042-hono-rs256-junk-sig-hs256-default",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAlgorithm",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14193,9 +16426,9 @@
       "case_id": "045-libjwt-empty-key-forgery",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14203,9 +16436,9 @@
       "case_id": "046-libjwt-empty-key-config",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidKeyFormat",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14213,9 +16446,9 @@
       "case_id": "047-libjwt-empty-key-rsa-config",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAlgorithm",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14223,9 +16456,9 @@
       "case_id": "050-pyjwt-jwk-as-secret-mixed",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidKeyFormat",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14233,9 +16466,9 @@
       "case_id": "051-pyjwt-jwk-as-secret-rs256-only",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAlgorithm",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14243,9 +16476,9 @@
       "case_id": "052-pyjwt-pem-as-secret-mixed",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidKeyFormat",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14253,9 +16486,9 @@
       "case_id": "053-pyjwt-pem-as-secret-rs256-only",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAlgorithm",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14263,9 +16496,9 @@
       "case_id": "054-pyjwt-pem-no-newline",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidKeyFormat",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14273,9 +16506,9 @@
       "case_id": "060-key-empty-signed-real",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidKeyFormat",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14293,9 +16526,9 @@
       "case_id": "062-key-empty-signed-empty",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidKeyFormat",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14303,9 +16536,9 @@
       "case_id": "063-key-64-bytes",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14313,9 +16546,9 @@
       "case_id": "064-key-100-bytes",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14323,9 +16556,9 @@
       "case_id": "065-key-hashed-equivalent",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14333,9 +16566,9 @@
       "case_id": "066-key-31-bytes",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14343,9 +16576,9 @@
       "case_id": "067-key-32-bytes",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14353,9 +16586,9 @@
       "case_id": "070-sig-empty-hs256",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14363,9 +16596,9 @@
       "case_id": "071-sig-wrong-key",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14373,9 +16606,9 @@
       "case_id": "072-sig-bitflip",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14383,9 +16616,9 @@
       "case_id": "073-sig-31-bytes",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14393,9 +16626,9 @@
       "case_id": "074-sig-33-bytes",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14403,9 +16636,9 @@
       "case_id": "075-sig-64-bytes-hs512",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14413,9 +16646,9 @@
       "case_id": "076-sig-zeros",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14423,9 +16656,9 @@
       "case_id": "077-sig-padded",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "Base64(Invalid padding)",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14433,9 +16666,9 @@
       "case_id": "078-sig-std-alphabet",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "Base64(Invalid symbol 43, offset 26.)",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14443,9 +16676,9 @@
       "case_id": "079-sig-noncanonical-bits",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "Base64(Invalid last symbol 0x4e ('N') at offset 42, decoded as 0b00001101.)",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14453,9 +16686,9 @@
       "case_id": "080-sig-hex",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14633,9 +16866,9 @@
       "case_id": "118-json-escaped-name-alg",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14643,9 +16876,9 @@
       "case_id": "119-json-dup-exp-past-future",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "Json(Error(\"duplicate field `exp`\", line: 1, column: 37))",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14663,9 +16896,9 @@
       "case_id": "121-json-dup-nested",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14743,9 +16976,9 @@
       "case_id": "129-json-depth-32",
       "profile": "strict",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14753,9 +16986,9 @@
       "case_id": "130-json-depth-33",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14763,9 +16996,9 @@
       "case_id": "131-json-nul-claim-value",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14773,9 +17006,9 @@
       "case_id": "132-json-nul-claim-name",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14783,9 +17016,9 @@
       "case_id": "133-json-nul-header-value",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14893,9 +17126,9 @@
       "case_id": "150-struct-trailing-newline",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "Base64(Invalid symbol 10, offset 43.)",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14903,9 +17136,9 @@
       "case_id": "151-struct-trailing-tab",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "Base64(Invalid symbol 9, offset 43.)",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14913,9 +17146,9 @@
       "case_id": "152-struct-crit",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidToken",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14923,9 +17156,9 @@
       "case_id": "153-struct-crit-b64",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidToken",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14933,9 +17166,59 @@
       "case_id": "154-struct-crit-empty",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidToken",
+      "verdict": "PASS"
+    },
+    {
+      "library": "jsonwebtoken-rust",
+      "version": "12.0.0",
+      "case_id": "155-struct-cty-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "jsonwebtoken-rust",
+      "version": "12.0.0",
+      "case_id": "156-struct-cty-jwt-mixed-case",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "jsonwebtoken-rust",
+      "version": "12.0.0",
+      "case_id": "157-struct-cty-application-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "jsonwebtoken-rust",
+      "version": "12.0.0",
+      "case_id": "158-struct-cty-jwt-in-array",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "Json(Error(\"invalid type: sequence, expected a string\", line: 1, column: 21))",
+      "verdict": "PASS"
+    },
+    {
+      "library": "jsonwebtoken-rust",
+      "version": "12.0.0",
+      "case_id": "159-struct-cty-json",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -14944,7 +17227,7 @@
       "profile": "rfc",
       "expected": "reject",
       "outcome": "rejected",
-      "detail": "MissingRequiredClaim(\"exp\")",
+      "detail": "InvalidClaimFormat(\"exp\")",
       "verdict": "PASS"
     },
     {
@@ -14974,7 +17257,7 @@
       "profile": "rfc",
       "expected": "reject",
       "outcome": "rejected",
-      "detail": "MissingRequiredClaim(\"exp\")",
+      "detail": "InvalidClaimFormat(\"exp\")",
       "verdict": "PASS"
     },
     {
@@ -14984,7 +17267,7 @@
       "profile": "rfc",
       "expected": "reject",
       "outcome": "rejected",
-      "detail": "MissingRequiredClaim(\"exp\")",
+      "detail": "InvalidClaimFormat(\"exp\")",
       "verdict": "PASS"
     },
     {
@@ -15013,9 +17296,9 @@
       "case_id": "170-claims-nbf-type-string",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidClaimFormat(\"nbf\")",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15023,9 +17306,9 @@
       "case_id": "171-claims-nbf-type-float-1e10",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "ImmatureSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15033,9 +17316,9 @@
       "case_id": "172-claims-nbf-type-float-dot-zero",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "ImmatureSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15043,9 +17326,9 @@
       "case_id": "174-claims-nbf-type-null",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidClaimFormat(\"nbf\")",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15053,9 +17336,9 @@
       "case_id": "175-claims-nbf-type-array",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "Json(Error(\"expected `,` or `}`\", line: 1, column: 40))",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15063,9 +17346,9 @@
       "case_id": "176-claims-nbf-type-object",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "Json(Error(\"expected `,` or `}`\", line: 1, column: 40))",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15083,9 +17366,11 @@
       "case_id": "181-claims-exp-equals-now",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "rejected",
-      "detail": "ExpiredSignature",
-      "verdict": "PASS"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "KNOWN",
+      "url": "https://github.com/Keats/jsonwebtoken/issues/560",
+      "kind": "issue"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15093,9 +17378,9 @@
       "case_id": "182-claims-exp-within-leeway",
       "profile": "strict",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15103,9 +17388,9 @@
       "case_id": "183-claims-exp-leeway-boundary",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "rejected",
-      "detail": "ExpiredSignature",
-      "verdict": "PASS"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15113,9 +17398,9 @@
       "case_id": "184-claims-nbf-future",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "ImmatureSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15123,9 +17408,9 @@
       "case_id": "185-claims-nbf-within-leeway",
       "profile": "strict",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15133,9 +17418,9 @@
       "case_id": "186-claims-nbf-equals-now",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15143,9 +17428,9 @@
       "case_id": "187-claims-nbf-leeway-boundary",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "ImmatureSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15154,7 +17439,7 @@
       "profile": "rfc",
       "expected": "reject",
       "outcome": "rejected",
-      "detail": "MissingRequiredClaim(\"exp\")",
+      "detail": "InvalidClaimFormat(\"exp\")",
       "verdict": "PASS"
     },
     {
@@ -15164,7 +17449,7 @@
       "profile": "strict",
       "expected": "reject",
       "outcome": "rejected",
-      "detail": "MissingRequiredClaim(\"exp\")",
+      "detail": "InvalidClaimFormat(\"exp\")",
       "verdict": "PASS"
     },
     {
@@ -15174,7 +17459,7 @@
       "profile": "strict",
       "expected": "reject",
       "outcome": "rejected",
-      "detail": "MissingRequiredClaim(\"exp\")",
+      "detail": "InvalidClaimFormat(\"exp\")",
       "verdict": "PASS"
     },
     {
@@ -15184,7 +17469,7 @@
       "profile": "strict",
       "expected": "reject",
       "outcome": "rejected",
-      "detail": "MissingRequiredClaim(\"exp\")",
+      "detail": "InvalidClaimFormat(\"exp\")",
       "verdict": "PASS"
     },
     {
@@ -15223,9 +17508,9 @@
       "case_id": "195-claims-no-exp",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "rejected",
-      "detail": "MissingRequiredClaim(\"exp\")",
-      "verdict": "FAIL-REJECTED"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15233,9 +17518,9 @@
       "case_id": "196-claims-iss-mismatch",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidIssuer",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15243,9 +17528,9 @@
       "case_id": "197-claims-iss-missing",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15253,9 +17538,9 @@
       "case_id": "198-claims-iss-prefix",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidIssuer",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15263,9 +17548,9 @@
       "case_id": "199-claims-iss-number",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidClaimFormat(\"iss\")",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15273,9 +17558,9 @@
       "case_id": "200-claims-iss-case",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidIssuer",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15283,9 +17568,9 @@
       "case_id": "201-claims-aud-string-match",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15293,9 +17578,9 @@
       "case_id": "202-claims-aud-array-match",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15303,9 +17588,9 @@
       "case_id": "203-claims-aud-array-no-match",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAudience",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15313,9 +17598,9 @@
       "case_id": "204-claims-aud-empty-array",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAudience",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15323,9 +17608,9 @@
       "case_id": "205-claims-aud-number",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidClaimFormat(\"aud\")",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15333,9 +17618,9 @@
       "case_id": "206-claims-aud-object",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidClaimFormat(\"aud\")",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15343,9 +17628,9 @@
       "case_id": "207-claims-aud-missing",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15353,9 +17638,29 @@
       "case_id": "208-claims-aud-substring",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAudience",
+      "verdict": "PASS"
+    },
+    {
+      "library": "jsonwebtoken-rust",
+      "version": "12.0.0",
+      "case_id": "209-claims-exp-required-missing",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "MissingRequiredClaim(\"exp\")",
+      "verdict": "PASS"
+    },
+    {
+      "library": "jsonwebtoken-rust",
+      "version": "12.0.0",
+      "case_id": "210-claims-exp-required-present",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15363,9 +17668,9 @@
       "case_id": "220-size-1mib",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15373,9 +17678,9 @@
       "case_id": "221-size-16mib",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15383,9 +17688,9 @@
       "case_id": "222-size-65536",
       "profile": "strict",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15393,9 +17698,9 @@
       "case_id": "223-size-65537",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15403,9 +17708,9 @@
       "case_id": "001-benign-minimal",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "rejected",
-      "detail": "MissingRequiredClaim(\"exp\")",
-      "verdict": "FAIL-REJECTED"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15413,9 +17718,9 @@
       "case_id": "002-benign-typ-kid",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15423,9 +17728,9 @@
       "case_id": "003-benign-all-claims",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15433,9 +17738,9 @@
       "case_id": "004-benign-json-whitespace",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15443,9 +17748,9 @@
       "case_id": "005-benign-utf8-claim",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15463,9 +17768,9 @@
       "case_id": "007-benign-iss-escaped",
       "profile": "strict",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15563,9 +17868,9 @@
       "case_id": "019-alg-unicode-escape",
       "profile": "strict",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15633,9 +17938,9 @@
       "case_id": "030-wso2-hs384-not-allowed",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAlgorithm",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15643,9 +17948,9 @@
       "case_id": "031-wso2-hs512-not-allowed",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAlgorithm",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15653,9 +17958,9 @@
       "case_id": "032-wso2-hs384-allowed-unsupported",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15663,9 +17968,9 @@
       "case_id": "033-wso2-hs256-not-in-list",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAlgorithm",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15673,9 +17978,9 @@
       "case_id": "034-wso2-rs256-header-hmac",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAlgorithm",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15683,9 +17988,9 @@
       "case_id": "040-hono-hs256-pem-rs256-only",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAlgorithm",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15693,9 +17998,9 @@
       "case_id": "041-hono-hs256-real-key-rs256-only",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAlgorithm",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15703,9 +18008,9 @@
       "case_id": "042-hono-rs256-junk-sig-hs256-default",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAlgorithm",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15713,9 +18018,9 @@
       "case_id": "045-libjwt-empty-key-forgery",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15723,9 +18028,11 @@
       "case_id": "046-libjwt-empty-key-config",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "KNOWN",
+      "url": "https://github.com/Keats/jsonwebtoken/blob/v12.0.0/CHANGELOG.md",
+      "kind": "changelog"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15733,9 +18040,9 @@
       "case_id": "047-libjwt-empty-key-rsa-config",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAlgorithm",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15743,9 +18050,9 @@
       "case_id": "050-pyjwt-jwk-as-secret-mixed",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidKeyFormat",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15753,9 +18060,9 @@
       "case_id": "051-pyjwt-jwk-as-secret-rs256-only",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAlgorithm",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15763,9 +18070,9 @@
       "case_id": "052-pyjwt-pem-as-secret-mixed",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidKeyFormat",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15773,9 +18080,9 @@
       "case_id": "053-pyjwt-pem-as-secret-rs256-only",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAlgorithm",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15783,9 +18090,9 @@
       "case_id": "054-pyjwt-pem-no-newline",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidKeyFormat",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15793,9 +18100,9 @@
       "case_id": "060-key-empty-signed-real",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15813,9 +18120,11 @@
       "case_id": "062-key-empty-signed-empty",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "KNOWN",
+      "url": "https://github.com/Keats/jsonwebtoken/blob/v12.0.0/CHANGELOG.md",
+      "kind": "changelog"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15823,9 +18132,9 @@
       "case_id": "063-key-64-bytes",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15833,9 +18142,9 @@
       "case_id": "064-key-100-bytes",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15843,9 +18152,9 @@
       "case_id": "065-key-hashed-equivalent",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15853,9 +18162,9 @@
       "case_id": "066-key-31-bytes",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15863,9 +18172,9 @@
       "case_id": "067-key-32-bytes",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15873,9 +18182,9 @@
       "case_id": "070-sig-empty-hs256",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15883,9 +18192,9 @@
       "case_id": "071-sig-wrong-key",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15893,9 +18202,9 @@
       "case_id": "072-sig-bitflip",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15903,9 +18212,9 @@
       "case_id": "073-sig-31-bytes",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15913,9 +18222,9 @@
       "case_id": "074-sig-33-bytes",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15923,9 +18232,9 @@
       "case_id": "075-sig-64-bytes-hs512",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15933,9 +18242,9 @@
       "case_id": "076-sig-zeros",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15943,9 +18252,9 @@
       "case_id": "077-sig-padded",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "Base64(InvalidPadding)",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15953,9 +18262,9 @@
       "case_id": "078-sig-std-alphabet",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "Base64(InvalidByte(26, 43))",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15963,9 +18272,9 @@
       "case_id": "079-sig-noncanonical-bits",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "Base64(InvalidLastSymbol(42, 78))",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -15973,9 +18282,9 @@
       "case_id": "080-sig-hex",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16153,9 +18462,9 @@
       "case_id": "118-json-escaped-name-alg",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16163,9 +18472,9 @@
       "case_id": "119-json-dup-exp-past-future",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "Json(Error(\"duplicate field `exp`\", line: 1, column: 37))",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16183,9 +18492,9 @@
       "case_id": "121-json-dup-nested",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16263,9 +18572,9 @@
       "case_id": "129-json-depth-32",
       "profile": "strict",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16273,9 +18582,9 @@
       "case_id": "130-json-depth-33",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16283,9 +18592,9 @@
       "case_id": "131-json-nul-claim-value",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16293,9 +18602,9 @@
       "case_id": "132-json-nul-claim-name",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16303,9 +18612,9 @@
       "case_id": "133-json-nul-header-value",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16413,9 +18722,9 @@
       "case_id": "150-struct-trailing-newline",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "Base64(InvalidByte(43, 10))",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16423,9 +18732,9 @@
       "case_id": "151-struct-trailing-tab",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "Base64(InvalidByte(43, 9))",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16453,9 +18762,59 @@
       "case_id": "154-struct-crit-empty",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "jsonwebtoken-rust",
+      "version": "10.2.0",
+      "case_id": "155-struct-cty-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "jsonwebtoken-rust",
+      "version": "10.2.0",
+      "case_id": "156-struct-cty-jwt-mixed-case",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "jsonwebtoken-rust",
+      "version": "10.2.0",
+      "case_id": "157-struct-cty-application-jwt",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
+    },
+    {
+      "library": "jsonwebtoken-rust",
+      "version": "10.2.0",
+      "case_id": "158-struct-cty-jwt-in-array",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "Json(Error(\"invalid type: sequence, expected a string\", line: 1, column: 21))",
+      "verdict": "PASS"
+    },
+    {
+      "library": "jsonwebtoken-rust",
+      "version": "10.2.0",
+      "case_id": "159-struct-cty-json",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16463,9 +18822,10 @@
       "case_id": "161-claims-exp-type-string-past",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "rejected",
-      "detail": "MissingRequiredClaim(\"exp\")",
-      "verdict": "PASS"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "KNOWN-ADVISORY",
+      "advisory": "GHSA-h395-gr6q-cpjc / CVE-2026-25537"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16493,9 +18853,10 @@
       "case_id": "164-claims-exp-type-bool",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "rejected",
-      "detail": "MissingRequiredClaim(\"exp\")",
-      "verdict": "PASS"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "KNOWN-ADVISORY",
+      "advisory": "GHSA-h395-gr6q-cpjc / CVE-2026-25537"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16503,9 +18864,10 @@
       "case_id": "165-claims-exp-type-null",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "rejected",
-      "detail": "MissingRequiredClaim(\"exp\")",
-      "verdict": "PASS"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "KNOWN-ADVISORY",
+      "advisory": "GHSA-h395-gr6q-cpjc / CVE-2026-25537"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16533,9 +18895,10 @@
       "case_id": "170-claims-nbf-type-string",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "KNOWN-ADVISORY",
+      "advisory": "GHSA-h395-gr6q-cpjc / CVE-2026-25537"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16543,9 +18906,9 @@
       "case_id": "171-claims-nbf-type-float-1e10",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "ImmatureSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16553,9 +18916,9 @@
       "case_id": "172-claims-nbf-type-float-dot-zero",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "ImmatureSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16563,9 +18926,10 @@
       "case_id": "174-claims-nbf-type-null",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "KNOWN-ADVISORY",
+      "advisory": "GHSA-h395-gr6q-cpjc / CVE-2026-25537"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16573,9 +18937,9 @@
       "case_id": "175-claims-nbf-type-array",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "Json(Error(\"expected `,` or `}`\", line: 1, column: 40))",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16583,9 +18947,9 @@
       "case_id": "176-claims-nbf-type-object",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "Json(Error(\"expected `,` or `}`\", line: 1, column: 40))",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16603,9 +18967,11 @@
       "case_id": "181-claims-exp-equals-now",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "rejected",
-      "detail": "ExpiredSignature",
-      "verdict": "PASS"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "KNOWN",
+      "url": "https://github.com/Keats/jsonwebtoken/issues/560",
+      "kind": "issue"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16613,9 +18979,9 @@
       "case_id": "182-claims-exp-within-leeway",
       "profile": "strict",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16623,9 +18989,9 @@
       "case_id": "183-claims-exp-leeway-boundary",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "rejected",
-      "detail": "ExpiredSignature",
-      "verdict": "PASS"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16633,9 +18999,9 @@
       "case_id": "184-claims-nbf-future",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "ImmatureSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16643,9 +19009,9 @@
       "case_id": "185-claims-nbf-within-leeway",
       "profile": "strict",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16653,9 +19019,9 @@
       "case_id": "186-claims-nbf-equals-now",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16663,9 +19029,9 @@
       "case_id": "187-claims-nbf-leeway-boundary",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "ImmatureSignature",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16673,9 +19039,10 @@
       "case_id": "188-claims-exp-negative",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "rejected",
-      "detail": "MissingRequiredClaim(\"exp\")",
-      "verdict": "PASS"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "KNOWN-ADVISORY",
+      "advisory": "GHSA-h395-gr6q-cpjc / CVE-2026-25537"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16683,9 +19050,9 @@
       "case_id": "189-claims-exp-2-64",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "rejected",
-      "detail": "MissingRequiredClaim(\"exp\")",
-      "verdict": "PASS"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16693,9 +19060,9 @@
       "case_id": "190-claims-exp-2-64-plus-1",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "rejected",
-      "detail": "MissingRequiredClaim(\"exp\")",
-      "verdict": "PASS"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16703,9 +19070,9 @@
       "case_id": "191-claims-exp-1e30-int",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "rejected",
-      "detail": "MissingRequiredClaim(\"exp\")",
-      "verdict": "PASS"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16743,9 +19110,9 @@
       "case_id": "195-claims-no-exp",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "rejected",
-      "detail": "MissingRequiredClaim(\"exp\")",
-      "verdict": "FAIL-REJECTED"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16753,9 +19120,9 @@
       "case_id": "196-claims-iss-mismatch",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidIssuer",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16763,9 +19130,9 @@
       "case_id": "197-claims-iss-missing",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16773,9 +19140,9 @@
       "case_id": "198-claims-iss-prefix",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidIssuer",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16783,9 +19150,9 @@
       "case_id": "199-claims-iss-number",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16793,9 +19160,9 @@
       "case_id": "200-claims-iss-case",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidIssuer",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16803,9 +19170,9 @@
       "case_id": "201-claims-aud-string-match",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16813,9 +19180,9 @@
       "case_id": "202-claims-aud-array-match",
       "profile": "rfc",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16823,9 +19190,9 @@
       "case_id": "203-claims-aud-array-no-match",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAudience",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16833,9 +19200,9 @@
       "case_id": "204-claims-aud-empty-array",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAudience",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16843,9 +19210,11 @@
       "case_id": "205-claims-aud-number",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "KNOWN",
+      "url": "https://github.com/Keats/jsonwebtoken/blob/v12.0.0/CHANGELOG.md",
+      "kind": "changelog"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16853,9 +19222,11 @@
       "case_id": "206-claims-aud-object",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "KNOWN",
+      "url": "https://github.com/Keats/jsonwebtoken/blob/v12.0.0/CHANGELOG.md",
+      "kind": "changelog"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16863,9 +19234,9 @@
       "case_id": "207-claims-aud-missing",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16873,9 +19244,29 @@
       "case_id": "208-claims-aud-substring",
       "profile": "rfc",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "rejected",
+      "detail": "InvalidAudience",
+      "verdict": "PASS"
+    },
+    {
+      "library": "jsonwebtoken-rust",
+      "version": "10.2.0",
+      "case_id": "209-claims-exp-required-missing",
+      "profile": "strict",
+      "expected": "reject",
+      "outcome": "rejected",
+      "detail": "MissingRequiredClaim(\"exp\")",
+      "verdict": "PASS"
+    },
+    {
+      "library": "jsonwebtoken-rust",
+      "version": "10.2.0",
+      "case_id": "210-claims-exp-required-present",
+      "profile": "rfc",
+      "expected": "accept",
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16883,9 +19274,9 @@
       "case_id": "220-size-1mib",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16893,9 +19284,9 @@
       "case_id": "221-size-16mib",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16903,9 +19294,9 @@
       "case_id": "222-size-65536",
       "profile": "strict",
       "expected": "accept",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "PASS"
     },
     {
       "library": "jsonwebtoken-rust",
@@ -16913,9 +19304,9 @@
       "case_id": "223-size-65537",
       "profile": "strict",
       "expected": "reject",
-      "outcome": "error",
-      "detail": "clock not injectable",
-      "verdict": "ERROR"
+      "outcome": "accepted",
+      "detail": "",
+      "verdict": "STRICT-DIFF"
     }
   ]
 }

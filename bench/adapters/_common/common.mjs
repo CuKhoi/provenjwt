@@ -9,6 +9,9 @@ import path from 'node:path';
 const LARGE_DIR = process.env.LARGE_DIR || '/large';
 const DETAIL_MAX = 300;
 
+// Thrown when the adapter, not the library, can't run a case.
+export class AdapterError extends Error {}
+
 function emit(id, outcome, detail = '') {
   process.stdout.write(JSON.stringify({ id, outcome, detail: String(detail).slice(0, DETAIL_MAX) }) + '\n');
 }
@@ -47,7 +50,8 @@ export async function run(verify) {
       await verify(token, key, cfg);
       emit(id, 'accepted');
     } catch (e) {
-      emit(id, 'rejected', `${e && e.name}: ${e && e.message}`);
+      if (e instanceof AdapterError) emit(id, 'error', `adapter: ${e.message}`);
+      else emit(id, 'rejected', `${e && e.name}: ${e && e.message}`);
     }
   }
 }

@@ -417,6 +417,12 @@ def main(argv=None):
     finally:
         cleanup()
 
+    # An adapter that never ran says nothing about its library, and the gate can't see it.
+    broken = [t["image"] for t in targets if all(o == "error" for o, _ in outcomes[t["image"]].values())]
+    if broken:
+        print(f"no case ran: {', '.join(broken)}", file=sys.stderr)
+        return 2
+
     rows = []
     for t in targets:
         for c in cases:

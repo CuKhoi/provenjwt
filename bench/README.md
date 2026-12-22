@@ -24,6 +24,9 @@ python3 bench/run.py --smoke         # first adapter only, on bench/fixtures/sam
 python3 bench/run.py                 # every adapter and version, on attacks/tokens.jsonl
 python3 bench/run.py --jobs 4        # up to 4 containers at once (default 2, max 4)
 
+# provenjwt itself is built with the Rattle toolchain (see the root README), not by Docker:
+bazel build //tests/corpus && cp bazel-bin/tests/corpus/corpus bench/adapters/provenjwt/verify-one
+
 python3 -I attacks/generate.py --large /tmp/pj-large   # large `size` tokens are not in the repo
 python3 bench/run.py --large-dir /tmp/pj-large         # without it, token_file cases are ERROR
 ```
@@ -111,7 +114,7 @@ All adapters follow the same rules:
 - The key is `public_key_jwk` (the JWK JSON text) or `public_key_pem` when
   one of them is non-empty (the confusion cases); otherwise it is the bytes of
   `key_hex`. Libraries that take any string as a key (PyJWT, python-jose,
-  Authlib, jsonwebtoken) get the text as-is, as a confused app would pass it.
+  Authlib, jsonwebtoken, provenjwt) get the text as-is, as a confused app would pass it.
   Libraries that need a typed key load it their documented way: jose uses
   `createPublicKey` (PEM or `format: 'jwk'`), and the Rust crate uses
   `DecodingKey::from_rsa_pem`/`from_ec_pem`/`from_ed_pem` or `from_jwk`.
@@ -128,13 +131,16 @@ used only for problems on the adapter side.
 | `authlib` | `JsonWebToken(algs).decode(...)`, then `claims.validate(now=..., leeway=...)` | `validate(now=...)`. `decode()` alone does not check claims. |
 | `node-jsonwebtoken` | `jwt.verify(token, key, {algorithms, clockTimestamp, clockTolerance})` | `clockTimestamp` |
 | `node-jose` | `jwtVerify(token, key, {algorithms, currentDate, clockTolerance})`; a PEM is passed as a `KeyObject` | `currentDate` |
-| `rust-jsonwebtoken` | `decode::<Value>(token, &key, &Validation)` | Not injectable. The crate reads the system clock. If a numeric `exp`/`nbf` gives a different verdict at `config.now` than at the wall clock, the case is `error` / `clock not injectable`. |
+| `rust-jsonwebtoken` | `decode::<Value>(token, &key, &Validation)` with `validate_nbf = true` | No parameter. The adapter has its own `clock_gettime`, which std's `SystemTime::now` then calls instead of libc's. |
+| `provenjwt` | `verify(token, &config, now)`, in the proved `//tests/corpus` binary | The `now` argument |
 
 If the frozen-clock patch point is missing in some future version, the Python
-adapters fall back to the Rust rule. Known side effects of following each
+adapters report `error` / `clock not injectable` for a case whose verdict depends on it. Known side effects of following each
 library's docs:
 
-- The Rust crate requires `exp` by default, so a token without `exp` is rejected.
+- The Rust crate requires `exp` and ignores `nbf` by default. The adapter sets both as the case asks,
+  because the corpus says whether `exp` is required and expects `nbf` to be checked.
+- jsonwebtoken (Node) has no option to require `exp`, so cases 209 and 210 are `ERROR` there.
 - python-jose skips the audience check when the token has no `aud`.
 
 The bench reports both behaviours as-is.

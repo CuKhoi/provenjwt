@@ -16,5 +16,6 @@ await run(async (token, key, cfg) => {
   };
   if (cfg.expected_iss != null) opts.issuer = cfg.expected_iss;
   if (cfg.expected_aud != null) opts.audience = cfg.expected_aud;
+  if (cfg.require_exp) opts.requiredClaims = ['exp'];
   await jwtVerify(token, k, opts);
 });

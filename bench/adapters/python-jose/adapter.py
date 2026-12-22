@@ -14,7 +14,11 @@ def verify(token, key, cfg):
         audience=aud,
         issuer=cfg.get("expected_iss"),
         # null expected_aud means "not checked" (SCHEMA.md).
-        options={"leeway": cfg.get("leeway", 0), "verify_aud": aud is not None},
+        options={
+            "leeway": cfg.get("leeway", 0),
+            "verify_aud": aud is not None,
+            "require_exp": cfg.get("require_exp", False),
+        },
     )
 
 

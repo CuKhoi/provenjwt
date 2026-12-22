@@ -15,7 +15,7 @@ def verify(token, key, cfg):
         issuer=cfg.get("expected_iss"),
         audience=aud,
         # null expected_aud means "not checked" (SCHEMA.md).
-        options={"verify_aud": aud is not None},
+        options={"verify_aud": aud is not None, "require": ["exp"] if cfg.get("require_exp") else []},
     )
 
 
