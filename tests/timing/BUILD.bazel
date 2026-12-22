@@ -1,0 +1,17 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+# Times the comparisons and `verify`, for run.py. `dev` is the default build and `o3` the optimized one,
+# because an optimizer could turn a constant-time loop into one that stops early.
+[
+    rattle_binary(
+        name = name,
+        srcs = glob(["src/*.rt"]),
+        o3 = o3,
+        deps = [
+            "//:provenjwt",
+            "//crates/bytes:jwt_bytes",
+            "@rattle//library/std",
+        ],
+    )
+    for name, o3 in [("dev", False), ("o3", True)]
+]

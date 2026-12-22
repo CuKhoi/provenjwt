@@ -3,8 +3,8 @@
 
 -- HMAC-SHA256 (RFC 2104) is not specified here, and neither is SHA-256.
 -- `hmac_sha256_spec key msg : List ℕ`, over bytes as `List ℕ`, comes from the spec of the crate
--- `hmac` in rattle-seeds (hmac/specs/Lib.antt, Apache-2.0, third party). It is not trusted yet:
--- review that file and its `sha256` dependency before relying on any theorem here. Both are vendored
+-- `hmac` in rattle-seeds (hmac/specs/Lib.antt, Apache-2.0, third party). Every theorem
+-- here relies on that file and its `sha256` dependency. Both are vendored
 -- unchanged at third_party/rattle-seeds/; they build with proofs, and the spec was checked against
 -- FIPS 180-4 and RFC 2104 (docs/seeds-audit.md). This is the only file that
 -- names it, so another source changes one line.

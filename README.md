@@ -68,11 +68,24 @@ The MAC is **always** HMAC-SHA256 with `config.key`. The header's `alg` is check
 | 2 | **`none` is never accepted.** No case variant of `none` is accepted, and neither is any token with an empty signature. |
 | 3 | **The key is long enough.** `Ok` ⇒ the HMAC key is at least 32 bytes (RFC 7518 §3.2) and is exactly `config.key`. |
 | 4 | **The signature is correct.** `Ok` ⇒ signature = HMAC-SHA256(`config.key`, `header_b64 "." payload_b64`), over the token's own bytes. |
-| 5 | **Claims fail closed.** If `exp`/`nbf` is present but is not a JSON integer ⇒ `Err`, never "skip". `Ok` ⇒ `now < exp + leeway` and `nbf ≤ now + leeway`. |
+| 5 | **Claims fail closed.** If `exp`/`nbf` is present but is not a JSON integer ⇒ `Err`, never "skip". A token **without** `exp` is accepted, see [below](#what-the-caller-must-do). `Ok` ⇒ `now < exp + leeway` and `nbf ≤ now + leeway`. |
 | 6 | **Exactly the spec.** `Ok` ⇔ every rule above holds. This is an equality with a short, readable specification, not a list of one-way checks. |
-| 7 | **Total.** `verify` is `#[total]`: it never panics and always terminates, for **every** byte string, with no `requires`. Tokens over 64 KiB and JSON nested deeper than 32 levels are rejected. |
+| 7 | **Total.** `verify` is `#[total]`: it never panics and always terminates, for **every** byte string, with no `requires`. It can still abort if the machine runs out of memory or stack. |
+
+The specification itself, not a theorem about it, fixes what counts as base64url and JSON: canonical base64url only, strict UTF-8, no duplicate keys at any depth, at most 32 levels, at most 64 KiB for a token.
 
 v0.1 scope: verification only, compact JWS, HS256, and the claims `exp`, `nbf`, `iss`, `aud`. EdDSA comes later. RSA and JWE are out of scope.
+
+## What the caller must do
+
+`Ok` means that the rules above hold, and no more than that.
+
+- **Require `exp` if you need it.** RFC 7519 makes it optional, so a token without it never expires. Check `claims.exp`.
+- **Name the issuer.** With `expected_iss: None`, any `iss` passes and is returned as it stands.
+- **Check your own claims.** `claims.payload` is one valid JSON object, but the types of `sub`, `iat` and the rest are not checked.
+- **Use one key for one kind of token.** `typ` and `cty` are not read or returned. This includes `cty: "JWT"`, which RFC 7519 §7.2 would treat as a nested JWT.
+- **Use a random, secret key.** Only its length is checked. A public key or a password configured as `config.key` lets others sign.
+- **Pass the right time, and a small `leeway`.** Both are in seconds, and neither has a limit.
 
 ## What is NOT proved (trusted base)
 
@@ -83,7 +96,8 @@ A proof is only as good as what it rests on. We trust:
 - **The model of x86-64 and Linux** that the proofs end at. Its match with real hardware is tested, not proved.
 - **The `rattle` executable and its bootstrap**, plus Bazel and the build rules.
 - **Third-party crates `sha256` and `hmac`** from [apenugon/rattle-seeds](https://github.com/apenugon/rattle-seeds) (Apache-2.0, pinned to commit `93962b78`). We use their proofs and do not rewrite them. Our [audit of their specifications](docs/seeds-audit.md) ran a Python transliteration against `hashlib`/`hmac` and RFC 4231: 318 of 318 checks passed. Their proofs build on our machine with no axioms reported, RFC 4231 test cases 1-7 pass, and a one-byte change to the HMAC pad makes the proof fail.
-- **Constant-time comparison.** Rattle cannot prove timing properties. The comparison is written to run in constant time, but only tests support that claim.
+- **HMAC-SHA256 itself.** We prove that the signature is the MAC. That nobody can make one without the key is a cryptographic assumption.
+- **Constant-time comparison.** Rattle cannot prove timing properties. The comparison reads every byte whatever the outcome, and [a timing test](tests/timing/run.py) in the manner of dudect found no leak on one machine (Xeon Gold 6148), in the default and the `o3` build: neither the place of a wrong byte nor the bits of the key changed the time measurably. The same test does find the leak of a comparison that stops early. That is evidence, not proof.
 
 No axioms are used, and no module is built with `--unproved`.
 
@@ -102,7 +116,7 @@ The contract of `verify` is a statement about Rattle's MIR. A program that uses 
 | Crate | Proved |
 |---|---|
 | [`provenjwt`](src/lib.rt) | `verify` ≡ `verify_spec` |
-| [`jwt_theorems`](crates/theorems) | theorems 1-6 from `verify_spec`, and that each byte string has one base64url text |
+| [`jwt_theorems`](crates/theorems) | theorems 1-6 from `verify_spec`, and that no two accepted base64url texts stand for the same bytes |
 | [`jwt_policy`](crates/policy) | token splitting, header rules, claim reading and claim checks |
 | [`jwt_json`](crates/json), [`jwt_scan`](crates/scan), [`jwt_view`](crates/view) | the strict JSON parser |
 | [`jwt_base64url`](crates/base64url), [`jwt_bytes`](crates/bytes) | strict decoding, byte comparison |

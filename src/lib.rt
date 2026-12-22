@@ -41,6 +41,9 @@ pub enum Error {
 /// Checks `token` at the time `now`, in seconds since 1970 (UTC).
 ///
 /// The signature is checked before the header and the payload are parsed.
+///
+/// It accepts a token without `exp`, and one with any `iss` if the configuration names none.
+/// It doesn't read `typ` or `cty`, so give each kind of token its own key.
 #[total]
 pub fn verify(token: &[u8], config: &Config, now: u64) -> Result<Claims, Error>
     ensures { ok_of result ≡ verify_spec token.now config.now now }

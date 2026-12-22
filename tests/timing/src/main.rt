@@ -1,0 +1,103 @@
+//! Prints how long comparisons take, for run.py. Each line is a function, a class of input and nanoseconds.
+
+#![targets("x86_64-linux")]
+#![dialect(Rust)]
+
+use core::hint::black_box;
+use jwt_bytes::{same_bytes, same_secret};
+use provenjwt::{Config, verify};
+use std::time::Instant;
+
+const SAMPLES: usize = 100000;
+/// Calls to a comparison in one sample, since reading the clock takes longer than one call.
+const CALLS: usize = 64;
+
+const KEY: &[u8] = b"provenjwt timing test key 000001";
+const TOKEN: &[u8] = b"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhbGljZTgifQ.vZAssrPPHS21mR4X94Ixjheg6CPJGivZfv0P2obhduc";
+/// Where the signature starts in TOKEN.
+const SIGNATURE: usize = 44;
+
+/// The right value, then ones with the first place wrong, the last, and the first again.
+/// Any gap between the two that are the same is noise.
+fn classes(right: &[u8], first: usize, last: usize) -> Vec<Vec<u8>> {
+    let mut all = vec![right.to_vec(), right.to_vec(), right.to_vec(), right.to_vec()];
+    all[1][first] += 1;
+    all[2][last] += 1;
+    all[3][first] += 1;
+    all
+}
+
+#[unconfined]
+fn main() {
+    let config = Config {
+        key: KEY.to_vec(),
+        allowed_algs: vec![b"HS256".to_vec()],
+        expected_iss: None,
+        expected_aud: None,
+        leeway: 0,
+    };
+    assert!(verify(TOKEN, &config, 0).is_ok());
+
+    let guesses = classes(KEY, 0, 31);
+    // The next letter, so that decoding takes the same path. Place 41 is in the last two bytes.
+    let tokens = classes(TOKEN, SIGNATURE, SIGNATURE + 41);
+
+    // Every class uses the same buffers and fills them in the same way. Changing one byte in place
+    // instead gave gaps of up to 3 ns a sample in `same_secret`, which went away with this.
+    let mut guess = KEY.to_vec();
+    // A wrong key of all zeros, one with mixed bits, one of all ones, and the mixed one again.
+    let keys = vec![vec![0; 32], classes(KEY, 0, 31).swap_remove(1), vec![255; 32], classes(KEY, 0, 31).swap_remove(1)];
+    // One wrong byte at each place, and the first place again.
+    let mut places: Vec<Vec<u8>> = Vec::new();
+    for i in 0..33 {
+        let mut wrong = KEY.to_vec();
+        wrong[i % 32] += 1;
+        places.push(wrong);
+    }
+    let mut other = Config {
+        key: KEY.to_vec(),
+        allowed_algs: vec![b"HS256".to_vec()],
+        expected_iss: None,
+        expected_aud: None,
+        leeway: 0,
+    };
+    let mut token = TOKEN.to_vec();
+    let mut random: u64 = 88172645463325252;
+    let mut samples: Vec<(usize, usize, u128)> = Vec::with_capacity(5 * SAMPLES);
+    for _ in 0..SAMPLES {
+        for function in 0..5 {
+            random ^= random << 13;
+            random ^= random >> 7;
+            random ^= random << 17;
+            let class = (random >> 33) as usize % if function == 4 { 33 } else { 4 };
+
+            guess.copy_from_slice(if function == 4 { &places[class] } else { &guesses[class % 4] });
+            token.copy_from_slice(&tokens[class % 4]);
+            other.key.copy_from_slice(&keys[class % 4]);
+
+            let start = Instant::now();
+            match function {
+                0 => {
+                    for _ in 0..CALLS {
+                        black_box(same_bytes(black_box(KEY), black_box(&guess)));
+                    }
+                }
+                1 | 4 => {
+                    for _ in 0..CALLS {
+                        black_box(same_secret(black_box(KEY), black_box(&guess)));
+                    }
+                }
+                2 => {
+                    black_box(verify(black_box(&token), &config, 0).is_ok());
+                }
+                _ => {
+                    black_box(verify(black_box(TOKEN), black_box(&other), 0).is_ok());
+                }
+            }
+            samples.push((function, class, start.elapsed().as_nanos()));
+        }
+    }
+    for (function, class, time) in samples {
+        println!("{function} {class} {time}");
+    }
+}

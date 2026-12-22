@@ -23,13 +23,14 @@ ghost {
 pub struct Config {
     /// Names of algorithms that the server accepts. Only "HS256" can ever match.
     pub allowed_algs: Vec<Vec<u8>>,
-    /// The HMAC key. Under 32 bytes, it refuses every token.
+    /// The HMAC key: a random secret. Under 32 bytes, it refuses every token. Nothing else about it is checked,
+    /// so a guessable key or a public one lets anyone sign.
     pub key: Vec<u8>,
-    /// If `Some`, the token's `iss` must be exactly this.
+    /// If `Some`, the token's `iss` must be exactly this. If `None`, any `iss` passes, and so does having none.
     pub expected_iss: Option<Vec<u8>>,
     /// If `Some`, the token's `aud` must be or contain exactly this. If `None`, it may have no `aud`.
     pub expected_aud: Option<Vec<u8>>,
-    /// Seconds of clock skew allowed for `exp` and `nbf`.
+    /// Seconds of clock skew allowed for `exp` and `nbf`, usually a few minutes at most. It has no upper limit.
     pub leeway: u64,
 }
 
@@ -46,13 +47,16 @@ impl Model for Config {
     };
 }
 
-/// What `verify` returns.
+/// What `verify` returns. Only `exp`, `nbf`, `iss` and `aud` are checked, as `Config` says.
 #[derive(Drop)]
 pub struct Claims {
-    /// The payload's JSON text, for the caller's own claims.
+    /// The payload's JSON text, for the caller's own claims. It is one valid JSON object, but nobody has checked
+    /// the types or values of other claims, such as `sub` and `iat`.
     pub payload: Vec<u8>,
+    /// `None` if the token has no `exp`. Such a token never expires, so refuse it here if you need an expiry.
     pub exp: Option<u64>,
     pub nbf: Option<u64>,
+    /// What the token says. It is only checked if `Config::expected_iss` is `Some`.
     pub iss: Option<Vec<u8>>,
     /// One string is a list of one.
     pub aud: Option<Vec<Vec<u8>>>,

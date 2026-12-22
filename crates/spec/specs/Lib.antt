@@ -4,7 +4,7 @@
 -- provenjwt, phase 1: what `verify(token, config, now)` must return.
 -- An HS256 JWS in compact form, checked fail-closed. Every byte string is an input: no `requires`.
 --
--- Contract of the code, once written:
+-- Contract of the code:
 --
 --   pub fn verify(token: &[u8], config: &Config, now: u64) -> Result<Claims, Error>
 --       ensures { specs.ok_of result ≡ specs.verify_spec token.now config.now now }

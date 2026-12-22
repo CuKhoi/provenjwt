@@ -37,9 +37,20 @@ Mỗi lỗi trên được vá bằng một bản sửa kèm một test. provenj
 2. **Không bao giờ nhận `none`**, dù viết hoa thường kiểu gì. Token có chữ ký rỗng luôn bị từ chối.
 3. **Khóa dài ít nhất 32 byte** (RFC 7518 §3.2), và khóa dùng để kiểm tra đúng là `config.key`.
 4. **Chữ ký đúng**: bằng HMAC-SHA256 của đúng các byte `header.payload` trong token.
-5. **Claims không bao giờ bị "bỏ qua"**: `exp`/`nbf` có mặt mà không phải số nguyên JSON thì từ chối. Nếu trả `Ok` thì `now < exp + leeway` và `nbf ≤ now + leeway`.
+5. **Claims không bao giờ bị "bỏ qua"**: `exp`/`nbf` có mặt mà không phải số nguyên JSON thì từ chối. Token **không có** `exp` vẫn được nhận, xem mục bên dưới. Nếu trả `Ok` thì `now < exp + leeway` và `nbf ≤ now + leeway`.
 6. **Đúng bằng đặc tả**: `Ok` khi và chỉ khi mọi điều kiện trên đều đúng.
-7. **Luôn kết thúc, không panic** với mọi chuỗi đầu vào. Token dài hơn 64 KiB, hoặc JSON lồng sâu quá 32 tầng, đều bị từ chối.
+7. **Luôn kết thúc, không panic** với mọi chuỗi đầu vào, trừ khi máy hết bộ nhớ hoặc stack.
+
+Đặc tả quy định thêm: token dài hơn 64 KiB, JSON lồng quá 32 tầng, hoặc có khóa trùng đều bị từ chối.
+
+## Người dùng phải tự làm gì
+
+- **Bắt buộc `exp` nếu cần.** RFC 7519 cho phép thiếu `exp`, nên token thiếu nó không bao giờ hết hạn. Hãy kiểm tra `claims.exp`.
+- **Khai báo issuer.** Nếu `expected_iss` là `None`, `iss` nào cũng được nhận và trả về nguyên như vậy.
+- **Tự kiểm tra claim riêng.** `claims.payload` là một object JSON hợp lệ, nhưng kiểu của `sub`, `iat`… chưa được kiểm tra.
+- **Mỗi loại token một khóa.** `typ` và `cty` không được đọc và không được trả về, kể cả `cty: "JWT"` mà RFC 7519 §7.2 coi là JWT lồng nhau.
+- **Khóa phải ngẫu nhiên và bí mật.** Thư viện chỉ kiểm tra độ dài.
+- **Truyền đúng giờ, và `leeway` nhỏ.** Cả hai tính bằng giây và không có giới hạn trên.
 
 ## Những gì KHÔNG được chứng minh (phần phải tin)
 
@@ -47,7 +58,8 @@ Mỗi lỗi trên được vá bằng một bản sửa kèm một test. provenj
 - Mô hình x86-64 và Linux. Mô hình này khớp với máy thật nhờ kiểm thử, không phải nhờ chứng minh.
 - File `rattle` và quá trình bootstrap của nó, cùng Bazel.
 - Hai crate `sha256` và `hmac` của bên thứ ba, từ [rattle-seeds](https://github.com/apenugon/rattle-seeds) (ghim commit `93962b78`). Đặc tả của chúng đã được [đối chiếu](docs/seeds-audit.md) với `hashlib` và RFC 4231 (318/318 đạt), và chứng minh của chúng đã build lại được trên máy mình: không báo axiom nào, đạt 7 test case của RFC 4231, và sửa 1 byte trong HMAC thì chứng minh thất bại.
-- So sánh thời gian hằng (constant time): Rattle không chứng minh được tính chất về thời gian.
+- Bản thân HMAC-SHA256: việc không ai tạo được chữ ký khi không có khóa là giả định mật mã.
+- So sánh thời gian hằng (constant time): Rattle không chứng minh được tính chất về thời gian. [Bài đo](tests/timing/run.py) theo cách của dudect không thấy rò rỉ trên một máy (Xeon Gold 6148), dù byte sai nằm ở đâu và khóa có nội dung gì, và có bắt được rò rỉ của hàm so sánh dừng sớm. Đó là bằng chứng, không phải chứng minh.
 
 Không dùng axiom nào, không module nào build bằng `--unproved`.
 

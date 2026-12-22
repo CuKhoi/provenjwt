@@ -76,7 +76,9 @@ SameIsEquality = (a b : List ℕ) → (same a b ≡ true) ↔ (a ≡ b)
 abbrev pub ContainsIsMembership : Type 0
 ContainsIsMembership = (list : List (List ℕ)) (x : List ℕ) → (contains list x ≡ true) ↔ OneOf x list
 
--- In an object that was read, `lookup` finds exactly the members: no key stands twice.
+-- In an object that was read, `lookup` finds exactly the members, so no key has two different views.
+-- This doesn't say that no key stands twice: many values share the view `json_other`. `json_members` in the
+-- specification refuses a key that stands twice, at every depth, but no theorem states that.
 abbrev pub LookupIsMembership : Type 0
 LookupIsMembership = (text : List ℕ) (members : List (List ℕ × View)) →
   json_object text ≡ Some members →
@@ -172,7 +174,8 @@ NoAudienceExpected = (token : List ℕ) (config : Config) (now : ℕ) (c : Claim
 
 -- ---- Theorem 6: accepted exactly if every rule holds
 
--- Every rule, in one place.
+-- Every rule, in one place. `b64_decode` and `json_object` are the specification's own readers: what they
+-- accept, such as UTF-8 and a depth of at most 32, is defined there and has no statement here.
 pub record IsValid (token : List ℕ) (config : Config) (now : ℕ) (claims : Claims) : Type 0 where
   -- the token: at most 64 KiB, three parts joined by two dots
   pub header : List ℕ

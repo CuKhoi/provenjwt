@@ -420,7 +420,7 @@ Phục vụ: định lý 6.
 
 ## 9. Các định lý: viết được thành câu AnTT
 
-Phần này kiểm rằng spec có đủ tên để **phát biểu** từng định lý. Đây chưa phải chứng minh. Các câu dưới đây cũng **chưa kiểm**. Sau này chúng sẽ nằm trong `proofs/` và được chứng minh từ `verify_spec`. Ký hiệu `(x : A) × B` nghĩa là "có `x` kiểu `A` sao cho `B`". `→` nghĩa là "suy ra".
+Phần này kiểm rằng spec có đủ tên để **phát biểu** từng định lý. Các câu dưới đây là **bản nháp ban đầu**. Bản chính thức, đã được chứng minh, nằm ở `crates/theorems/specs/Statements.antt`. Ký hiệu `(x : A) × B` nghĩa là "có `x` kiểu `A` sao cho `B`". `→` nghĩa là "suy ra".
 
 **1. Server chọn thuật toán.** Đã nhận thì `alg` của header nằm trong `allowed_algs` (so từng byte) và chính là `HS256`.
 
