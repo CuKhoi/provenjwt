@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" role="img" aria-labelledby="t d">
+  <title id="t">provenjwt</title>
+  <desc id="d">A JWT has three parts. Whoever sends it writes the header, but the server picks the algorithm. verify is proved equal to verify_spec for every token, configuration and time.</desc>
+  <style>
+    text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; }
+    .note { font-size: 19px; fill: #9aa7b8; }
+  </style>
+  <rect width="1200" height="400" rx="16" fill="#101820"/>
+  <text x="60" y="88" font-size="46" font-weight="700" fill="#f3f6fa">provenjwt</text>
+  <text x="60" y="124" class="note">JWT verification with machine-checked proofs</text>
+
+  <g font-size="25">
+    <text x="60" y="206" fill="#ff8a7a" textLength="300" lengthAdjust="spacingAndGlyphs">eyJhbGciOiJuT25FIn0</text>
+    <text x="368" y="206" fill="#f3f6fa">.</text>
+    <text x="390" y="206" fill="#c3a6ff" textLength="330" lengthAdjust="spacingAndGlyphs">eyJzdWIiOiJhZG1pbiJ9</text>
+    <text x="728" y="206" fill="#f3f6fa">.</text>
+    <text x="750" y="206" fill="#6fd3e8" textLength="390" lengthAdjust="spacingAndGlyphs">dBjftJeZ4CVP-mB92K27uhbUJU1p</text>
+  </g>
+  <g stroke-width="2" fill="none">
+    <path d="M60 222h300" stroke="#ff8a7a"/>
+    <path d="M390 222h330" stroke="#c3a6ff"/>
+    <path d="M750 222h390" stroke="#6fd3e8"/>
+  </g>
+  <text x="60" y="250" class="note">{"alg":"nOnE"}</text>
+  <text x="390" y="250" class="note">{"sub":"admin"}</text>
+  <text x="750" y="250" class="note">not the server's MAC</text>
+
+  <path d="M60 290h1080" stroke="#2b3846"/>
+  <text x="60" y="345" font-size="30" font-weight="700" fill="#8fe3a5">verify ≡ verify_spec</text>
+  <text x="1140" y="345" text-anchor="end" class="note">for every token, configuration and time</text>
+</svg>

@@ -1,17 +1,59 @@
 <div align="center">
 
-# provenjwt
+<img src="docs/hero.svg" alt="provenjwt: verify được chứng minh bằng đúng verify_spec với mọi token, cấu hình và thời điểm" width="900">
 
 **Bộ kiểm tra JWT có các quy tắc bảo mật là định lý, không chỉ là test.**
 
-HS256 · JWS dạng compact · viết bằng [Rattle](https://github.com/anthropics/rattle), chứng minh được AnTT kiểm tra
-
-[English](README.md)
+[Chạy thử](#chạy-thử) · [Thử thư viện của bạn](#thử-thư-viện-jwt-của-bạn) · [Đã chứng minh gì](#đã-chứng-minh-những-gì) · [English](README.md)
 
 </div>
 
+Test chỉ cho thấy bộ kiểm tra từ chối những token giả mà ai đó đã nghĩ ra. provenjwt có kèm chứng minh, do máy kiểm tra, rằng nó nhận một token **khi và chỉ khi** một đặc tả ngắn, đọc được, nói là nhận. Điều đó đúng với mọi token, kể cả loại chưa ai nghĩ tới.
+
+- **Đã chứng minh, không dùng axiom** (axiom là điều phải tin mà không chứng minh). Phạm vi: token HS256 và các claim `exp`, `nbf`, `iss`, `aud`, viết bằng [Rattle](https://github.com/anthropics/rattle), ngôn ngữ nghiên cứu của Anthropic.
+- **Chứng minh có tác dụng thật.** Chúng tôi cố tình cài 21 lỗi vào code và định lý, và trình build từ chối cả 21.
+- **Có ích cả khi không dùng Rattle.** [165 token tấn công](#thử-thư-viện-jwt-của-bạn) là file JSON Lines thường, dùng được với thư viện JWT của mọi ngôn ngữ.
+
 > [!WARNING]
 > **Bản thử nghiệm nghiên cứu, chưa dùng cho production.** Chứng minh đã được máy kiểm tra, nhưng chưa có ai ngoài dự án đọc lại đặc tả và code. Bản thân Rattle cũng là bản research preview và có [lỗ hổng đã biết](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md).
+
+## Chạy thử
+
+[`examples/check`](examples/check/src/main.rt) kiểm tra một token tại thời điểm hiện tại:
+
+```rust
+let config = Config {
+    allowed_algs: vec![b"HS256".to_vec()],
+    key: key.into_bytes(),
+    expected_iss: Some(b"https://issuer.example".to_vec()),
+    expected_aud: None,
+    require_exp: true,
+    leeway: 30,
+};
+match verify(token.as_bytes(), &config, now) {
+    Ok(claims) => ...
+    Err(error) => ...
+}
+```
+
+[Bài test](examples/check/test.py) đưa vào một token đúng và bảy token xấu, kết quả in ra:
+
+```text
+a good token               accepted: {"iss": "https://issuer.example", "sub": "alice", "exp": 4102444800}
+alg nOnE, no signature     refused: BadSignature
+alg none, right signature  refused: BadHeader
+signed with another key    refused: BadSignature
+exp is a string            refused: BadPayload
+no exp                     refused: ClaimsRejected
+expired                    refused: ClaimsRejected
+another issuer             refused: ClaimsRejected
+```
+
+Muốn tự chạy, hãy [build bộ công cụ Rattle](tools/rattle-build/) trước, rồi:
+
+```sh
+bazel build //examples/check && python3 -I examples/check/test.py bazel-bin/examples/check/check
+```
 
 ## Vì sao làm dự án này
 
@@ -43,13 +85,44 @@ Mỗi lỗi trên được vá bằng một bản sửa kèm một test. provenj
 
 Đặc tả quy định thêm: token dài hơn 64 KiB, JSON lồng quá 32 tầng, hoặc có khóa trùng đều bị từ chối (khóa trùng ở mọi tầng đã có định lý). Header có `cty: "JWT"` (JWT lồng nhau) cũng bị từ chối.
 
+## Thử thư viện JWT của bạn
+
+Không cần Rattle, không cần build. Tải repo về và điền một hàm:
+
+```python
+import json
+
+def accepts(token, key, config):
+    """Call your library here. Return True if it accepts the token."""
+    raise NotImplementedError
+
+for line in open("attacks/tokens.jsonl"):
+    case = json.loads(line)
+    config = case["config"]
+    if "token" not in case:  # the two large ones, see attacks/README.md
+        continue
+    key = config["public_key_jwk"] or config["public_key_pem"] or bytes.fromhex(config["key_hex"])
+    verdict = "accept" if accepts(case["token"], key, config) else "reject"
+    if verdict != case["expected"]:
+        print(case["profile"], case["id"], case["reason"])
+```
+
+Đặt đồng hồ của thư viện về `config["now"]`, vì token có ngày giờ cố định. Từ đầu tiên của mỗi dòng in ra cho biết:
+
+- `rfc`: tiêu chuẩn hoặc bản vá bảo mật đã công bố quyết định đáp án, nên khác đáp án là điều cần xem kỹ.
+- `strict`: ở đây provenjwt khắt khe hơn tiêu chuẩn, thư viện của bạn khác đi có thể vẫn đúng.
+
+Nếu phát hiện lỗi **mới** trong thư viện của người khác, hãy báo riêng cho người bảo trì trước.
+
+Định dạng nằm ở [`attacks/SCHEMA.md`](attacks/SCHEMA.md), từng ca ở [`attacks/README.md`](attacks/README.md). Kết quả chạy trên provenjwt và 11 phiên bản của 6 thư viện phổ biến: [bảng kết quả](bench/results/RESULTS.md).
+
 ## Người dùng phải tự làm gì
 
 - **Đặt `require_exp: true`**, trừ khi bạn muốn có token không bao giờ hết hạn. RFC 7519 cho phép thiếu `exp`.
 - **Khai báo issuer.** Nếu `expected_iss` là `None`, `iss` nào cũng được nhận và trả về nguyên như vậy.
 - **Tự kiểm tra claim riêng.** `claims.payload` là một object JSON hợp lệ, nhưng kiểu của `sub`, `iat`… chưa được kiểm tra.
 - **Mỗi loại token một khóa.** `typ` không được đọc và không được trả về.
-- **Khóa phải ngẫu nhiên và bí mật.** Thư viện chỉ kiểm tra độ dài.
+- **Khóa phải ngẫu nhiên và bí mật.** Thư viện chỉ kiểm tra độ dài, nên nếu cấu hình nhầm khóa công khai làm khóa bí mật thì nó sẽ nhận token giả (ca 050 và 052 trong [bảng kết quả](bench/results/RESULTS.md)).
 - **Truyền đúng giờ, và `leeway` nhỏ.** Cả hai tính bằng giây và không có giới hạn trên.
 
 ## Những gì KHÔNG được chứng minh (phần phải tin)
@@ -65,33 +138,15 @@ Không dùng axiom nào, không module nào build bằng `--unproved`.
 
 Hợp đồng của `verify` là phát biểu trên MIR của Rattle. Chương trình dùng nó có kết luận riêng cho mã máy, và kết luận đó chỉ hứa những gì hàm `main` hứa. Loại lỗi trả về không nằm trong đặc tả: chỉ việc chấp nhận hay từ chối, và claims trả về, là được chứng minh.
 
-## Tiến độ
+## Sắp tới
 
-| Giai đoạn | Nội dung | Trạng thái |
-|---|---|---|
-| 0 | Môi trường, build Rattle từ mã nguồn | 🟢 Đã build (stage 4 và 5 giống nhau từng byte) |
-| 1 | Đặc tả bằng AnTT | 🟢 Đã duyệt, AnTT kiểm kiểu đạt |
-| 2 | Cài đặt và chứng minh | 🟢 `verify` ≡ `verify_spec`, không axiom, luôn kết thúc; đúng 165/165 token |
-| 3 | Bộ token tấn công | 🟢 165 case, [kết quả bench](bench/results/RESULTS.md) |
-| 4 | Tài liệu | 🟢 Trang này |
-
-## Bộ token tấn công
-
-[`attacks/`](attacks/) chứa các token dạng JSON Lines, không phụ thuộc ngôn ngữ, để ai cũng dùng được với thư viện JWT của mình. Mỗi dòng gồm:
-- token;
-- cấu hình bộ kiểm tra;
-- kết quả mong đợi (`accept` hoặc `reject`);
-- CVE hoặc quy tắc RFC liên quan.
-
-```sh
-python3 -I attacks/generate.py --check
-```
+- Chữ ký EdDSA.
+- Gọi được `verify` từ Python, Node hoặc Go.
+- Có người ngoài dự án đọc lại đặc tả. **Nếu bạn rành JWT hoặc chứng minh hình thức, đây là việc có ích nhất**: bắt đầu từ [`Policy.antt`](crates/spec/specs/Policy.antt).
 
 ## Bảo mật và đóng góp
 
 Lỗi bảo mật xin đừng mở issue công khai; hãy báo riêng qua chức năng private vulnerability reporting của GitHub.
-
-Nếu bộ token phát hiện lỗi **mới** trong thư viện JWT của người khác, đừng công bố. Hãy báo riêng cho người bảo trì thư viện đó trước.
 
 ## Giấy phép
 

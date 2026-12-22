@@ -1,25 +1,65 @@
 <div align="center">
 
-# provenjwt
+<img src="docs/hero.svg" alt="provenjwt: verify is proved equal to verify_spec for every token, configuration and time" width="900">
 
 **A JWT verifier whose security rules are theorems, not tests.**
 
-HS256 · compact JWS · written in [Rattle](https://github.com/anthropics/rattle), with proofs checked by AnTT
-
 ![status](https://img.shields.io/badge/status-research%20preview-orange)
+[![release](https://img.shields.io/github/v/release/CuKhoi/provenjwt?include_prereleases)](https://github.com/CuKhoi/provenjwt/releases)
 ![proofs](https://img.shields.io/badge/proofs-machine%20checked-success)
 ![corpus](https://img.shields.io/badge/attack%20corpus-165%20cases-success)
-![license](https://img.shields.io/badge/license-Apache--2.0-blue)
-![platform](https://img.shields.io/badge/platform-x86--64%20Linux-informational)
+[![license](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-[Why](#why) · [What is proved](#what-is-proved) · [Trusted base](#what-is-not-proved-trusted-base) · [Status](#status) · [Attack corpus](#attack-corpus) · [Tiếng Việt](README.vi.md)
+[See it work](#see-it-work) · [Test your own library](#test-your-own-jwt-library) · [What is proved](#what-is-proved) · [What is not](#what-is-not-proved-trusted-base) · [Building](#building) · [Tiếng Việt](README.vi.md)
 
 </div>
+
+A test shows that a verifier refuses the forged tokens someone thought of. provenjwt comes with a proof, checked by a machine, that it accepts a token **exactly when** a short, readable specification says so. That covers every possible token, including the ones nobody has thought of yet.
+
+- **Proved, with no axioms.** HS256 tokens and the claims `exp`, `nbf`, `iss` and `aud`, written in [Rattle](https://github.com/anthropics/rattle), Anthropic's research language for verified programs.
+- **The proofs bite.** We planted 21 bugs in the code and the theorems, and the build refused each one.
+- **Useful without Rattle.** The [165 attack tokens](#test-your-own-jwt-library) are plain JSON Lines, for a JWT library in any language.
 
 > [!WARNING]
 > **Research preview. Do not use in production.** The proofs are machine-checked, but no one outside the project has reviewed the specification or the code. Rattle itself is a research preview with [known holes](https://github.com/anthropics/rattle/blob/main/rattle/docs/THREAT_MODEL.md).
 
----
+## See it work
+
+[`examples/check`](examples/check/src/main.rt) checks one token at the current time:
+
+```rust
+let config = Config {
+    allowed_algs: vec![b"HS256".to_vec()],
+    key: key.into_bytes(),
+    expected_iss: Some(b"https://issuer.example".to_vec()),
+    expected_aud: None,
+    require_exp: true,
+    leeway: 30,
+};
+match verify(token.as_bytes(), &config, now) {
+    Ok(claims) => ...
+    Err(error) => ...
+}
+```
+
+Its [test](examples/check/test.py) gives it a good token and seven bad ones, and prints:
+
+```text
+a good token               accepted: {"iss": "https://issuer.example", "sub": "alice", "exp": 4102444800}
+alg nOnE, no signature     refused: BadSignature
+alg none, right signature  refused: BadHeader
+signed with another key    refused: BadSignature
+exp is a string            refused: BadPayload
+no exp                     refused: ClaimsRejected
+expired                    refused: ClaimsRejected
+another issuer             refused: ClaimsRejected
+```
+
+To run it, [build the toolchain](#building) first, then:
+
+```sh
+bazel build //examples/check && python3 -I examples/check/test.py bazel-bin/examples/check/check
+```
 
 ## Why
 
@@ -72,9 +112,59 @@ The MAC is **always** HMAC-SHA256 with `config.key`. The header's `alg` is check
 | 6 | **Exactly the spec.** `Ok` ⇔ every rule above holds. This is an equality with a short, readable specification, not a list of one-way checks. |
 | 7 | **Total.** `verify` is `#[total]`: it never panics and always terminates, for **every** byte string, with no `requires`. It can still abort if the machine runs out of memory or stack. |
 
+The specification is meant to be read. This is all of its rule for `alg`: it must be a string, it must be `HS256`, and the server must allow it. Everything else is refused, and that includes a missing `alg`.
+
+```haskell
+alg_ok allowed (Some (json_string alg)) = same alg hs256 && contains allowed alg
+alg_ok _ _ = false
+```
+
 The specification itself, not a theorem about it, fixes what counts as base64url and JSON: canonical base64url only, strict UTF-8, no duplicate keys at any depth, at most 32 levels, at most 64 KiB for a token. That no accepted object has a duplicate key, at any depth, is a theorem too. A header with `cty: "JWT"` (a nested JWT) is refused.
 
 v0.1 scope: verification only, compact JWS, HS256, and the claims `exp`, `nbf`, `iss`, `aud`. EdDSA comes later. RSA and JWE are out of scope.
+
+## Test your own JWT library
+
+You need neither Rattle nor a build. Clone the repository and fill in one function:
+
+```python
+import json
+
+def accepts(token, key, config):
+    """Call your library here. Return True if it accepts the token."""
+    raise NotImplementedError
+
+for line in open("attacks/tokens.jsonl"):
+    case = json.loads(line)
+    config = case["config"]
+    if "token" not in case:  # the two large ones, see attacks/README.md
+        continue
+    key = config["public_key_jwk"] or config["public_key_pem"] or bytes.fromhex(config["key_hex"])
+    verdict = "accept" if accepts(case["token"], key, config) else "reject"
+    if verdict != case["expected"]:
+        print(case["profile"], case["id"], case["reason"])
+```
+
+Set your library's clock to `config["now"]`, since the tokens have fixed dates. Then read the output by its first word:
+
+- `rfc`: a standard or a published security fix decides the answer, so a difference is worth a close look.
+- `strict`: provenjwt is stricter than the standard here, and your library may well be right to differ.
+
+If you find a **new** bypass in someone else's library, report it privately to its maintainers first.
+
+| Category | Cases | Examples |
+|---|---:|---|
+| claims | 46 | `exp` as a string, a float, negative, ≥ 2⁶⁴; time window edges; `iss`/`aud` |
+| alg | 24 | `none`, `nOnE`, `hs256`, `HS256 `, a missing `alg`, a non-string `alg`, `HS384` outside the list |
+| json | 24 | duplicate keys, trailing garbage, invalid UTF-8, `\u0000`, depth 32 / 33 |
+| structure | 20 | 1, 2, 4 or 5 parts, empty parts, whitespace, `crit`, `cty` |
+| key | 16 | an empty key, a 31-byte key, a public JWK or PEM used as the HMAC secret |
+| encoding | 13 | padding, the `+`/`/` alphabet, non-canonical trailing bits |
+| signature | 11 | an empty signature, 31 or 33 bytes, a wrong MAC |
+| benign | 7 | valid tokens that **must** be accepted |
+| size | 4 | 64 KiB edge, 1 MiB, 16 MiB (large ones generated on demand) |
+
+The format is described in [`attacks/SCHEMA.md`](attacks/SCHEMA.md), and each case in [`attacks/README.md`](attacks/README.md). We ran the same tokens on provenjwt and on 11 versions of 6 popular libraries: see the [results](bench/results/RESULTS.md).
 
 ## What the caller must do
 
@@ -103,15 +193,7 @@ No axioms are used, and no module is built with `--unproved`.
 
 The contract of `verify` is a statement about Rattle's MIR. A program that uses it gets its own verdict about its machine code, and that verdict promises only what the program's `main` promises. Our corpus runner promises memory safety there, not which tokens it accepts. Error kinds are not specified: only acceptance and the returned claims are.
 
-## Status
-
-| Phase | What | State |
-|---|---|---|
-| 0 | Environment: build Rattle from source, survey reusable primitives | 🟢 Rattle built (stages 4 and 5 byte-identical); `sha256` and `hmac` build with proofs |
-| 1 | Specification in AnTT and its plain-language review | 🟢 Approved |
-| 2 | Implementation and proofs | 🟢 `verify` ≡ `verify_spec`, all functions total, no axioms |
-| 3 | Attack corpus, and an optional bench against popular libraries | 🟢 Corpus: 165 cases · 🟢 bench: [results](bench/results/RESULTS.md) |
-| 4 | Documentation | 🟢 This page |
+## How far the proofs reach
 
 | Crate | Proved |
 |---|---|
@@ -126,37 +208,14 @@ Theorem 7 is `#[total]` on every function. To test that the proofs bind, we plan
 
 ```sh
 bazel build //...                                                        # checks every proof
-bazel build //tests/corpus && python3 -I tests/corpus/run.py bazel-bin/tests/corpus/corpus
+python3 -I tests/corpus/run.py bazel-bin/tests/corpus/corpus          # the attack corpus
 ```
 
-## Attack corpus
+## What comes next
 
-[`attacks/`](attacks/) is a language-independent set of tokens, as JSON Lines, so anyone can test **their own** JWT library. Each line holds:
-- a token;
-- the verifier configuration;
-- the expected result, `accept` or `reject`;
-- the CVE or RFC rule behind it.
-
-The format is described in [`attacks/SCHEMA.md`](attacks/SCHEMA.md).
-
-| Category | Cases | Examples |
-|---|---:|---|
-| claims | 46 | `exp` as a string, a float, negative, ≥ 2⁶⁴; time window edges; `iss`/`aud` |
-| alg | 24 | `none`, `nOnE`, `hs256`, `HS256 `, a missing `alg`, a non-string `alg`, `HS384` outside the list |
-| json | 24 | duplicate keys, trailing garbage, invalid UTF-8, `\u0000`, depth 32 / 33 |
-| structure | 20 | 1, 2, 4 or 5 parts, empty parts, whitespace, `crit`, `cty` |
-| key | 16 | an empty key, a 31-byte key, a public JWK or PEM used as the HMAC secret |
-| encoding | 13 | padding, the `+`/`/` alphabet, non-canonical trailing bits |
-| signature | 11 | an empty signature, 31 or 33 bytes, a wrong MAC |
-| benign | 7 | valid tokens that **must** be accepted |
-| size | 4 | 64 KiB edge, 1 MiB, 16 MiB (large ones generated on demand) |
-
-```sh
-python3 -I attacks/generate.py --check        # regenerate and compare byte for byte
-python3 -I attacks/generate.py --large /tmp/t # write the 1 MiB / 16 MiB tokens
-```
-
-Some verdicts are provenjwt's own choices and are stricter than some RFC-compliant libraries. For example, `exp: 1.7e9` is rejected. [`attacks/README.md`](attacks/README.md) flags each of these choices.
+- EdDSA signatures.
+- A way to call `verify` from Python, Node or Go.
+- A review of the specification by someone outside the project. **If you know JWT or formal methods, this is the most useful thing you can do**: start with [`Policy.antt`](crates/spec/specs/Policy.antt).
 
 ## Building
 
@@ -165,8 +224,6 @@ Rattle only runs on x86-64 Linux with AVX2. It needs 16 GiB of memory (32 GiB to
 ## Contributing and security
 
 Issues and ideas are welcome. Please don't open a public issue for a security problem: use GitHub's private vulnerability reporting.
-
-If the corpus reveals a **new** bypass in someone else's JWT library, do not publish it. Report it privately to that library's maintainers first.
 
 ## License and affiliation
 
